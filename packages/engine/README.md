@@ -1,0 +1,69 @@
+# @catan-online/engine
+
+Pure, deterministische regelengine voor het basisspel (3–4 spelers; 2 spelers technisch mogelijk). Fase 1 uit de [studie](../../docs/studie-catan-online.md#18-stappenplan).
+
+- **Geen I/O, geen klok, geen `Math.random()`** — dezelfde status + dezelfde actie geeft altijd hetzelfde resultaat.
+- Draait zowel op de server (autoritatieve validatie) als in de browser (legale opties tonen).
+- Begintoestand + seed + actielog = volledig reproduceerbaar spel (replays, herstel na crash).
+
+## Gebruik
+
+```ts
+import { createGame, applyAction, legalActions, viewFor, eventsFor } from '@catan-online/engine';
+
+let state = createGame({ playerCount: 4, seed: crypto.randomUUID() });
+
+const result = applyAction(state, 0, { type: 'placeSettlement', vertex: 12 });
+if (result.ok) {
+  state = result.state;
+  // Stuur iedere speler alleen wat hij/zij mag zien:
+  for (const p of state.players) send(p.id, viewFor(state, p.id), eventsFor(result.events, p.id));
+} else {
+  console.log(result.error.code, result.error.message); // bijv. DISTANCE_RULE
+}
+
+legalActions(state, state.currentPlayer); // alle legale acties met eindige parameters
+```
+
+## API
+
+| Functie | Doel |
+|---|---|
+| `createGame({ playerCount, seed, victoryPointsToWin?, discardLimit?, board? })` | Nieuw spel (bord, kaartenstapel en RNG uit de seed). |
+| `applyAction(state, player, action)` | Valideert en past een actie toe → `{ ok, state, events }` of `{ ok: false, error }`. Wijzigt de invoer nooit. |
+| `legalActions(state, player)` | Legale acties. Uitgezonderd zijn `discard` (zie `mustDiscard`) en `offerTrade`, want die hebben een vrije keuzeruimte. |
+| `viewFor(state, player \| null)` | Gefilterde status: geen handen of kaarten van anderen, geen kaartenstapel, geen RNG. `null` = toeschouwer. |
+| `eventsFor(events, player \| null)` | Filtert privé-info uit events (gestolen kaart, gekochte ontwikkelingskaart). |
+| `STANDARD_GRAPH` | Bordgraaf: 19 tegels, 54 hoekpunten, 72 randen, met buren en posities voor de UI. |
+| `chooseRandomAction`, `simulateGame` | Random-bot en simulator (tests, en noodvervanger voor afwezige spelers). |
+
+## Acties
+
+`placeSettlement`, `placeRoad`, `buildCity`, `rollDice`, `discard`, `moveRobber`, `steal`, `buyDevCard`, `playKnight`, `playRoadBuilding`, `playYearOfPlenty`, `playMonopoly`, `bankTrade`, `offerTrade`, `respondTrade`, `confirmTrade`, `cancelTrade`, `endTurn` — zie `src/types.ts`.
+
+## Fasen
+
+`setupSettlement` → `setupRoad` (slangvolgorde) → `roll` → (`discard` → `moveRobber` → `steal`) → `main` (↔ `roadBuilding`) → `roll` … → `gameOver`.
+
+## Geïmplementeerde regels
+
+- Opbouw in slangvolgorde; het tweede dorp levert grondstoffen op.
+- Afstandsregel, aansluiting van wegen en dorpen; wegen niet door gebouwen van tegenstanders.
+- Productie (stad ×2, rover blokkeert, bank-tekortregel).
+- 7: gelijktijdig afleggen (> 7 kaarten → helft), rover verplaatsen, stelen (automatisch bij één slachtoffer).
+- Ontwikkelingskaarten: niet in de koopbeurt, max. 1 per beurt, ook vóór het gooien; overwinningspunten blijven verborgen.
+- Langste handelsroute (incl. doorbreken en gelijkspel-regels) en grootste riddermacht.
+- Bankhandel 4:1, havens 3:1 en 2:1; spelershandel met aanbod → reacties → bevestiging (twee-fasen, voorkomt dubbele acceptatie).
+- Winst zodra de actieve speler in de eigen beurt het puntendoel haalt (ook bij het begin van de beurt).
+
+**Vereenvoudigingen:** er staat maximaal één ruilaanbod tegelijk open (een nieuw aanbod vervangt het oude), en alleen de actieve speler doet aanbiedingen; een tegenbod verloopt in de UI via weigeren + chat of een nieuw aanbod van de actieve speler. Handel en bouwen mogen door elkaar (zoals in de officiële regels).
+
+## Tests
+
+```bash
+npm test          # 74 tests, waaronder 120 volledige bot-spellen met invariant-controles
+npm run typecheck
+npm run build
+```
+
+De simulatietests controleren na de stappen o.a.: 19 kaarten per grondstof (bank + handen), 25 ontwikkelingskaarten in totaal, stukken op het bord + voorraad, afstandsregel, dat elke actie uit `legalActions` slaagt, en dat het opnieuw afspelen van de actielog exact dezelfde eindstatus geeft.
