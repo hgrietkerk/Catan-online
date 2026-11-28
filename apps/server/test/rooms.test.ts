@@ -45,7 +45,7 @@ describe('lobby', () => {
     expect(welcome.token).toMatch(/^[A-Za-z0-9_-]{32}$/);
     const room = conns[0]!.last('room')!.room;
     expect(room).toMatchObject({ code, status: 'lobby', you: 0, spectators: 0 });
-    expect(room.players).toEqual([{ id: 0, name: 'Anna', connected: true, isHost: true, bot: false, autopilot: false }]);
+    expect(room.players).toEqual([{ id: 0, name: 'Anna', connected: true, isHost: true, bot: false, autopilot: false, rematch: false }]);
   });
 
   it('meedoen: iedereen ziet de spelerslijst en zijn eigen plek', () => {
@@ -74,7 +74,7 @@ describe('lobby', () => {
     const { manager, conns, send, code } = setup(2);
     send(conns[0]!, { type: 'leave' });
     const room = conns[1]!.last('room')!.room;
-    expect(room.players).toEqual([{ id: 0, name: 'Bram', connected: true, isHost: true, bot: false, autopilot: false }]);
+    expect(room.players).toEqual([{ id: 0, name: 'Bram', connected: true, isHost: true, bot: false, autopilot: false, rematch: false }]);
     expect(room.you).toBe(0);
     send(conns[1]!, { type: 'leave' });
     expect(manager.rooms.has(code)).toBe(false);

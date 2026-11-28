@@ -39,6 +39,18 @@ npm run dev          # spelserver + Vite op http://localhost:5173 (/ws gaat via 
 - **Geluid** via de Web Audio API (geen bestanden): dobbelen, bouwen, kaarten, ruilen, stelen, winnen en een signaal als jij aan zet bent. Aan/uit met de luidsprekerknop (wordt onthouden).
 - **Mobiel**: een vaste balk onderaan met wie er aan zet is en de belangrijkste knop (dobbelen / beurt beëindigen); logboek, statistieken en dobbelstenen staan in tabbladen.
 
+## Samen spelen (sociaal)
+
+- **Reacties** (online): de 😊-knop linksonder op het bord opent emoji (👍 😂 😮 😡 😭 👏 🤝 🙏) die bij iedereen even omhoog zweven, met de naam van de afzender.
+- **Snelle zinnen**: "Iemand hout?" (per grondstof), "Goed gespeeld!", "Sorry!", "Pech!" en meer, met één tik — handig op mobiel.
+- **Tekstballonnen**: chatberichten van anderen verschijnen een paar seconden linksboven op het bord, zodat je ze ook ziet als de chat buiten beeld is.
+- **Grote momenten** (ook bij hot seat): langste handelsroute, grootste riddermacht, een flinke monopolie en "nog maar 1 punt nodig!" verschijnen groot midden op het bord, met een fanfare.
+- **Prijzen na afloop**: Rijkste oogst, Pechvogel, Rovermagneet, Zakkenroller, Handelaar van de avond en Zevenkoning (`src/game/awards.ts`).
+- **Nog een potje** (online): iedereen klikt "Nog een potje!"; doen alle verbonden spelers mee, dan ga je samen terug naar de lobby met dezelfde spelers en instellingen.
+- **Porren**: denkt iemand al 15 seconden na, dan kun je hem/haar met "👉 Por" (bij de spelers) een seintje geven — met geluid en een opvallende ballon. Maximaal één keer per 30 seconden per speler.
+- **Dempen**: 🔈 bij een speler verbergt diens chat, reacties en ballonnen (alleen voor jou; blijft bewaard zolang het tabblad open is).
+- **Scheldwoordfilter**: staat standaard aan; de host kan hem in de lobby uitzetten. De host kan in de lobby ook spelers verwijderen.
+
 ## Structuur
 
 | Bestand | Inhoud |
@@ -56,6 +68,8 @@ npm run dev          # spelserver + Vite op http://localhost:5173 (/ws gaat via 
 | `src/components/ActionPanel.tsx` | Acties per fase, handel, afleggen |
 | `src/components/Panels.tsx` | Spelers, bank, logboek |
 | `src/components/Chat.tsx` | Chat in lobby en spel |
+| `src/components/SocialLayer.tsx` | Reacties, snelle zinnen, tekstballonnen en de banner voor grote momenten |
+| `src/game/moments.ts`, `useMoments.ts`, `awards.ts` | Grote momenten en prijzen, afgeleid uit de events |
 | `src/components/StatsPanel.tsx`, `InfoTabs.tsx` | Statistieken en tabbladen (logboek / statistieken / dobbelstenen) |
 | `src/components/HouseRules.tsx`, `MobileBar.tsx`, `TurnClock.tsx` | Huisregels, mobiele actiebalk, aftelklok |
 | `src/game/stats.ts`, `sound.ts`, `useGameFeedback.ts` | Statistieken uit events, Web Audio-geluiden en wanneer ze klinken |

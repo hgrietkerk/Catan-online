@@ -1,5 +1,6 @@
 import { RESOURCES, type PlayerView } from '@catan-online/engine';
 import { RESOURCE_ICON, RESOURCE_LABEL } from '../game/labels';
+import type { Award } from '../game/awards';
 import type { GameStats } from '../game/stats';
 import { PlayerDot } from './Panels';
 
@@ -108,5 +109,35 @@ export function FinalSummary({ stats, names, view }: Props) {
         ))}
       </tbody>
     </table>
+  );
+}
+
+/** Prijzen na afloop: iets om samen over na te praten. */
+export function Awards({ awards, names }: { awards: Award[]; names: string[] }) {
+  if (awards.length === 0) return null;
+  return (
+    <section className="awards" aria-label="Prijzen">
+      <h3>Prijzen</h3>
+      <ul>
+        {awards.map((a) => (
+          <li key={a.title}>
+            <span className="award-emoji" aria-hidden>
+              {a.emoji}
+            </span>
+            <span>
+              <strong>{a.title}</strong>
+              <span className="award-who">
+                {a.players.map((p) => (
+                  <span key={p}>
+                    <PlayerDot player={p} /> {names[p]}
+                  </span>
+                ))}
+              </span>
+              <span className="muted small">{a.detail}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

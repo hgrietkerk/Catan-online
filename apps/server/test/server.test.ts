@@ -150,6 +150,9 @@ describe('websocket', () => {
     await b.next('welcome');
     a.send({ type: 'start' });
 
+    // Een nieuw spel begint met een lege geschiedenis.
+    expect((await a.next('events')).events).toEqual([]);
+    expect((await b.next('events')).events).toEqual([]);
     const [ga, gb] = await Promise.all([a.next('game'), b.next('game')]);
     expect(ga.view.me!.id).not.toBe(gb.view.me!.id);
     const [first, firstGame] = ga.view.currentPlayer === ga.view.me!.id ? [a, ga] : [b, gb];

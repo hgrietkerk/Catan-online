@@ -10,6 +10,8 @@
  */
 import type { Action, GameEvent, PlayerId, PlayerView, RuleError } from '@catan-online/engine';
 
+export { filterProfanity } from './profanity.js';
+
 export const PROTOCOL_VERSION = 1;
 export const WS_PATH = '/ws';
 
@@ -44,6 +46,8 @@ export interface RoomSettings {
   friendlyRobber: boolean;
   /** Speelsterkte van de bots in deze kamer. */
   botLevel: BotLevelSetting;
+  /** Scheldwoorden in de chat vervangen door sterretjes. */
+  chatFilter: boolean;
 }
 
 export const DEFAULT_SETTINGS: RoomSettings = {
@@ -52,7 +56,12 @@ export const DEFAULT_SETTINGS: RoomSettings = {
   discardLimit: 7,
   friendlyRobber: false,
   botLevel: 'normal',
+  chatFilter: true,
 };
+
+/** Emoji-reacties die spelers elkaar kunnen sturen (vaste lijst: geen willekeurige tekst). */
+export const REACTIONS = ['👍', '😂', '😮', '😡', '😭', '👏', '🤝', '🙏'] as const;
+export type Reaction = (typeof REACTIONS)[number];
 
 /** Controleert een (gedeeltelijke) wijziging van de instellingen; `null` bij ongeldige waarden. */
 export function cleanSettings(value: unknown): Partial<RoomSettings> | null {
@@ -75,6 +84,10 @@ export function cleanSettings(value: unknown): Partial<RoomSettings> | null {
       case 'friendlyRobber':
         if (typeof v !== 'boolean') return null;
         result.friendlyRobber = v;
+        break;
+      case 'chatFilter':
+        if (typeof v !== 'boolean') return null;
+        result.chatFilter = v;
         break;
       case 'botLevel':
         if (!BOT_LEVEL_OPTIONS.includes(v as BotLevelSetting)) return null;
@@ -101,7 +114,13 @@ export type ClientMessage =
   | { type: 'addBot' }
   | { type: 'removePlayer'; player: PlayerId }
   /** "Ik speel zelf weer": de automatische piloot uitzetten. */
-  | { type: 'back' };
+  | { type: 'back' }
+  /** Een emoji-reactie naar de hele kamer. */
+  | { type: 'react'; emoji: Reaction }
+  /** Een speler die lang nadenkt een seintje geven. */
+  | { type: 'poke'; player: PlayerId }
+  /** Na afloop: "nog een potje" (of toch niet). Als alle verbonden spelers willen, gaat de kamer terug naar de lobby. */
+  | { type: 'rematch'; ready: boolean };
 
 // ---------------------------------------------------------------------------
 // Server → client
@@ -119,6 +138,8 @@ export interface RoomPlayer {
   bot: boolean;
   /** Een mens voor wie de bot tijdelijk speelt (weg of meermaals de tijd laten verlopen). */
   autopilot: boolean;
+  /** Na afloop: wil nog een potje spelen. */
+  rematch: boolean;
 }
 
 export interface RoomInfo {
@@ -161,7 +182,8 @@ export type ServerErrorCode =
   | 'SPECTATOR'
   | 'SERVER_FULL'
   | 'INVALID_SETTINGS'
-  | 'REMOVED';
+  | 'REMOVED'
+  | 'TOO_SOON';
 
 export type ServerMessage =
   /** `token` is `null` voor toeschouwers (die kunnen niet hervatten als speler). */
@@ -173,6 +195,9 @@ export type ServerMessage =
   | { type: 'events'; events: GameEvent[]; replay?: boolean }
   | { type: 'rejected'; seq: number; error: RuleError }
   | { type: 'chat'; messages: ChatMessage[]; replay?: boolean }
+  | { type: 'reaction'; player: PlayerId; emoji: Reaction }
+  /** `by` port `player` (naar iedereen, zodat de hele tafel het ziet). */
+  | { type: 'poked'; by: PlayerId; player: PlayerId }
   | { type: 'error'; code: ServerErrorCode; message: string };
 
 // ---------------------------------------------------------------------------
@@ -181,6 +206,10 @@ export type ServerMessage =
 
 function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function isSeat(v: unknown): v is PlayerId {
+  return Number.isInteger(v) && (v as number) >= 0 && (v as number) < MAX_PLAYERS;
 }
 
 /** Normaliseert een naam: witruimte samenvoegen, inkorten. Geeft `null` als er niets overblijft. */
@@ -236,9 +265,12 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return settings ? { type: 'settings', settings } : null;
     }
     case 'removePlayer':
-      return Number.isInteger(data.player) && (data.player as number) >= 0 && (data.player as number) < MAX_PLAYERS
-        ? { type: 'removePlayer', player: data.player as number }
-        : null;
+    case 'poke':
+      return isSeat(data.player) ? { type: data.type, player: data.player } : null;
+    case 'react':
+      return REACTIONS.includes(data.emoji as Reaction) ? { type: 'react', emoji: data.emoji as Reaction } : null;
+    case 'rematch':
+      return typeof data.ready === 'boolean' ? { type: 'rematch', ready: data.ready } : null;
     case 'action': {
       const seq = data.seq;
       const action = data.action;

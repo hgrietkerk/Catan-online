@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanName, cleanRoomCode, MAX_CHAT_LENGTH, parseClientMessage } from '../src/index.js';
+import { cleanName, cleanRoomCode, cleanSettings, filterProfanity, MAX_CHAT_LENGTH, parseClientMessage } from '../src/index.js';
 
 const parse = (v: unknown) => parseClientMessage(JSON.stringify(v));
 
@@ -55,5 +55,30 @@ describe('parseClientMessage', () => {
     expect((chat as { text: string }).text).toHaveLength(MAX_CHAT_LENGTH);
     expect(cleanName('Een  heel   lange naam die niet past')).toBe('Een heel lange n');
     expect(cleanRoomCode(' k7m2p ')).toBe('K7M2P');
+  });
+});
+
+describe('filterProfanity', () => {
+  it('vervangt grove woorden en laat gewone woorden staan', () => {
+    expect(filterProfanity('wat een kankerzooi')).toBe('wat een k*********');
+    expect(filterProfanity('Fuck!! dat is kut')).toBe('F***!! dat is k**');
+    expect(filterProfanity('suck your own sucker')).toBe('suck your own s*****');
+    expect(filterProfanity('f00k sh1t fuuuuck')).toBe('f00k s*** f******');
+    expect(filterProfanity('hoera, een verbetering bij de catering in Scunthorpe')).toBe(
+      'hoera, een verbetering bij de catering in Scunthorpe',
+    );
+    expect(filterProfanity('Iemand hout? 👍')).toBe('Iemand hout? 👍');
+  });
+});
+
+describe('nieuwe berichten', () => {
+  it('reacties, porren en nog een potje', () => {
+    expect(parseClientMessage(JSON.stringify({ type: 'react', emoji: '😂' }))).toEqual({ type: 'react', emoji: '😂' });
+    expect(parseClientMessage(JSON.stringify({ type: 'react', emoji: 'hallo' }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ type: 'poke', player: 2 }))).toEqual({ type: 'poke', player: 2 });
+    expect(parseClientMessage(JSON.stringify({ type: 'poke', player: 9 }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ type: 'rematch', ready: true }))).toEqual({ type: 'rematch', ready: true });
+    expect(parseClientMessage(JSON.stringify({ type: 'rematch' }))).toBeNull();
+    expect(cleanSettings({ chatFilter: false })).toEqual({ chatFilter: false });
   });
 });

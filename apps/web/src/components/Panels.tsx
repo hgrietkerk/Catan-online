@@ -2,6 +2,7 @@ import { RESOURCES, type Action, type PlayerId, type PlayerView } from '@catan-o
 import { useEffect, useRef } from 'react';
 import { PLAYER_COLORS } from '../game/labels';
 import type { LogEntry } from '../game/useHotseatGame';
+import type { SocialProps } from './SocialLayer';
 import { ResourceChip } from './ResourcePicker';
 
 export function PlayerDot({ player }: { player: PlayerId }) {
@@ -18,9 +19,11 @@ interface PlayerListProps {
   /** Online: computerspelers en spelers voor wie de bot tijdelijk speelt. */
   bots?: boolean[];
   autopilot?: boolean[];
+  /** Online: porren en dempen. */
+  social?: SocialProps;
 }
 
-export function PlayerList({ view, names, connected, you, bots, autopilot }: PlayerListProps) {
+export function PlayerList({ view, names, connected, you, bots, autopilot, social }: PlayerListProps) {
   return (
     <ul className="player-list">
       {view.players.map((p) => {
@@ -35,6 +38,26 @@ export function PlayerList({ view, names, connected, you, bots, autopilot }: Pla
               {bots?.[p.id] && <span className="badge muted-badge">bot</span>}
               {autopilot?.[p.id] && <span className="badge muted-badge" title="De bot speelt tijdelijk voor deze speler">bot speelt</span>}
               {offline && !autopilot?.[p.id] && <span className="offline small">offline</span>}
+              {social && social.muted.has(p.id) && <span className="badge muted-badge">gedempt</span>}
+              {social && you !== p.id && !bots?.[p.id] && (
+                <span className="player-social">
+                  {social.canPoke(p.id) && (
+                    <button type="button" className="mini-button" onClick={() => social.onPoke(p.id)} title={`${names[p.id]} een seintje geven`}>
+                      👉 Por
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="mini-button"
+                    aria-pressed={social.muted.has(p.id)}
+                    onClick={() => social.onToggleMute(p.id)}
+                    aria-label={social.muted.has(p.id) ? `${names[p.id]} niet meer dempen` : `${names[p.id]} dempen`}
+                    title={social.muted.has(p.id) ? 'Niet meer dempen' : 'Dempen: chat, reacties en spraak van deze speler verbergen'}
+                  >
+                    {social.muted.has(p.id) ? '🔇' : '🔈'}
+                  </button>
+                </span>
+              )}
               <span className="points" title="Zichtbare punten">
                 {p.publicPoints} ★
               </span>

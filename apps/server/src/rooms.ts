@@ -14,6 +14,7 @@ import {
 } from '@catan-online/engine';
 import {
   DEFAULT_SETTINGS,
+  filterProfanity,
   MAX_NAME_LENGTH,
   MAX_PLAYERS,
   MIN_PLAYERS,
@@ -22,6 +23,7 @@ import {
   ROOM_CODE_LENGTH,
   type ChatMessage,
   type ClientMessage,
+  type Reaction,
   type RoomInfo,
   type RoomSettings,
   type RoomStatus,
@@ -49,6 +51,11 @@ interface Member {
   /** Mens die herhaaldelijk de tijd liet verlopen: de bot speelt tot hij/zij terug is. */
   away: boolean;
   timeouts: number;
+  /** Na afloop: wil nog een potje. */
+  rematch?: boolean;
+  /** Tijdstip van de laatste reactie / het laatste porren (tegen spam). */
+  lastReaction?: number;
+  lastPoke?: number;
 }
 
 interface Spectator {
@@ -110,6 +117,11 @@ export interface RoomManagerOptions {
 }
 
 const CHAT_HISTORY = 100;
+/** Minimale tijd tussen twee emoji-reacties van dezelfde speler. */
+const REACTION_COOLDOWN_MS = 800;
+/** Porren mag pas als de ander zo lang niets gedaan heeft, en hooguit zo vaak per speler. */
+const POKE_AFTER_MS = 15_000;
+const POKE_COOLDOWN_MS = 30_000;
 const BOT_NAMES = ['Bot Ada', 'Bot Bo', 'Bot Cas', 'Bot Dido', 'Bot Eef'];
 
 /** Wie moet er nu iets doen? */
@@ -208,6 +220,12 @@ export class RoomManager {
         this.broadcastRoom(session.room);
         return;
       }
+      case 'react':
+        return this.react(conn, msg.emoji);
+      case 'poke':
+        return this.poke(conn, msg.player);
+      case 'rematch':
+        return this.rematch(conn, msg.ready);
     }
   }
 
@@ -402,7 +420,11 @@ export class RoomManager {
     room.lastChange = now;
     room.segment = segmentKey(room.game);
     room.deadline = this.newDeadline(room, now);
+    room.timedOutSegment = null;
+    for (const m of room.members) m.rematch = false;
     this.broadcastRoom(room);
+    // Een nieuw spel (ook na "nog een potje"): de geschiedenis begint opnieuw.
+    this.forEach(room, (c) => c.send({ type: 'events', events: [], replay: true }));
     this.broadcastGame(room);
     this.forEach(room, (c) => c.send({ type: 'chat', messages: room.chat, replay: true }));
     this.persist(room, { fromSeq: 0, events: [] });
@@ -559,13 +581,79 @@ export class RoomManager {
     const message: ChatMessage = {
       from: member?.name ?? room.spectators.get(conn)?.name ?? 'Toeschouwer',
       player: member ? member.id : null,
-      text,
+      text: room.settings.chatFilter ? filterProfanity(text) : text,
       at: this.opts.now(),
     };
     room.chat.push(message);
     if (room.chat.length > CHAT_HISTORY) room.chat.splice(0, room.chat.length - CHAT_HISTORY);
     this.forEach(room, (c) => c.send({ type: 'chat', messages: [message] }));
     this.persist(room);
+  }
+
+  // -------------------------------------------------------------------------
+  // Sociaal: reacties, porren, nog een potje
+  // -------------------------------------------------------------------------
+
+  private react(conn: Connection, emoji: Reaction) {
+    const session = this.sessions.get(conn);
+    if (!session) return this.error(conn, 'NOT_IN_ROOM', 'Je zit niet in een kamer.');
+    const { room, member } = session;
+    if (!member) return this.error(conn, 'SPECTATOR', 'Alleen spelers kunnen reageren.');
+    const now = this.opts.now();
+    if (member.lastReaction !== undefined && now - member.lastReaction < REACTION_COOLDOWN_MS) return; // stil negeren
+    member.lastReaction = now;
+    this.forEach(room, (c) => c.send({ type: 'reaction', player: member.id, emoji }));
+  }
+
+  private poke(conn: Connection, target: PlayerId) {
+    const session = this.sessions.get(conn);
+    if (!session) return this.error(conn, 'NOT_IN_ROOM', 'Je zit niet in een kamer.');
+    const { room, member } = session;
+    if (!member) return this.error(conn, 'SPECTATOR', 'Alleen spelers kunnen porren.');
+    const other = room.member(target);
+    const now = this.opts.now();
+    if (room.status !== 'playing' || !room.game || !other || other === member || other.bot || !waitingFor(room.game).includes(target)) {
+      return this.error(conn, 'INVALID_MESSAGE', 'Deze speler hoeft nu niets te doen.');
+    }
+    if (now - room.lastChange < POKE_AFTER_MS) {
+      return this.error(conn, 'TOO_SOON', `Geef ${other.name} nog even de tijd.`);
+    }
+    if (member.lastPoke !== undefined && now - member.lastPoke < POKE_COOLDOWN_MS) {
+      return this.error(conn, 'TOO_SOON', 'Je hebt net al gepord; even geduld.');
+    }
+    member.lastPoke = now;
+    this.forEach(room, (c) => c.send({ type: 'poked', by: member.id, player: target }));
+  }
+
+  private rematch(conn: Connection, ready: boolean) {
+    const session = this.sessions.get(conn);
+    if (!session?.member) return this.error(conn, 'NOT_IN_ROOM', 'Je zit niet in een kamer.');
+    const { room, member } = session;
+    if (room.status !== 'finished') return this.error(conn, 'GAME_NOT_STARTED', 'Het spel is nog niet afgelopen.');
+    member.rematch = ready;
+    const present = room.members.filter((m) => !m.bot && m.conn);
+    if (present.length > 0 && present.every((m) => m.rematch)) this.backToLobby(room);
+    else this.broadcastRoom(room);
+  }
+
+  /** Iedereen wil nog een potje: terug naar de lobby met dezelfde spelers en instellingen. */
+  private backToLobby(room: Room) {
+    room.status = 'lobby';
+    room.game = null;
+    room.initialGame = null;
+    room.events = [];
+    room.deadline = null;
+    room.segment = '';
+    room.timedOutSegment = null;
+    room.paused = false;
+    for (const m of room.members) {
+      m.rematch = false;
+      m.away = false;
+      m.timeouts = 0;
+    }
+    this.broadcastRoom(room);
+    this.persist(room, { fromSeq: 0, events: [] });
+    this.opts.log(`kamer ${room.code}: terug naar de lobby voor nog een potje`);
   }
 
   // -------------------------------------------------------------------------
@@ -648,6 +736,7 @@ export class RoomManager {
         isHost: m.token === room.hostToken,
         bot: m.bot,
         autopilot: !m.bot && this.isAutopilot(room, m, now),
+        rematch: Boolean(m.rematch),
       })),
       spectators: room.spectators.size,
       you,
