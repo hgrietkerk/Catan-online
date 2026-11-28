@@ -21,8 +21,10 @@ npm run dev          # spelserver + Vite op http://localhost:5173 (/ws gaat via 
 ## Wat er in zit
 
 - **SVG-bord** dat als eiland op de zee-achtergrond van de app ligt: losse, afgeschuinde tegels met eigen getekende terreinpatronen en vector-iconen (boom, schaap, aar, bakstenen, rotsen, cactus), zandstrand met branding, havens als badges, nummerfiches met kansstipjes (6 en 8 in rood), havens, rover, wegen, dorpen en steden. Legale plekken lichten op en zijn klikbaar (berekend met `legalActions`).
-- **Actiepaneel per fase:** opbouw, dobbelen, afleggen bij een 7 (per speler), rover verplaatsen en stelen, bouwen, ontwikkelingskaarten kopen en spelen (ridder, stratenbouw, monopolie, uitvinding), bankhandel met je beste ratio en spelershandel (aanbod → accepteren/weigeren per speler → bevestigen).
-- **Handen afschermen:** na de opbouw wordt het paneel afgedekt tot de volgende speler bevestigt dat hij/zij het apparaat heeft.
+- **Spelersbalk onder het bord:** je kaarten als stapeltjes per soort (grondstoffen en ontwikkelingskaarten, met aantal; net gekochte kaarten gestippeld), je punten (inclusief verborgen overwinningspunten), bouwknoppen voor weg, dorp, stad en ontwikkelingskaart met de kosten en hoeveel stukken je nog over hebt, en "Beurt beëindigen". Escape of "Annuleren" zet de bouwmodus uit.
+- **Grote dobbelstenen** rechtsonder op het bord (op mobiel eronder): ze rollen even met wisselende vlakken en tuimelen op hun plek; als jij moet gooien gloeien ze op en kun je erop klikken.
+- **Actiepaneel per fase:** opbouw, dobbelen, afleggen bij een 7 (per speler), rover verplaatsen en stelen, ontwikkelingskaarten spelen (ridder, stratenbouw, monopolie, uitvinding), bankhandel met je beste ratio en spelershandel (aanbod → accepteren/weigeren per speler → bevestigen).
+- **Handen afschermen:** na de opbouw worden het paneel en de spelersbalk afgedekt tot de volgende speler bevestigt dat hij/zij het apparaat heeft.
 - Spelersoverzicht (zichtbare punten, kaarten, ridders, langste route/riddermacht), bankvoorraad, **dobbelstatistiek** (gegooid vs. verwacht) en een Nederlandstalig **logboek**.
 - **Automatisch opslaan** in de browser (`localStorage`); bij herladen kun je doorgaan.
 - Responsive (telefoon tot desktop) en lichte/donkere modus.
@@ -44,12 +46,15 @@ npm run dev          # spelserver + Vite op http://localhost:5173 (/ws gaat via 
 | `src/online/client.ts` | WebSocket-client met automatisch opnieuw verbinden en hervatten |
 | `src/components/OnlineScreen.tsx` | Lobby (code, link, spelers, chat) en online spel |
 | `src/components/HotseatScreen.tsx` | Hot seat met afgeschermde handen |
-| `src/components/GameTable.tsx` | Gedeelde speltafel: bord, acties, hand, spelers, logboek |
+| `src/components/GameTable.tsx` | Gedeelde speltafel: bord, dobbelstenen, spelersbalk, acties, spelers, logboek |
+| `src/components/PlayerDock.tsx` | Spelersbalk: kaarten, punten, bouwknoppen met voorraad |
+| `src/components/DiceTray.tsx` | Grote dobbelstenen met rol-animatie |
 | `src/game/useHotseatGame.ts` | Hot seat: spelstatus, `dispatch` via `applyAction`, logboek, opslaan |
 | `src/game/labels.ts` | Nederlandse namen en logboekteksten |
 | `src/components/Board.tsx` | SVG-bord |
+| `src/components/BoardIcons.tsx`, `TerrainPatterns.tsx` | Eigen vector-iconen (terreinen, grondstoffen, speelstukken, ontwikkelingskaarten, dobbelsteenvlakken) en terreinpatronen |
 | `src/components/ActionPanel.tsx` | Acties per fase, handel, afleggen |
-| `src/components/Panels.tsx` | Hand, spelers, bank, logboek |
+| `src/components/Panels.tsx` | Spelers, bank, logboek |
 | `src/components/Chat.tsx` | Chat in lobby en spel |
 | `src/components/StatsPanel.tsx`, `InfoTabs.tsx` | Statistieken en tabbladen (logboek / statistieken / dobbelstenen) |
 | `src/components/HouseRules.tsx`, `MobileBar.tsx`, `TurnClock.tsx` | Huisregels, mobiele actiebalk, aftelklok |

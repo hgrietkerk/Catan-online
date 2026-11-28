@@ -289,30 +289,6 @@ details.group summary h3 {
   font-size: 1.2rem;
 }
 
-.end-turn {
-  margin-top: 0.2rem;
-}
-
-/* ---------- Dobbelstenen ---------- */
-
-.dice {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin: 0;
-}
-
-.die {
-  display: inline-grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 6px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  font-weight: 700;
-}
-
 /* ---------- Spelers ---------- */
 
 .player-dot {
@@ -393,27 +369,11 @@ details.group summary h3 {
   text-align: right;
 }
 
-.hand-cards,
 .bank {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
   align-items: center;
-}
-
-.hand {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.hand p {
-  margin: 0;
-}
-
-.dev-list {
-  margin: 0;
-  padding-left: 1.1rem;
 }
 
 .stepper {
@@ -440,6 +400,12 @@ details.group summary h3 {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
+}
+
+.resource-buttons button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
 }
 
 .trade-row {
@@ -556,7 +522,8 @@ details.group summary h3 {
 .board {
   width: 100%;
   height: auto;
-  max-height: calc(100vh - 140px);
+  max-height: calc(100vh - 250px);
+  min-height: 280px;
   display: block;
   user-select: none;
   touch-action: manipulation;
@@ -983,11 +950,6 @@ details.group summary h3 {
   padding-top: 0.8rem;
 }
 
-.hand-points {
-  margin-left: auto;
-  font-weight: 400;
-}
-
 .player-dot.neutral {
   background: var(--text-muted);
 }
@@ -1179,14 +1141,6 @@ details.group summary h3 {
   animation: float-up 1.8s ease-out forwards;
 }
 
-.dice .die {
-  animation: tumble 0.55s cubic-bezier(0.3, 1.3, 0.6, 1);
-}
-
-.dice .die:nth-child(2) {
-  animation-delay: 0.05s;
-}
-
 .sound-toggle {
   min-width: 40px;
   padding: 0.3rem 0.5rem;
@@ -1217,19 +1171,12 @@ details.group summary h3 {
   }
 }
 
-@keyframes tumble {
-  from {
-    transform: rotate(-270deg) scale(0.5);
-  }
-  to {
-    transform: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .building,
   .road,
-  .dice .die {
+  .die-wrap,
+  .dice-tray.can-roll,
+  .dice-cta {
     animation: none;
   }
   .robber {
@@ -1314,4 +1261,519 @@ details.group summary h3 {
 .rules-list {
   margin: 0;
   padding-left: 1.1rem;
+}
+
+/* ---------- Spelersbalk onder het bord ---------- */
+
+.board-stage {
+  position: relative;
+}
+
+.board-hint {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.3rem 0.35rem 0.3rem 0.9rem;
+  background: var(--surface);
+  border-radius: 999px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.board-hint button {
+  min-height: 0;
+  padding: 0.15rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+}
+
+.dock {
+  --player: var(--accent);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.9rem;
+  padding: 0.55rem 0.7rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+}
+
+.dock-me {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  width: 4.2rem;
+  flex: none;
+}
+
+.dock-avatar {
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  background: var(--player);
+  color: #fff;
+  font-weight: 800;
+  font-size: 1.2rem;
+  border: 3px solid var(--surface);
+  box-shadow: 0 0 0 2px var(--player), 0 2px 6px rgb(0 0 0 / 0.3);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+}
+
+.dock-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.dock-hand {
+  /* Zo breed als de kaarten; past het niet, dan gaan de bouwknoppen naar een tweede rij. */
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.45rem;
+  overflow-x: auto;
+  padding: 6px 2px 4px;
+  min-height: 82px;
+}
+
+.dock-empty {
+  margin: auto 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.dock-divider {
+  align-self: stretch;
+  width: 1px;
+  margin: 4px 0.15rem;
+  background: var(--border);
+  flex: none;
+}
+
+/* Kaarten: een stapeltje per soort, met het aantal in de hoek. */
+.card {
+  --card: #8a8f98;
+  --card-ink: #ffffff;
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 72px;
+  margin-left: calc(var(--layers, 0) * 4px);
+}
+
+.card-face,
+.card-layer {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  background: var(--card);
+  border: 2px solid rgb(255 255 255 / 0.85);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+}
+
+.card-layer {
+  transform: translate(calc(var(--i) * -4px), calc(var(--i) * 2px));
+  filter: brightness(0.82);
+}
+
+.card-face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  background-image: linear-gradient(160deg, rgb(255 255 255 / 0.28), transparent 55%);
+  background-color: var(--card);
+}
+
+.card-label {
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--card-ink);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.card-count {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: #1f2328;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.card-wood { --card: #2b6a3b; }
+.card-brick { --card: #bf6239; }
+.card-wool { --card: #7fb85c; --card-ink: #1d3512; }
+.card-grain { --card: #e1b944; --card-ink: #3d2c05; }
+.card-ore { --card: #7b818b; }
+.card-dev { --card: #5d4596; }
+.card-dev .card-label { font-size: 8.5px; }
+
+.card.fresh .card-face {
+  border-style: dashed;
+  opacity: 0.7;
+}
+
+.icon-svg {
+  display: block;
+  flex: none;
+  overflow: visible;
+}
+
+.icon-medallion {
+  fill: #fbf6e9;
+  stroke: rgb(0 0 0 / 0.18);
+  stroke-width: 0.8;
+}
+
+.icon-svg .board-icon {
+  filter: none;
+}
+
+/* Bouwknoppen met resterende stukken. */
+.dock-build {
+  display: flex;
+  gap: 0.4rem;
+  flex: none;
+}
+
+.build-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 4.4rem;
+  padding: 0.35rem 0.2rem 0.3rem;
+  border-radius: 10px;
+  background: var(--surface-2);
+  line-height: 1.1;
+}
+
+.build-btn[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--player) 18%, var(--surface));
+  color: var(--text);
+  border-color: var(--player);
+  box-shadow: 0 0 0 2px var(--player);
+}
+
+.build-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 30px;
+}
+
+.build-left {
+  position: absolute;
+  top: -6px;
+  right: -16px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 4px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 0.72rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.build-btn:disabled {
+  opacity: 0.6;
+}
+
+.build-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.build-cost {
+  display: flex;
+  gap: 1px;
+  height: 13px;
+}
+
+.card-back.mini {
+  width: 13px;
+  height: 17px;
+  font-size: 0.6rem;
+  border-width: 1px;
+  border-radius: 3px;
+}
+
+.card-back {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 29px;
+  border-radius: 4px;
+  background: #5d4596;
+  border: 1.5px solid #fff;
+  box-shadow: 0 0 0 1px #2e2150;
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.85rem;
+}
+
+.dock-end {
+  flex: none;
+  margin-left: auto;
+  align-self: stretch;
+  max-width: 8.5rem;
+  min-height: 3.2rem;
+  white-space: normal;
+  line-height: 1.2;
+}
+
+/* ---------- Grote dobbelstenen ---------- */
+
+.dice-tray {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px;
+  border: 0;
+  border-radius: 16px;
+  background: rgb(10 30 60 / 0.22);
+  color: inherit;
+  min-height: 0;
+}
+
+.dice-tray:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.dice-tray.can-roll:hover {
+  background: rgb(255 255 255 / 0.32);
+}
+
+.dice-pair {
+  display: flex;
+  gap: 10px;
+}
+
+.die-wrap {
+  display: block;
+  width: 58px;
+  height: 58px;
+  filter: drop-shadow(0 4px 4px rgb(0 0 0 / 0.35));
+}
+
+.die-wrap.thrown {
+  animation: dice-throw-a 0.75s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+.die-wrap.thrown.b {
+  animation-name: dice-throw-b;
+  animation-delay: 0.06s;
+}
+
+.die-face {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.die-body {
+  fill: #fdfbf5;
+  stroke: #c9bfa6;
+  stroke-width: 0.9;
+}
+
+.die-gloss {
+  fill: transparent;
+  stroke: rgb(255 255 255 / 0.9);
+  stroke-width: 0.8;
+  transform: scale(0.9);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.die-pip {
+  fill: #1f2328;
+}
+
+.dice-tray.stale .die-wrap {
+  opacity: 0.55;
+}
+
+.dice-tray.can-roll {
+  cursor: pointer;
+  background: rgb(255 255 255 / 0.22);
+  box-shadow: 0 0 0 3px var(--actor);
+  animation: tray-glow 1.4s ease-in-out infinite;
+}
+
+.dice-cta {
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  background: var(--actor);
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.85rem;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+}
+
+.dice-total {
+  min-width: 2rem;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 800;
+  text-align: center;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
+  animation: pop 0.3s ease-out both;
+}
+
+.dice-total.seven {
+  background: var(--token-red);
+  color: #fff;
+}
+
+@keyframes dice-throw-a {
+  0% {
+    transform: translate(-70px, -50px) rotate(-260deg) scale(0.55);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  55% {
+    transform: translate(5px, 4px) rotate(18deg) scale(1.06);
+  }
+  78% {
+    transform: translate(-2px, 0) rotate(-6deg) scale(0.98);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes dice-throw-b {
+  0% {
+    transform: translate(-40px, -70px) rotate(220deg) scale(0.55);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  55% {
+    transform: translate(4px, 5px) rotate(-16deg) scale(1.06);
+  }
+  78% {
+    transform: translate(-1px, -1px) rotate(5deg) scale(0.98);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes tray-glow {
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--actor) 55%, transparent);
+  }
+}
+
+/* Op een groot scherm blijven bord, dobbelstenen en je kaarten in beeld. */
+@media (min-width: 901px) {
+  .board-wrap {
+    position: sticky;
+    top: 0.75rem;
+    align-self: start;
+  }
+}
+
+@media (max-width: 900px) {
+  .dock {
+    gap: 0.5rem;
+    padding: 0.5rem;
+  }
+
+  .dock-me {
+    width: 3.2rem;
+  }
+
+  .dock-avatar {
+    width: 2.2rem;
+    height: 2.2rem;
+    font-size: 1rem;
+  }
+
+  .dock-hand {
+    flex: 1 1 0;
+  }
+
+  .dock-build {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+
+  .build-btn {
+    flex: 1;
+    width: auto;
+  }
+
+  /* Beurt beëindigen staat op mobiel al in de vaste balk onderaan. */
+  .dock-end {
+    display: none;
+  }
+
+  .die-wrap {
+    width: 44px;
+    height: 44px;
+  }
+
+  .dice-pair {
+    gap: 7px;
+  }
+
+  /* Op een smal scherm onder het bord, zodat de stenen geen haven bedekken. */
+  .board-stage {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .dice-tray {
+    position: static;
+    align-self: flex-end;
+    flex-direction: row;
+    gap: 8px;
+    margin-top: 4px;
+    padding: 6px 8px;
+  }
 }
