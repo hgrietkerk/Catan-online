@@ -1,4 +1,4 @@
-import { STANDARD_GRAPH as graph, type GameState, type PortType, type Terrain } from '@catan-online/engine';
+import { STANDARD_GRAPH as graph, TERRAIN_RESOURCE, type GameState, type PortType, type Terrain } from '@catan-online/engine';
 
 /** Wat het bord nodig heeft; zowel `GameState` als `PlayerView` voldoen hieraan. */
 export type BoardData = Pick<GameState, 'board' | 'robber' | 'vertices' | 'edges'>;
@@ -34,6 +34,8 @@ export interface Highlights {
 
 interface BoardProps {
   state: BoardData;
+  /** Tegels die zojuist iets opbrachten (zwevende "+"); `id` wisselt per worp. */
+  flash?: { id: number; hexes: number[] };
   highlights: Highlights;
   onVertex: (vertex: number) => void;
   onEdge: (edge: number) => void;
@@ -60,7 +62,8 @@ function portLabel(type: PortType) {
   return type === 'generic' ? { ratio: '3:1', icon: '?' } : { ratio: '2:1', icon: RESOURCE_ICON[type] };
 }
 
-export const Board = memo(function Board({ state, highlights, onVertex, onEdge, onHex }: BoardProps) {
+export const Board = memo(function Board({ state, highlights, onVertex, onEdge, onHex, flash }: BoardProps) {
+  const robber = graph.hexes[state.robber]!.center;
   return (
     <svg
       className="board"
@@ -136,20 +139,24 @@ export const Board = memo(function Board({ state, highlights, onVertex, onEdge, 
                 ))}
               </g>
             )}
-            {state.robber === hex.id && (
-              <g className="robber" aria-label="Rover">
-                <ellipse cx={cx + S * 0.42} cy={cy + S * 0.36} rx={S * 0.16} ry={S * 0.05} className="robber-shadow" />
-                <path
-                  d={`M ${cx + S * 0.3} ${cy + S * 0.36} Q ${cx + S * 0.3} ${cy - S * 0.02} ${cx + S * 0.42} ${cy - S * 0.02} Q ${cx + S * 0.54} ${cy - S * 0.02} ${cx + S * 0.54} ${cy + S * 0.36} Z`}
-                  className="robber-body"
-                />
-                <circle cx={cx + S * 0.42} cy={cy - S * 0.08} r={S * 0.1} className="robber-body" />
-              </g>
-            )}
             {clickable && <polygon points={points} className="hex-highlight" />}
           </g>
         );
       })}
+
+      {/* Rover: één element dat naar de nieuwe tegel schuift */}
+      <g
+        className="robber"
+        aria-label="Rover"
+        style={{ transform: `translate(${robber.x * S}px, ${robber.y * S}px)` }}
+      >
+        <ellipse cx={S * 0.42} cy={S * 0.36} rx={S * 0.16} ry={S * 0.05} className="robber-shadow" />
+        <path
+          d={`M ${S * 0.3} ${S * 0.36} Q ${S * 0.3} ${-S * 0.02} ${S * 0.42} ${-S * 0.02} Q ${S * 0.54} ${-S * 0.02} ${S * 0.54} ${S * 0.36} Z`}
+          className="robber-body"
+        />
+        <circle cx={S * 0.42} cy={-S * 0.08} r={S * 0.1} className="robber-body" />
+      </g>
 
       {/* Wegen */}
       {state.edges.map((owner, e) => {
@@ -197,7 +204,7 @@ export const Board = memo(function Board({ state, highlights, onVertex, onEdge, 
             ? `M ${px - k} ${py + k * 0.8} V ${py - k * 0.2} L ${px} ${py - k} L ${px + k} ${py - k * 0.2} V ${py + k * 0.8} Z`
             : `M ${px - k * 1.4} ${py + k} V ${py - k * 0.1} L ${px - k * 0.8} ${py - k * 0.7} L ${px - k * 0.2} ${py - k * 0.1} V ${py - k * 0.6} H ${px + k * 1.4} V ${py + k} Z`;
         return (
-          <path key={v} d={d} fill={PLAYER_COLORS[b.owner]} className="building">
+          <path key={`${v}-${b.kind}-${b.owner}`} d={d} fill={PLAYER_COLORS[b.owner]} className="building">
             <title>{b.kind === 'settlement' ? 'Dorp' : 'Stad'}</title>
           </path>
         );
@@ -211,6 +218,18 @@ export const Board = memo(function Board({ state, highlights, onVertex, onEdge, 
             <circle cx={x * S} cy={y * S} r={S * 0.4} className="vertex-hit" />
             <circle cx={x * S} cy={y * S} r={S * 0.12} className="vertex-mark" />
           </g>
+        );
+      })}
+      {/* Opbrengst na een worp */}
+      {flash?.hexes.map((h) => {
+        const tile = state.board.hexes[h]!;
+        const resource = TERRAIN_RESOURCE[tile.terrain];
+        if (!resource) return null;
+        const c = graph.hexes[h]!.center;
+        return (
+          <text key={`${flash.id}-${h}`} x={c.x * S} y={c.y * S - S * 0.2} className="gain-float" aria-hidden>
+            +{RESOURCE_ICON[resource]}
+          </text>
         );
       })}
     </svg>

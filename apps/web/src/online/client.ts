@@ -1,5 +1,5 @@
 import type { Action, GameEvent, PlayerView } from '@catan-online/engine';
-import { WS_PATH, type ChatMessage, type ClientMessage, type RoomInfo, type ServerMessage } from '@catan-online/protocol';
+import { WS_PATH, type ChatMessage, type ClientMessage, type RoomInfo, type RoomSettings, type ServerMessage } from '@catan-online/protocol';
 import type { PlayerId } from '@catan-online/engine';
 import { saveSession } from './session';
 
@@ -88,8 +88,8 @@ export class OnlineClient {
     this.send({ type: 'start' });
   }
 
-  setTurnSeconds(turnSeconds: number | null) {
-    this.send({ type: 'settings', turnSeconds });
+  updateSettings(settings: Partial<RoomSettings>) {
+    this.send({ type: 'settings', settings });
   }
 
   addBot() {

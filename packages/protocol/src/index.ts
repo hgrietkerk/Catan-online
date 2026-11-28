@@ -30,11 +30,53 @@ export const ROOM_CODE_LENGTH = 5;
 /** Keuzes voor de beurttijd in seconden; `null` = geen limiet. */
 export const TURN_SECONDS_OPTIONS: readonly (number | null)[] = [null, 60, 90, 120, 180];
 
+export const VICTORY_POINT_OPTIONS: readonly number[] = [8, 10, 12, 15];
+export const DISCARD_LIMIT_OPTIONS: readonly number[] = [7, 9];
+
+/** Instellingen van een kamer (gekozen door de host in de lobby). */
 export interface RoomSettings {
   turnSeconds: number | null;
+  /** Huisregels */
+  victoryPoints: number;
+  discardLimit: number;
+  friendlyRobber: boolean;
 }
 
-export const DEFAULT_SETTINGS: RoomSettings = { turnSeconds: 120 };
+export const DEFAULT_SETTINGS: RoomSettings = {
+  turnSeconds: 120,
+  victoryPoints: 10,
+  discardLimit: 7,
+  friendlyRobber: false,
+};
+
+/** Controleert een (gedeeltelijke) wijziging van de instellingen; `null` bij ongeldige waarden. */
+export function cleanSettings(value: unknown): Partial<RoomSettings> | null {
+  if (!isObject(value)) return null;
+  const result: Partial<RoomSettings> = {};
+  for (const [key, v] of Object.entries(value)) {
+    switch (key) {
+      case 'turnSeconds':
+        if (!TURN_SECONDS_OPTIONS.includes(v as number | null)) return null;
+        result.turnSeconds = v as number | null;
+        break;
+      case 'victoryPoints':
+        if (!VICTORY_POINT_OPTIONS.includes(v as number)) return null;
+        result.victoryPoints = v as number;
+        break;
+      case 'discardLimit':
+        if (!DISCARD_LIMIT_OPTIONS.includes(v as number)) return null;
+        result.discardLimit = v as number;
+        break;
+      case 'friendlyRobber':
+        if (typeof v !== 'boolean') return null;
+        result.friendlyRobber = v;
+        break;
+      default:
+        return null;
+    }
+  }
+  return Object.keys(result).length > 0 ? result : null;
+}
 
 export type ClientMessage =
   | { type: 'create'; name: string }
@@ -44,8 +86,8 @@ export type ClientMessage =
   | { type: 'start' }
   | { type: 'action'; seq: number; action: Action }
   | { type: 'chat'; text: string }
-  /** Host, in de lobby: instellingen wijzigen. */
-  | { type: 'settings'; turnSeconds: number | null }
+  /** Host, in de lobby: instellingen wijzigen (alleen de meegegeven velden). */
+  | { type: 'settings'; settings: Partial<RoomSettings> }
   /** Host, in de lobby: een bot toevoegen of een speler/bot verwijderen. */
   | { type: 'addBot' }
   | { type: 'removePlayer'; player: PlayerId }
@@ -128,7 +170,9 @@ export type ServerMessage =
 // Validatie
 // ---------------------------------------------------------------------------
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+function isObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
 
 /** Normaliseert een naam: witruimte samenvoegen, inkorten. Geeft `null` als er niets overblijft. */
 export function cleanName(value: unknown): string | null {
@@ -179,8 +223,8 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     case 'back':
       return { type: data.type };
     case 'settings': {
-      const t = data.turnSeconds;
-      return TURN_SECONDS_OPTIONS.includes(t as number | null) ? { type: 'settings', turnSeconds: t as number | null } : null;
+      const settings = cleanSettings(data.settings);
+      return settings ? { type: 'settings', settings } : null;
     }
     case 'removePlayer':
       return Number.isInteger(data.player) && (data.player as number) >= 0 && (data.player as number) < MAX_PLAYERS

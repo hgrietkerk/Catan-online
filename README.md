@@ -13,7 +13,7 @@ Onderzoek en implementatie van een online multiplayer-versie van het bordspel Ca
 |---|---|---|
 | [`packages/engine`](packages/engine) | Pure TypeScript-regelengine (basisspel), heuristische bot, random-bot en simulator | Fase 1 ✔ (bot: fase 4) |
 | [`packages/protocol`](packages/protocol) | Berichten tussen browser en server, met validatie | Fase 3 ✔ |
-| [`apps/web`](apps/web) | Browserversie "Eiland": online spelen en hot seat aan één scherm | Fase 2–3 ✔ |
+| [`apps/web`](apps/web) | Browserversie "Eiland": online spelen en hot seat; huisregels, statistieken, animaties, geluid | Fase 2–3, 5 ✔ |
 | [`apps/server`](apps/server) | Spelserver: serveert de web-app, kamers via WebSockets; opslag in Postgres, beurttimers, bots | Fase 3–4 ✔ |
 
 ## Ontwikkelen

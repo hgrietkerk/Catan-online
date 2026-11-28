@@ -1,7 +1,8 @@
 import { cleanName, cleanRoomCode, MAX_NAME_LENGTH, ROOM_CODE_LENGTH } from '@catan-online/protocol';
 import { useState } from 'react';
 import { PLAYER_COLORS } from '../game/labels';
-import type { HotseatGame } from '../game/useHotseatGame';
+import type { HotseatGame, HouseRules as HouseRulesOptions } from '../game/useHotseatGame';
+import { DEFAULT_RULES, HouseRules, type HouseRulesValue } from './HouseRules';
 import type { Intent } from '../online/client';
 import { loadName, saveName, type StoredSession } from '../online/session';
 
@@ -10,7 +11,7 @@ interface Props {
   savedSession: StoredSession | null;
   initialCode: string | null;
   message?: string;
-  onHotseat: (names: string[], seed?: string) => void;
+  onHotseat: (names: string[], seed: string | undefined, rules: HouseRulesOptions) => void;
   onResumeHotseat: () => void;
   onOnline: (intent: Intent) => void;
 }
@@ -114,6 +115,7 @@ function HotseatStart({ savedHotseat, onHotseat, onResumeHotseat }: Props) {
   const [count, setCount] = useState(4);
   const [names, setNames] = useState(DEFAULT_NAMES);
   const [seed, setSeed] = useState('');
+  const [rules, setRules] = useState<HouseRulesValue>(DEFAULT_RULES);
 
   return (
     <div className="tab-panel">
@@ -132,7 +134,11 @@ function HotseatStart({ savedHotseat, onHotseat, onResumeHotseat }: Props) {
         onSubmit={(e) => {
           e.preventDefault();
           const chosen = names.slice(0, count).map((n, i) => n.trim() || `Speler ${i + 1}`);
-          onHotseat(chosen, seed.trim() || undefined);
+          onHotseat(chosen, seed.trim() || undefined, {
+            victoryPointsToWin: rules.victoryPoints,
+            discardLimit: rules.discardLimit,
+            friendlyRobber: rules.friendlyRobber,
+          });
         }}
       >
         <fieldset className="group">
@@ -157,6 +163,10 @@ function HotseatStart({ savedHotseat, onHotseat, onResumeHotseat }: Props) {
             </label>
           ))}
         </fieldset>
+        <details className="group">
+          <summary>Huisregels</summary>
+          <HouseRules value={rules} onChange={(change) => setRules({ ...rules, ...change })} />
+        </details>
         <details className="group">
           <summary>Geavanceerd</summary>
           <label className="name-input">

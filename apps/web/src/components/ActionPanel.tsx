@@ -46,13 +46,13 @@ export function ActionPanel(props: ActionPanelProps) {
   const myTurn = me === current;
 
   return (
-    <section className="actions" aria-label="Acties">
+    <section className="actions" aria-label="Acties" id="acties">
       <h2>
         <PlayerDot player={current} /> {names[current]}
         {online && myTurn ? ' (jij)' : ''} — {PHASE_LABEL[view.phase]}
       </h2>
       {view.dice && view.phase !== 'roll' && (
-        <p className="dice" aria-label={`Worp ${view.dice[0]} en ${view.dice[1]}`}>
+        <p key={`${view.turn}-${view.dice.join('-')}`} className="dice" aria-label={`Worp ${view.dice[0]} en ${view.dice[1]}`}>
           <span className="die">{view.dice[0]}</span>
           <span className="die">{view.dice[1]}</span>
           <span className="muted">= {view.dice[0] + view.dice[1]}</span>
