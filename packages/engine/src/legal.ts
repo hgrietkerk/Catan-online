@@ -18,8 +18,8 @@ export function mustDiscard(s: GameState, p: PlayerId): number {
 /**
  * Alle legale acties met eindige parameters voor speler `p`.
  *
- * Niet opgenomen, omdat de keuzeruimte vrij is: `discard` (zie `mustDiscard`)
- * en `offerTrade`. Elke actie in deze lijst slaagt gegarandeerd met `applyAction`.
+ * Niet opgenomen, omdat de keuzeruimte vrij is: `discard` (zie `mustDiscard`),
+ * `offerTrade` en `counterTrade`. Elke actie in deze lijst slaagt gegarandeerd met `applyAction`.
  */
 export function legalActions(s: GameState, p: PlayerId): Action[] {
   if (s.phase === 'gameOver' || s.phase === 'discard') return [];
@@ -91,7 +91,10 @@ export function legalActions(s: GameState, p: PlayerId): Action[] {
       const offer = s.tradeOffer;
       if (offer) {
         offer.responses.forEach((r, partner) => {
-          if (r === 'accepted' && hasResources(me.hand, offer.give) && hasResources(s.players[partner]!.hand, offer.receive)) {
+          const counter = r === 'countered' ? offer.counters?.[partner] : null;
+          const give = counter ? counter.receive : offer.give;
+          const receive = counter ? counter.give : offer.receive;
+          if ((r === 'accepted' || counter) && hasResources(me.hand, give) && hasResources(s.players[partner]!.hand, receive)) {
             actions.push({ type: 'confirmTrade', offerId: offer.id, partner });
           }
         });

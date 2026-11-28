@@ -443,6 +443,7 @@ const HANDLERS: Handlers = {
       give,
       receive,
       responses: s.players.map((pl) => (targets.includes(pl.id) ? ('pending' as const) : null)),
+      counters: s.players.map(() => null),
     };
     s.tradeOffer = offer;
     s.tradeOffersThisTurn = (s.tradeOffersThisTurn ?? 0) + 1;
@@ -462,20 +463,44 @@ const HANDLERS: Handlers = {
     events.push({ type: 'tradeResponded', offerId, player: p, accept: Boolean(accept) });
   },
 
+  counterTrade({ s, p, events }, action) {
+    requirePhase(s, 'main');
+    const offer = s.tradeOffer;
+    check(offer && offer.id === action.offerId, 'NO_TRADE_OFFER', 'Dit aanbod bestaat niet (meer).');
+    const response = offer.responses[p];
+    check(response !== null && response !== undefined, 'INVALID_TRADE', 'Dit aanbod is niet aan jou gericht.');
+    check(response === 'pending' || response === 'countered', 'INVALID_TRADE', 'Je hebt al op dit aanbod gereageerd.');
+    const give = normalizeResources(action.give);
+    const receive = normalizeResources(action.receive);
+    check(give && receive, 'INVALID_TRADE', 'Ongeldig tegenbod.');
+    check(totalResources(give) > 0 && totalResources(receive) > 0, 'INVALID_TRADE', 'Beide kanten moeten kaarten bevatten.');
+    check(RESOURCES.every((r) => give[r] === 0 || receive[r] === 0), 'INVALID_TRADE', 'Dezelfde grondstof aan beide kanten.');
+    check(hasResources(s.players[p]!.hand, give), 'INSUFFICIENT_RESOURCES', 'Die kaarten heb je niet.');
+    offer.responses[p] = 'countered';
+    offer.counters ??= s.players.map(() => null);
+    offer.counters[p] = { give, receive };
+    events.push({ type: 'tradeCountered', offerId: offer.id, player: p, give, receive });
+  },
+
   confirmTrade({ s, p, events }, { offerId, partner }) {
     requireTurn(s, p);
     requirePhase(s, 'main');
     const offer = s.tradeOffer;
     check(offer && offer.id === offerId, 'NO_TRADE_OFFER', 'Dit aanbod bestaat niet (meer).');
-    check(isPlayerId(s, partner) && offer.responses[partner] === 'accepted', 'INVALID_TRADE', 'Deze speler heeft niet geaccepteerd.');
+    const response = isPlayerId(s, partner) ? offer.responses[partner] : null;
+    const counter = response === 'countered' ? offer.counters?.[partner] : null;
+    check(response === 'accepted' || counter, 'INVALID_TRADE', 'Deze speler heeft niet geaccepteerd.');
+    // Bij een tegenbod gelden de voorwaarden van de ander (omgedraaid naar de aanbieder).
+    const give = counter ? counter.receive : offer.give;
+    const receive = counter ? counter.give : offer.receive;
     const mine = s.players[p]!.hand;
     const theirs = s.players[partner]!.hand;
-    check(hasResources(mine, offer.give), 'INSUFFICIENT_RESOURCES', 'Je hebt de aangeboden kaarten niet meer.');
-    check(hasResources(theirs, offer.receive), 'INSUFFICIENT_RESOURCES', 'De andere speler heeft de kaarten niet meer.');
-    transferResources(mine, theirs, offer.give);
-    transferResources(theirs, mine, offer.receive);
+    check(hasResources(mine, give), 'INSUFFICIENT_RESOURCES', 'Je hebt de aangeboden kaarten niet meer.');
+    check(hasResources(theirs, receive), 'INSUFFICIENT_RESOURCES', 'De andere speler heeft de kaarten niet meer.');
+    transferResources(mine, theirs, give);
+    transferResources(theirs, mine, receive);
     s.tradeOffer = null;
-    events.push({ type: 'tradeCompleted', offerId, from: p, partner, give: offer.give, receive: offer.receive });
+    events.push({ type: 'tradeCompleted', offerId, from: p, partner, give, receive });
   },
 
   cancelTrade({ s, p, events }) {

@@ -23,7 +23,7 @@ npm run dev          # spelserver + Vite op http://localhost:5173 (/ws gaat via 
 - **SVG-bord** dat als eiland op de zee-achtergrond van de app ligt: losse, afgeschuinde tegels met eigen getekende terreinpatronen en vector-iconen (boom, schaap, aar, bakstenen, rotsen, cactus), zandstrand met branding, havens als badges, nummerfiches met kansstipjes (6 en 8 in rood), havens, rover, wegen, dorpen en steden. Legale plekken lichten op en zijn klikbaar (berekend met `legalActions`).
 - **Spelersbalk onder het bord:** je kaarten als stapeltjes per soort (grondstoffen en ontwikkelingskaarten, met aantal; net gekochte kaarten gestippeld), je punten (inclusief verborgen overwinningspunten), bouwknoppen voor weg, dorp, stad en ontwikkelingskaart met de kosten en hoeveel stukken je nog over hebt, en "Beurt beëindigen". Escape of "Annuleren" zet de bouwmodus uit.
 - **Grote dobbelstenen** rechtsonder op het bord (op mobiel eronder): ze rollen even met wisselende vlakken en tuimelen op hun plek; als jij moet gooien gloeien ze op en kun je erop klikken.
-- **Actiepaneel per fase:** opbouw, dobbelen, afleggen bij een 7 (per speler), rover verplaatsen en stelen, ontwikkelingskaarten spelen (ridder, stratenbouw, monopolie, uitvinding), bankhandel met je beste ratio en spelershandel (aanbod → accepteren/weigeren per speler → bevestigen).
+- **Actiepaneel per fase:** opbouw, dobbelen, afleggen bij een 7 (per speler), rover verplaatsen en stelen, ontwikkelingskaarten spelen (ridder, stratenbouw, monopolie, uitvinding), bankhandel met je beste ratio en spelershandel (aanbod → accepteren, weigeren of **tegenbod** per speler → bevestigen). Een tegenbod begint met het omgekeerde van het aanbod, zodat je alleen hoeft bij te stellen; de aanbieder ziet "Akkoord: ruil met …".
 - **Handen afschermen:** na de opbouw worden het paneel en de spelersbalk afgedekt tot de volgende speler bevestigt dat hij/zij het apparaat heeft.
 - Spelersoverzicht (zichtbare punten, kaarten, ridders, langste route/riddermacht), bankvoorraad, **dobbelstatistiek** (gegooid vs. verwacht) en een Nederlandstalig **logboek**.
 - **Automatisch opslaan** in de browser (`localStorage`); bij herladen kun je doorgaan.
@@ -38,6 +38,19 @@ npm run dev          # spelserver + Vite op http://localhost:5173 (/ws gaat via 
 - **Animaties**: rollende dobbelstenen, stukken die op het bord "ploffen", een rover die naar zijn nieuwe tegel schuift en zwevende "+🌾" bij tegels die opbrengen. Uit bij *verminderde beweging* in het besturingssysteem.
 - **Geluid** via de Web Audio API (geen bestanden): dobbelen, bouwen, kaarten, ruilen, stelen, winnen en een signaal als jij aan zet bent. Aan/uit met de luidsprekerknop (wordt onthouden).
 - **Mobiel**: een vaste balk onderaan met wie er aan zet is en de belangrijkste knop (dobbelen / beurt beëindigen); logboek, statistieken en dobbelstenen staan in tabbladen.
+
+## Samen spelen (sociaal)
+
+- **Reacties** (online): de 😊-knop linksonder op het bord opent emoji (👍 😂 😮 😡 😭 👏 🤝 🙏) die bij iedereen even omhoog zweven, met de naam van de afzender.
+- **Snelle zinnen**: "Iemand hout?" (per grondstof), "Goed gespeeld!", "Sorry!", "Pech!" en meer, met één tik — handig op mobiel.
+- **Tekstballonnen**: chatberichten van anderen verschijnen een paar seconden linksboven op het bord, zodat je ze ook ziet als de chat buiten beeld is.
+- **Grote momenten** (ook bij hot seat): langste handelsroute, grootste riddermacht, een flinke monopolie en "nog maar 1 punt nodig!" verschijnen groot midden op het bord, met een fanfare.
+- **Prijzen na afloop**: Rijkste oogst, Pechvogel, Rovermagneet, Zakkenroller, Handelaar van de avond en Zevenkoning (`src/game/awards.ts`).
+- **Nog een potje** (online): iedereen klikt "Nog een potje!"; doen alle verbonden spelers mee, dan ga je samen terug naar de lobby met dezelfde spelers en instellingen.
+- **Porren**: denkt iemand al 15 seconden na, dan kun je hem/haar met "👉 Por" (bij de spelers) een seintje geven — met geluid en een opvallende ballon. Maximaal één keer per 30 seconden per speler.
+- **Dempen**: 🔈 bij een speler verbergt diens chat, reacties en ballonnen (alleen voor jou; blijft bewaard zolang het tabblad open is).
+- **Scheldwoordfilter**: staat standaard aan; de host kan hem in de lobby uitzetten. De host kan in de lobby ook spelers verwijderen.
+- **Spraak en video** (online, in lobby én spel): "Start spraakgesprek" vraagt pas dan om je microfoon. Daarna: microfoon aan/uit, camera aan/uit (klein beeld, 320×240), ophangen en een volumeschuif per speler. Wie praat, krijgt een groene ring bij zijn kleur; gedempte spelers hoor je niet. Het gesprek loopt door als het spel begint. Werkt alleen via https (of localhost). Achter strenge netwerken is een TURN-server nodig (zie [deploy-railway.md](../../docs/deploy-railway.md#spraak-en-video-wanneer-heb-je-een-turn-server-nodig)).
 
 ## Structuur
 
@@ -56,6 +69,9 @@ npm run dev          # spelserver + Vite op http://localhost:5173 (/ws gaat via 
 | `src/components/ActionPanel.tsx` | Acties per fase, handel, afleggen |
 | `src/components/Panels.tsx` | Spelers, bank, logboek |
 | `src/components/Chat.tsx` | Chat in lobby en spel |
+| `src/components/SocialLayer.tsx` | Reacties, snelle zinnen, tekstballonnen en de banner voor grote momenten |
+| `src/online/call.ts`, `useCall.ts`, `src/components/CallPanel.tsx` | Spraak en video (WebRTC): verbindingen, camera, praat-indicator en het paneel |
+| `src/game/moments.ts`, `useMoments.ts`, `awards.ts` | Grote momenten en prijzen, afgeleid uit de events |
 | `src/components/StatsPanel.tsx`, `InfoTabs.tsx` | Statistieken en tabbladen (logboek / statistieken / dobbelstenen) |
 | `src/components/HouseRules.tsx`, `MobileBar.tsx`, `TurnClock.tsx` | Huisregels, mobiele actiebalk, aftelklok |
 | `src/game/stats.ts`, `sound.ts`, `useGameFeedback.ts` | Statistieken uit events, Web Audio-geluiden en wanneer ze klinken |

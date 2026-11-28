@@ -10,6 +10,8 @@
  */
 import type { Action, GameEvent, PlayerId, PlayerView, RuleError } from '@catan-online/engine';
 
+export { filterProfanity } from './profanity.js';
+
 export const PROTOCOL_VERSION = 1;
 export const WS_PATH = '/ws';
 
@@ -17,7 +19,10 @@ export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
 export const MAX_NAME_LENGTH = 16;
 export const MAX_CHAT_LENGTH = 300;
-export const MAX_MESSAGE_BYTES = 8 * 1024;
+/** Ruim genoeg voor een WebRTC-beschrijving (SDP) met audio en video. */
+export const MAX_MESSAGE_BYTES = 32 * 1024;
+export const MAX_SDP_LENGTH = 24_000;
+export const MAX_CANDIDATES_PER_MESSAGE = 30;
 
 /** Kamercodes zonder verwarrende tekens (geen 0/O, 1/I/L). */
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -44,6 +49,8 @@ export interface RoomSettings {
   friendlyRobber: boolean;
   /** Speelsterkte van de bots in deze kamer. */
   botLevel: BotLevelSetting;
+  /** Scheldwoorden in de chat vervangen door sterretjes. */
+  chatFilter: boolean;
 }
 
 export const DEFAULT_SETTINGS: RoomSettings = {
@@ -52,7 +59,12 @@ export const DEFAULT_SETTINGS: RoomSettings = {
   discardLimit: 7,
   friendlyRobber: false,
   botLevel: 'normal',
+  chatFilter: true,
 };
+
+/** Emoji-reacties die spelers elkaar kunnen sturen (vaste lijst: geen willekeurige tekst). */
+export const REACTIONS = ['👍', '😂', '😮', '😡', '😭', '👏', '🤝', '🙏'] as const;
+export type Reaction = (typeof REACTIONS)[number];
 
 /** Controleert een (gedeeltelijke) wijziging van de instellingen; `null` bij ongeldige waarden. */
 export function cleanSettings(value: unknown): Partial<RoomSettings> | null {
@@ -75,6 +87,10 @@ export function cleanSettings(value: unknown): Partial<RoomSettings> | null {
       case 'friendlyRobber':
         if (typeof v !== 'boolean') return null;
         result.friendlyRobber = v;
+        break;
+      case 'chatFilter':
+        if (typeof v !== 'boolean') return null;
+        result.chatFilter = v;
         break;
       case 'botLevel':
         if (!BOT_LEVEL_OPTIONS.includes(v as BotLevelSetting)) return null;
@@ -101,7 +117,40 @@ export type ClientMessage =
   | { type: 'addBot' }
   | { type: 'removePlayer'; player: PlayerId }
   /** "Ik speel zelf weer": de automatische piloot uitzetten. */
-  | { type: 'back' };
+  | { type: 'back' }
+  /** Een emoji-reactie naar de hele kamer. */
+  | { type: 'react'; emoji: Reaction }
+  /** Een speler die lang nadenkt een seintje geven. */
+  | { type: 'poke'; player: PlayerId }
+  /** Na afloop: "nog een potje" (of toch niet). Als alle verbonden spelers willen, gaat de kamer terug naar de lobby. */
+  | { type: 'rematch'; ready: boolean }
+  /** Spraak/video: meedoen of ophangen, en of je microfoon en camera aan staan. */
+  | { type: 'call'; joined: boolean; mic: boolean; cam: boolean }
+  /** WebRTC-signalering naar één andere speler (via de server doorgegeven). `to` = de `key` van die speler. */
+  | { type: 'signal'; to: string; data: SignalData };
+
+// ---------------------------------------------------------------------------
+// Spraak en video (WebRTC)
+// ---------------------------------------------------------------------------
+
+export interface IceCandidateData {
+  candidate: string;
+  sdpMid: string | null;
+  sdpMLineIndex: number | null;
+  usernameFragment?: string | null;
+}
+
+/** Signaleringsbericht tussen twee browsers: een sessiebeschrijving of een bundel ICE-kandidaten. */
+export type SignalData =
+  | { kind: 'description'; description: { type: 'offer' | 'answer'; sdp: string } }
+  | { kind: 'candidates'; candidates: IceCandidateData[] };
+
+/** Zoals `RTCIceServer`: STUN (adres ontdekken) en eventueel TURN (doorgeefserver). */
+export interface IceServerConfig {
+  urls: string | string[];
+  username?: string;
+  credential?: string;
+}
 
 // ---------------------------------------------------------------------------
 // Server → client
@@ -119,6 +168,12 @@ export interface RoomPlayer {
   bot: boolean;
   /** Een mens voor wie de bot tijdelijk speelt (weg of meermaals de tijd laten verlopen). */
   autopilot: boolean;
+  /** Na afloop: wil nog een potje spelen. */
+  rematch: boolean;
+  /** Vaste sleutel voor spraak/video (verandert niet als de beurtvolgorde wordt geloot). */
+  key: string;
+  /** Doet mee met spraak/video (`null` = niet), met de stand van microfoon en camera. */
+  call: { mic: boolean; cam: boolean } | null;
 }
 
 export interface RoomInfo {
@@ -161,11 +216,12 @@ export type ServerErrorCode =
   | 'SPECTATOR'
   | 'SERVER_FULL'
   | 'INVALID_SETTINGS'
-  | 'REMOVED';
+  | 'REMOVED'
+  | 'TOO_SOON';
 
 export type ServerMessage =
-  /** `token` is `null` voor toeschouwers (die kunnen niet hervatten als speler). */
-  | { type: 'welcome'; code: string; token: string | null; protocol: number }
+  /** `token` is `null` voor toeschouwers (die kunnen niet hervatten als speler). `iceServers` voor spraak/video. */
+  | { type: 'welcome'; code: string; token: string | null; protocol: number; iceServers?: IceServerConfig[] }
   | { type: 'room'; room: RoomInfo }
   /** Gefilterde spelstatus voor deze ontvanger, plus de legale acties die hij/zij nu heeft. */
   | { type: 'game'; view: PlayerView; legal: Action[]; timer: TurnTimer | null }
@@ -173,6 +229,11 @@ export type ServerMessage =
   | { type: 'events'; events: GameEvent[]; replay?: boolean }
   | { type: 'rejected'; seq: number; error: RuleError }
   | { type: 'chat'; messages: ChatMessage[]; replay?: boolean }
+  | { type: 'reaction'; player: PlayerId; emoji: Reaction }
+  /** `by` port `player` (naar iedereen, zodat de hele tafel het ziet). */
+  | { type: 'poked'; by: PlayerId; player: PlayerId }
+  /** WebRTC-signalering van een andere speler (`from` = diens `key`). */
+  | { type: 'signal'; from: string; data: SignalData }
   | { type: 'error'; code: ServerErrorCode; message: string };
 
 // ---------------------------------------------------------------------------
@@ -181,6 +242,46 @@ export type ServerMessage =
 
 function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+/** Formaat van `RoomPlayer.key`. */
+export const MEMBER_KEY = /^[a-f0-9]{8,32}$/;
+
+function isShortString(v: unknown, max: number): v is string {
+  return typeof v === 'string' && v.length <= max;
+}
+
+/** Controleert een signaleringsbericht (alleen de vorm en de grootte; de browser controleert de inhoud). */
+export function cleanSignal(v: unknown): SignalData | null {
+  if (!isObject(v)) return null;
+  if (v.kind === 'description') {
+    const d = v.description;
+    if (!isObject(d) || (d.type !== 'offer' && d.type !== 'answer') || !isShortString(d.sdp, MAX_SDP_LENGTH)) return null;
+    return { kind: 'description', description: { type: d.type, sdp: d.sdp } };
+  }
+  if (v.kind === 'candidates') {
+    if (!Array.isArray(v.candidates) || v.candidates.length === 0 || v.candidates.length > MAX_CANDIDATES_PER_MESSAGE) return null;
+    const candidates: IceCandidateData[] = [];
+    for (const c of v.candidates) {
+      if (!isObject(c) || !isShortString(c.candidate, 1000)) return null;
+      if (c.sdpMid !== null && !isShortString(c.sdpMid, 64)) return null;
+      if (c.sdpMLineIndex !== null && !(Number.isInteger(c.sdpMLineIndex) && (c.sdpMLineIndex as number) >= 0 && (c.sdpMLineIndex as number) < 64)) return null;
+      const ufrag = c.usernameFragment;
+      if (ufrag !== undefined && ufrag !== null && !isShortString(ufrag, 256)) return null;
+      candidates.push({
+        candidate: c.candidate,
+        sdpMid: (c.sdpMid as string | null) ?? null,
+        sdpMLineIndex: (c.sdpMLineIndex as number | null) ?? null,
+        ...(typeof ufrag === 'string' ? { usernameFragment: ufrag } : {}),
+      });
+    }
+    return { kind: 'candidates', candidates };
+  }
+  return null;
+}
+
+function isSeat(v: unknown): v is PlayerId {
+  return Number.isInteger(v) && (v as number) >= 0 && (v as number) < MAX_PLAYERS;
 }
 
 /** Normaliseert een naam: witruimte samenvoegen, inkorten. Geeft `null` als er niets overblijft. */
@@ -236,9 +337,20 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return settings ? { type: 'settings', settings } : null;
     }
     case 'removePlayer':
-      return Number.isInteger(data.player) && (data.player as number) >= 0 && (data.player as number) < MAX_PLAYERS
-        ? { type: 'removePlayer', player: data.player as number }
+    case 'poke':
+      return isSeat(data.player) ? { type: data.type, player: data.player } : null;
+    case 'react':
+      return REACTIONS.includes(data.emoji as Reaction) ? { type: 'react', emoji: data.emoji as Reaction } : null;
+    case 'rematch':
+      return typeof data.ready === 'boolean' ? { type: 'rematch', ready: data.ready } : null;
+    case 'call':
+      return typeof data.joined === 'boolean' && typeof data.mic === 'boolean' && typeof data.cam === 'boolean'
+        ? { type: 'call', joined: data.joined, mic: data.mic, cam: data.cam }
         : null;
+    case 'signal': {
+      const signal = cleanSignal(data.data);
+      return typeof data.to === 'string' && MEMBER_KEY.test(data.to) && signal ? { type: 'signal', to: data.to, data: signal } : null;
+    }
     case 'action': {
       const seq = data.seq;
       const action = data.action;

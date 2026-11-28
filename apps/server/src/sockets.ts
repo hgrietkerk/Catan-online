@@ -9,11 +9,18 @@ export interface SocketOptions {
   heartbeatMs?: number;
   /** Token bucket: maximaal `burst` berichten, aangevuld met `perSecond` per seconde. */
   rate?: { burst: number; perSecond: number };
+  /** Aparte, ruimere bucket voor WebRTC-signalering (bij het opzetten van een gesprek komen er even veel berichten). */
+  signalRate?: { burst: number; perSecond: number };
 }
 
 /** Koppelt WebSockets op `/ws` aan de kamerbeheerder. */
 export function attachSockets(server: Server, manager: RoomManager, options: SocketOptions = {}) {
-  const { allowedOrigins = [], heartbeatMs = 25_000, rate = { burst: 30, perSecond: 8 } } = options;
+  const {
+    allowedOrigins = [],
+    heartbeatMs = 25_000,
+    rate = { burst: 30, perSecond: 8 },
+    signalRate = { burst: 80, perSecond: 25 },
+  } = options;
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
   const alive = new WeakMap<WebSocket, boolean>();
   let nextId = 1;
@@ -42,21 +49,18 @@ export function attachSockets(server: Server, manager: RoomManager, options: Soc
     alive.set(ws, true);
     ws.on('pong', () => alive.set(ws, true));
 
-    let tokens = rate.burst;
-    let last = Date.now();
+    const general = bucket(rate);
+    const signals = bucket(signalRate);
     let strikes = 0;
 
     ws.on('message', (data, isBinary) => {
-      const now = Date.now();
-      tokens = Math.min(rate.burst, tokens + ((now - last) / 1000) * rate.perSecond);
-      last = now;
-      if (tokens < 1) {
+      const message = isBinary ? null : parseClientMessage(data.toString());
+      if (!(message?.type === 'signal' ? signals : general).take()) {
         if (++strikes > 50) return ws.close(1008, 'rate limit');
+        // Signalering stil laten vallen; WebRTC herstelt zich (en de speler kan niets met deze melding).
+        if (message?.type === 'signal') return;
         return conn.send({ type: 'error', code: 'RATE_LIMITED', message: 'Rustig aan: te veel berichten.' });
       }
-      tokens--;
-
-      const message = isBinary ? null : parseClientMessage(data.toString());
       if (!message) return conn.send({ type: 'error', code: 'INVALID_MESSAGE', message: 'Ongeldig bericht.' });
       manager.handle(conn, message);
     });
@@ -84,6 +88,22 @@ export function attachSockets(server: Server, manager: RoomManager, options: Soc
       clearInterval(heartbeat);
       for (const ws of wss.clients) ws.close(1001, 'server restart');
       wss.close();
+    },
+  };
+}
+
+/** Token bucket: hooguit `burst` berichten achter elkaar, aangevuld met `perSecond` per seconde. */
+function bucket({ burst, perSecond }: { burst: number; perSecond: number }) {
+  let tokens = burst;
+  let last = Date.now();
+  return {
+    take(): boolean {
+      const now = Date.now();
+      tokens = Math.min(burst, tokens + ((now - last) / 1000) * perSecond);
+      last = now;
+      if (tokens < 1) return false;
+      tokens--;
+      return true;
     },
   };
 }

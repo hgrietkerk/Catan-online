@@ -14,6 +14,7 @@ import {
 } from '@catan-online/engine';
 import {
   DEFAULT_SETTINGS,
+  filterProfanity,
   MAX_NAME_LENGTH,
   MAX_PLAYERS,
   MIN_PLAYERS,
@@ -22,11 +23,14 @@ import {
   ROOM_CODE_LENGTH,
   type ChatMessage,
   type ClientMessage,
+  type IceServerConfig,
+  type Reaction,
   type RoomInfo,
   type RoomSettings,
   type RoomStatus,
   type ServerErrorCode,
   type ServerMessage,
+  type SignalData,
   type TurnTimer,
 } from '@catan-online/protocol';
 import { MemoryStore, type Appended, type LoadedRoom, type RoomStore, type StoredRoom } from './store.js';
@@ -42,6 +46,10 @@ interface Member {
   token: string;
   name: string;
   id: PlayerId;
+  /** Publieke, vaste sleutel voor spraak/video (verandert niet bij het loten van de volgorde). */
+  key: string;
+  /** Doet mee met spraak/video. */
+  call?: { mic: boolean; cam: boolean } | null;
   conn: Connection | null;
   lastSeen: number;
   /** Computerspeler (toegevoegd in de lobby). */
@@ -49,6 +57,11 @@ interface Member {
   /** Mens die herhaaldelijk de tijd liet verlopen: de bot speelt tot hij/zij terug is. */
   away: boolean;
   timeouts: number;
+  /** Na afloop: wil nog een potje. */
+  rematch?: boolean;
+  /** Tijdstip van de laatste reactie / het laatste porren (tegen spam). */
+  lastReaction?: number;
+  lastPoke?: number;
 }
 
 interface Spectator {
@@ -104,12 +117,19 @@ export interface RoomManagerOptions {
   botDelayMs?: number;
   /** Hoe lang een bot op (menselijke) reacties op zijn ruilvoorstel wacht (ms). */
   offerPatienceMs?: number;
+  /** STUN/TURN-servers voor spraak en video (gaan mee in `welcome`). */
+  iceServers?: IceServerConfig[];
   store?: RoomStore;
   now?: () => number;
   log?: (message: string) => void;
 }
 
 const CHAT_HISTORY = 100;
+/** Minimale tijd tussen twee emoji-reacties van dezelfde speler. */
+const REACTION_COOLDOWN_MS = 800;
+/** Porren mag pas als de ander zo lang niets gedaan heeft, en hooguit zo vaak per speler. */
+const POKE_AFTER_MS = 15_000;
+const POKE_COOLDOWN_MS = 30_000;
 const BOT_NAMES = ['Bot Ada', 'Bot Bo', 'Bot Cas', 'Bot Dido', 'Bot Eef'];
 
 /** Wie moet er nu iets doen? */
@@ -143,6 +163,7 @@ export class RoomManager {
       autopilotGraceMs: 30_000,
       botDelayMs: 900,
       offerPatienceMs: 15_000,
+      iceServers: [],
       store: new MemoryStore(),
       now: Date.now,
       log: () => undefined,
@@ -208,6 +229,21 @@ export class RoomManager {
         this.broadcastRoom(session.room);
         return;
       }
+      case 'react':
+        return this.react(conn, msg.emoji);
+      case 'poke':
+        return this.poke(conn, msg.player);
+      case 'rematch':
+        return this.rematch(conn, msg.ready);
+      case 'call': {
+        const member = session?.member;
+        if (!session || !member) return this.error(conn, 'SPECTATOR', 'Alleen spelers kunnen meedoen met spraak en video.');
+        member.call = msg.joined ? { mic: msg.mic, cam: msg.cam } : null;
+        this.broadcastRoom(session.room);
+        return;
+      }
+      case 'signal':
+        return this.signal(conn, msg.to, msg.data);
     }
   }
 
@@ -219,7 +255,10 @@ export class RoomManager {
     const { room, member } = session;
     room.lastActivity = this.opts.now();
     if (member) {
-      if (member.conn === conn) member.conn = null;
+      if (member.conn === conn) {
+        member.conn = null;
+        member.call = null; // wie weg is, hangt op
+      }
       member.lastSeen = this.opts.now();
     } else {
       room.spectators.delete(conn);
@@ -284,7 +323,7 @@ export class RoomManager {
       room.status = stored.status;
       room.hostToken = stored.hostToken;
       room.settings = { ...DEFAULT_SETTINGS, ...stored.settings };
-      room.members = stored.members.map((m) => ({ ...m, conn: null, lastSeen: now, timeouts: 0 }));
+      room.members = stored.members.map((m) => ({ ...m, key: newKey(), conn: null, lastSeen: now, timeouts: 0 }));
       room.chat = stored.chat;
       room.game = stored.game;
       room.initialGame = stored.initialGame;
@@ -363,6 +402,7 @@ export class RoomManager {
       this.persist(room);
     } else {
       member.conn = null; // plek blijft; terugkomen kan met het token
+      member.call = null;
     }
     this.broadcastRoom(room);
   }
@@ -402,7 +442,11 @@ export class RoomManager {
     room.lastChange = now;
     room.segment = segmentKey(room.game);
     room.deadline = this.newDeadline(room, now);
+    room.timedOutSegment = null;
+    for (const m of room.members) m.rematch = false;
     this.broadcastRoom(room);
+    // Een nieuw spel (ook na "nog een potje"): de geschiedenis begint opnieuw.
+    this.forEach(room, (c) => c.send({ type: 'events', events: [], replay: true }));
     this.broadcastGame(room);
     this.forEach(room, (c) => c.send({ type: 'chat', messages: room.chat, replay: true }));
     this.persist(room, { fromSeq: 0, events: [] });
@@ -559,13 +603,89 @@ export class RoomManager {
     const message: ChatMessage = {
       from: member?.name ?? room.spectators.get(conn)?.name ?? 'Toeschouwer',
       player: member ? member.id : null,
-      text,
+      text: room.settings.chatFilter ? filterProfanity(text) : text,
       at: this.opts.now(),
     };
     room.chat.push(message);
     if (room.chat.length > CHAT_HISTORY) room.chat.splice(0, room.chat.length - CHAT_HISTORY);
     this.forEach(room, (c) => c.send({ type: 'chat', messages: [message] }));
     this.persist(room);
+  }
+
+  // -------------------------------------------------------------------------
+  // Sociaal: reacties, porren, nog een potje
+  // -------------------------------------------------------------------------
+
+  private react(conn: Connection, emoji: Reaction) {
+    const session = this.sessions.get(conn);
+    if (!session) return this.error(conn, 'NOT_IN_ROOM', 'Je zit niet in een kamer.');
+    const { room, member } = session;
+    if (!member) return this.error(conn, 'SPECTATOR', 'Alleen spelers kunnen reageren.');
+    const now = this.opts.now();
+    if (member.lastReaction !== undefined && now - member.lastReaction < REACTION_COOLDOWN_MS) return; // stil negeren
+    member.lastReaction = now;
+    this.forEach(room, (c) => c.send({ type: 'reaction', player: member.id, emoji }));
+  }
+
+  private poke(conn: Connection, target: PlayerId) {
+    const session = this.sessions.get(conn);
+    if (!session) return this.error(conn, 'NOT_IN_ROOM', 'Je zit niet in een kamer.');
+    const { room, member } = session;
+    if (!member) return this.error(conn, 'SPECTATOR', 'Alleen spelers kunnen porren.');
+    const other = room.member(target);
+    const now = this.opts.now();
+    if (room.status !== 'playing' || !room.game || !other || other === member || other.bot || !waitingFor(room.game).includes(target)) {
+      return this.error(conn, 'INVALID_MESSAGE', 'Deze speler hoeft nu niets te doen.');
+    }
+    if (now - room.lastChange < POKE_AFTER_MS) {
+      return this.error(conn, 'TOO_SOON', `Geef ${other.name} nog even de tijd.`);
+    }
+    if (member.lastPoke !== undefined && now - member.lastPoke < POKE_COOLDOWN_MS) {
+      return this.error(conn, 'TOO_SOON', 'Je hebt net al gepord; even geduld.');
+    }
+    member.lastPoke = now;
+    this.forEach(room, (c) => c.send({ type: 'poked', by: member.id, player: target }));
+  }
+
+  private rematch(conn: Connection, ready: boolean) {
+    const session = this.sessions.get(conn);
+    if (!session?.member) return this.error(conn, 'NOT_IN_ROOM', 'Je zit niet in een kamer.');
+    const { room, member } = session;
+    if (room.status !== 'finished') return this.error(conn, 'GAME_NOT_STARTED', 'Het spel is nog niet afgelopen.');
+    member.rematch = ready;
+    const present = room.members.filter((m) => !m.bot && m.conn);
+    if (present.length > 0 && present.every((m) => m.rematch)) this.backToLobby(room);
+    else this.broadcastRoom(room);
+  }
+
+  /** WebRTC-signalering doorgeven, alleen tussen spelers in dezelfde kamer die allebei meedoen. */
+  private signal(conn: Connection, to: string, data: SignalData) {
+    const session = this.sessions.get(conn);
+    const from = session?.member;
+    if (!session || !from?.call) return;
+    const target = session.room.members.find((m) => m.key === to);
+    if (!target || target === from || !target.call || !target.conn) return;
+    target.conn.send({ type: 'signal', from: from.key, data });
+  }
+
+  /** Iedereen wil nog een potje: terug naar de lobby met dezelfde spelers en instellingen. */
+  private backToLobby(room: Room) {
+    room.status = 'lobby';
+    room.game = null;
+    room.initialGame = null;
+    room.events = [];
+    room.deadline = null;
+    room.segment = '';
+    room.timedOutSegment = null;
+    room.paused = false;
+    for (const m of room.members) {
+      m.rematch = false;
+      m.away = false;
+      m.timeouts = 0;
+    }
+    this.broadcastRoom(room);
+    this.persist(room, { fromSeq: 0, events: [] });
+    this.opts.log(`kamer ${room.code}: terug naar de lobby voor nog een potje`);
   }
 
   // -------------------------------------------------------------------------
@@ -580,7 +700,13 @@ export class RoomManager {
     this.sessions.set(conn, { room, member });
     room.lastActivity = this.opts.now();
 
-    conn.send({ type: 'welcome', code: room.code, token: member?.token ?? null, protocol: PROTOCOL_VERSION });
+    conn.send({
+      type: 'welcome',
+      code: room.code,
+      token: member?.token ?? null,
+      protocol: PROTOCOL_VERSION,
+      iceServers: this.opts.iceServers,
+    });
     if (room.game) {
       const viewer = member ? member.id : null;
       conn.send({ type: 'events', events: eventsFor(room.events, viewer), replay: true });
@@ -606,6 +732,7 @@ export class RoomManager {
       token: randomBytes(24).toString('base64url'),
       name,
       id: room.members.length,
+      key: newKey(),
       conn: null,
       lastSeen: this.opts.now(),
       bot: false,
@@ -648,6 +775,9 @@ export class RoomManager {
         isHost: m.token === room.hostToken,
         bot: m.bot,
         autopilot: !m.bot && this.isAutopilot(room, m, now),
+        rematch: Boolean(m.rematch),
+        key: m.key,
+        call: m.call && m.conn ? { ...m.call } : null,
       })),
       spectators: room.spectators.size,
       you,
@@ -706,6 +836,10 @@ export class RoomManager {
   private error(conn: Connection, code: ServerErrorCode, message: string) {
     conn.send({ type: 'error', code, message });
   }
+}
+
+function newKey(): string {
+  return randomBytes(8).toString('hex');
 }
 
 /** Een "beurtfase": de timer begint opnieuw zodra deze verandert. */

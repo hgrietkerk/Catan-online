@@ -171,4 +171,28 @@ describe('botniveaus', () => {
     }
     expect(chooseBotAction(st, 0, random, 'hard')).toEqual({ type: 'confirmTrade', offerId: st.tradeOffer!.id, partner: 1 });
   });
+
+  it('moeilijk neemt een goed tegenbod aan en laat een slecht tegenbod liggen', () => {
+    const s = midGame();
+    s.vertices[hexVertex(10, 0)] = { owner: 0, kind: 'settlement' };
+    give(s, 0, { grain: 2, ore: 2, brick: 2, wood: 1 });
+    give(s, 1, { ore: 2 });
+    give(s, 2, { ore: 1 });
+    const offered = applyAction(s, 0, { type: 'offerTrade', give: { brick: 1 }, receive: { ore: 1 } });
+    if (!offered.ok) throw new Error(offered.error.message);
+    const id = offered.state.tradeOffer!.id;
+    const step = (st: typeof s, p: number, action: Parameters<typeof applyAction>[2]) => {
+      const r = applyAction(st, p, action);
+      if (!r.ok) throw new Error(r.error.message);
+      return r.state;
+    };
+    // Bram wil 2 kaarten voor zijn erts: te duur. Cem wil hout i.p.v. baksteen: prima.
+    let st = step(offered.state, 1, { type: 'counterTrade', offerId: id, give: { ore: 1 }, receive: { brick: 2 } });
+    st = step(st, 3, { type: 'respondTrade', offerId: id, accept: false });
+    expect(chooseBotAction(st, 0, random, 'hard')).toBeNull(); // Cem denkt nog na
+    const bad = step(st, 2, { type: 'respondTrade', offerId: id, accept: false });
+    expect(chooseBotAction(bad, 0, random, 'hard')).toEqual({ type: 'cancelTrade' });
+    const good = step(st, 2, { type: 'counterTrade', offerId: id, give: { ore: 1 }, receive: { wood: 1 } });
+    expect(chooseBotAction(good, 0, random, 'hard')).toEqual({ type: 'confirmTrade', offerId: id, partner: 2 });
+  });
 });

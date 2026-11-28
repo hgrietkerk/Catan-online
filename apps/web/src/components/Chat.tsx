@@ -2,8 +2,17 @@ import { MAX_CHAT_LENGTH, type ChatMessage } from '@catan-online/protocol';
 import { useEffect, useRef, useState } from 'react';
 import { PlayerDot } from './Panels';
 
-export function Chat({ messages, onSend }: { messages: ChatMessage[]; onSend: (text: string) => void }) {
+interface Props {
+  messages: ChatMessage[];
+  onSend: (text: string) => void;
+  /** Namen van gedempte spelers: hun berichten worden verborgen. */
+  muted?: Set<string>;
+}
+
+export function Chat({ messages: all, onSend, muted }: Props) {
   const [text, setText] = useState('');
+  const messages = muted && muted.size > 0 ? all.filter((m) => m.player === null || !muted.has(m.from)) : all;
+  const hidden = all.length - messages.length;
   const listRef = useRef<HTMLOListElement>(null);
   useEffect(() => {
     const el = listRef.current;
@@ -15,6 +24,11 @@ export function Chat({ messages, onSend }: { messages: ChatMessage[]; onSend: (t
       <h3>Chat</h3>
       <ol ref={listRef}>
         {messages.length === 0 && <li className="muted small">Nog geen berichten.</li>}
+        {hidden > 0 && (
+          <li className="muted small">
+            {hidden} {hidden === 1 ? 'bericht' : 'berichten'} van gedempte spelers verborgen.
+          </li>
+        )}
         {messages.map((m, i) => (
           <li key={`${m.at}-${i}`}>
             {m.player !== null && <PlayerDot player={m.player} />} <strong>{m.from}:</strong> {m.text}

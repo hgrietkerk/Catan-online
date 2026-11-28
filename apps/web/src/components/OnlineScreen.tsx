@@ -1,4 +1,4 @@
-import type { Action, PlayerId } from '@catan-online/engine';
+import type { Action, PlayerId, PlayerView } from '@catan-online/engine';
 import {
   BOT_LEVEL_OPTIONS,
   MAX_PLAYERS,
@@ -7,14 +7,58 @@ import {
   type BotLevelSetting,
   type RoomInfo,
 } from '@catan-online/protocol';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Intent, OnlineClient, OnlineSnapshot } from '../online/client';
 import { inviteLink, setRoomInUrl } from '../online/session';
 import { useOnlineGame } from '../online/useOnlineGame';
+import { useCall, type CallControls } from '../online/useCall';
+import { CallPanel } from './CallPanel';
 import type { Responder } from './ActionPanel';
 import { Chat } from './Chat';
 import { HouseRules } from './HouseRules';
 import { GameTable } from './GameTable';
+import { PlayerDot } from './Panels';
+import type { SocialProps } from './SocialLayer';
+
+/** Na zoveel ms zonder zet mag je iemand porren (de server controleert dit ook). */
+const POKE_AFTER_MS = 15_000;
+
+/** Wie moet er nu iets doen (zelfde regel als de server)? */
+function waitingFor(view: PlayerView): PlayerId[] {
+  if (view.phase === 'gameOver') return [];
+  if (view.phase === 'discard') return view.pendingDiscards.flatMap((n, p) => (n > 0 ? [p] : []));
+  const pending = view.tradeOffer?.responses.flatMap((r, p) => (r === 'pending' ? [p] : [])) ?? [];
+  return [view.currentPlayer, ...pending];
+}
+
+/** Gedempte spelers (op naam: namen zijn uniek in een kamer en blijven gelijk bij een nieuw spel). */
+function useMuted(code: string) {
+  const key = `eiland.muted.${code}`;
+  const [muted, setMuted] = useState<Set<string>>(() => {
+    try {
+      return new Set(JSON.parse(sessionStorage.getItem(key) ?? '[]') as string[]);
+    } catch {
+      return new Set();
+    }
+  });
+  const toggle = useCallback(
+    (name: string) => {
+      setMuted((old) => {
+        const next = new Set(old);
+        if (next.has(name)) next.delete(name);
+        else next.add(name);
+        try {
+          sessionStorage.setItem(key, JSON.stringify([...next]));
+        } catch {
+          // alleen een gemak
+        }
+        return next;
+      });
+    },
+    [key],
+  );
+  return { muted, toggle };
+}
 
 interface Props {
   intent: Intent;
@@ -23,6 +67,8 @@ interface Props {
 
 export function OnlineScreen({ intent, onExit }: Props) {
   const { snapshot, client } = useOnlineGame(intent);
+  // Eén gesprek voor lobby én spel: het loopt door als het spel begint.
+  const call = useCall(client, snapshot);
 
   useEffect(() => {
     if (snapshot?.code) setRoomInUrl(snapshot.code);
@@ -71,9 +117,9 @@ export function OnlineScreen({ intent, onExit }: Props) {
     return <Centered>{snapshot.status === 'open' ? 'Kamer openen…' : 'Verbinden met de server…'}</Centered>;
   }
   if (snapshot.room.status === 'lobby' || !snapshot.view) {
-    return <Lobby snapshot={snapshot} room={snapshot.room} client={client} onLeave={leave} />;
+    return <Lobby snapshot={snapshot} room={snapshot.room} client={client} call={call} onLeave={leave} />;
   }
-  return <OnlineGame snapshot={snapshot} room={snapshot.room} client={client} onLeave={leave} onPause={pause} />;
+  return <OnlineGame snapshot={snapshot} room={snapshot.room} client={client} call={call} onLeave={leave} onPause={pause} />;
 }
 
 const BOT_LEVEL_LABEL: Record<BotLevelSetting, string> = {
@@ -125,11 +171,12 @@ interface ScreenProps {
   snapshot: OnlineSnapshot;
   room: RoomInfo;
   client: OnlineClient;
+  call: CallControls;
   onLeave: () => void;
   onPause?: () => void;
 }
 
-function Lobby({ snapshot, room, client, onLeave }: ScreenProps) {
+function Lobby({ snapshot, room, client, call, onLeave }: ScreenProps) {
   const [copied, setCopied] = useState(false);
   const link = inviteLink(room.code);
   const me = room.players.find((p) => p.id === room.you);
@@ -245,6 +292,20 @@ function Lobby({ snapshot, room, client, onLeave }: ScreenProps) {
           <HouseRules value={room.settings} onChange={me?.isHost ? (change) => client.updateSettings(change) : undefined} />
         </div>
 
+        <div className="group">
+          <h3>Scheldwoordfilter</h3>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={room.settings.chatFilter}
+              disabled={!me?.isHost}
+              onChange={(e) => client.updateSettings({ chatFilter: e.target.checked })}
+            />
+            Grove woorden in de chat vervangen door sterretjes
+          </label>
+          <p className="muted small">Iedereen kan in het spel ook een speler dempen (🔈 bij de spelers).</p>
+        </div>
+
         {me?.isHost ? (
           <button type="button" className="primary big" disabled={!canStart} onClick={() => client.start()}>
             {canStart ? 'Start het spel' : `Wachten op spelers (minimaal ${MIN_PLAYERS})`}
@@ -253,6 +314,7 @@ function Lobby({ snapshot, room, client, onLeave }: ScreenProps) {
           <p className="hint">Wachten tot de host het spel start…</p>
         )}
 
+        <CallPanel call={call} room={room} colors={false} />
         <Chat messages={snapshot.chat} onSend={(t) => client.sendChat(t)} />
         <button type="button" onClick={onLeave}>
           Kamer verlaten
@@ -262,9 +324,10 @@ function Lobby({ snapshot, room, client, onLeave }: ScreenProps) {
   );
 }
 
-function OnlineGame({ snapshot, room, client, onLeave, onPause }: ScreenProps) {
+function OnlineGame({ snapshot, room, client, call, onLeave, onPause }: ScreenProps) {
   const view = snapshot.view!;
   const me: PlayerId | null = room.you;
+  const { muted: mutedNames, toggle: toggleMutedName } = useMuted(room.code);
   const names = useMemo(() => {
     const list: string[] = [];
     for (const p of room.players) list[p.id] = p.name;
@@ -292,6 +355,29 @@ function OnlineGame({ snapshot, room, client, onLeave, onPause }: ScreenProps) {
   const dispatch = (_player: PlayerId, action: Action) => {
     client.sendAction(action);
     return true;
+  };
+
+  // Porren: pas als er een tijdje niets gebeurd is.
+  const [quietSince, setQuietSince] = useState(() => Date.now());
+  const [, setTick] = useState(0);
+  useEffect(() => setQuietSince(Date.now()), [snapshot.events.length]);
+  useEffect(() => {
+    const t = setTimeout(() => setTick((n) => n + 1), Math.max(0, quietSince + POKE_AFTER_MS - Date.now()) + 50);
+    return () => clearTimeout(t);
+  }, [quietSince]);
+  const waiting = waitingFor(view);
+
+  const social: SocialProps = {
+    live: snapshot.live,
+    muted: new Set(room.players.filter((p) => mutedNames.has(p.name)).map((p) => p.id)),
+    onToggleMute: (p) => toggleMutedName(names[p] ?? ''),
+    onReact: (emoji) => client.react(emoji),
+    onSay: (text) => client.sendChat(text),
+    canPoke: (p) =>
+      me !== null && p !== me && waiting.includes(p) && !bots[p] && !autopilot[p] && Date.now() - quietSince >= POKE_AFTER_MS,
+    onPoke: (p) => client.poke(p),
+    inCall: new Set(room.players.filter((p) => p.call).map((p) => p.id)),
+    speaking: new Set(room.players.filter((p) => call.state.speaking.has(p.key) && !mutedNames.has(p.name)).map((p) => p.id)),
   };
 
   return (
@@ -340,13 +426,44 @@ function OnlineGame({ snapshot, room, client, onLeave, onPause }: ScreenProps) {
           )}
         </>
       }
-      sideExtra={<Chat messages={snapshot.chat} onSend={(t) => client.sendChat(t)} />}
-      gameOverActions={
-        <button type="button" className="primary" onClick={onLeave}>
-          Terug naar het begin
-        </button>
+      sideExtra={
+        <>
+          <CallPanel call={call} room={room} muted={mutedNames} />
+          <Chat messages={snapshot.chat} onSend={(t) => client.sendChat(t)} muted={mutedNames} />
+        </>
       }
+      social={social}
+      gameOverActions={<Rematch room={room} client={client} onLeave={onLeave} />}
     />
   );
 }
 
+
+/** Na afloop: "nog een potje". Als alle verbonden spelers willen, gaat iedereen terug naar de lobby. */
+export function Rematch({ room, client, onLeave }: { room: RoomInfo; client: OnlineClient; onLeave: () => void }) {
+  const me = room.players.find((p) => p.id === room.you);
+  const humans = room.players.filter((p) => !p.bot && p.connected);
+  return (
+    <div className="rematch">
+      {me && (
+        <>
+          <button type="button" className="primary" aria-pressed={me.rematch} onClick={() => client.rematch(!me.rematch)}>
+            {me.rematch ? '✓ Jij doet mee — toch niet' : 'Nog een potje!'}
+          </button>
+          <p className="small" aria-live="polite">
+            {humans.map((p, i) => (
+              <span key={p.id}>
+                {i > 0 && ' · '}
+                <PlayerDot player={p.id} /> {p.name} {p.rematch ? '✓' : '…'}
+              </span>
+            ))}
+          </p>
+          <p className="muted small">Doet iedereen mee, dan ga je samen terug naar de lobby (zelfde spelers en instellingen).</p>
+        </>
+      )}
+      <button type="button" onClick={onLeave}>
+        Terug naar het begin
+      </button>
+    </div>
+  );
+}

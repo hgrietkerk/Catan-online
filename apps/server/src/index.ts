@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import type { IceServerConfig } from '@catan-online/protocol';
 import { createApp } from './app.js';
 import { MemoryStore, PostgresStore, type RoomStore } from './store.js';
 
@@ -10,6 +11,25 @@ const allowedOrigins = (process.env.ALLOWED_ORIGINS ?? '')
   .map((o) => o.trim())
   .filter(Boolean);
 const log = (message: string) => console.log(`[eiland] ${message}`);
+const list = (value: string | undefined) =>
+  (value ?? '')
+    .split(',')
+    .map((v) => v.trim())
+    .filter(Boolean);
+
+/**
+ * Spraak en video: STUN laat browsers hun eigen adres ontdekken (standaard de
+ * gratis servers van Google). Een TURN-server (TURN_URLS, TURN_USERNAME,
+ * TURN_CREDENTIAL) geeft verkeer door voor spelers achter strenge netwerken.
+ */
+const stunUrls = list(process.env.STUN_URLS ?? 'stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302');
+const turnUrls = list(process.env.TURN_URLS);
+const iceServers: IceServerConfig[] = [
+  ...(stunUrls.length > 0 ? [{ urls: stunUrls }] : []),
+  ...(turnUrls.length > 0
+    ? [{ urls: turnUrls, username: process.env.TURN_USERNAME ?? '', credential: process.env.TURN_CREDENTIAL ?? '' }]
+    : []),
+];
 
 /**
  * Is er een database ingesteld? "empty" betekent: de variabele bestaat, maar is
@@ -50,7 +70,12 @@ async function openStore(): Promise<RoomStore> {
 }
 
 const store = await openStore();
-const app = createApp({ webDist, allowedOrigins, rooms: { store, log }, health: { databaseConfig } });
+const app = createApp({
+  webDist,
+  allowedOrigins,
+  rooms: { store, log, iceServers },
+  health: { databaseConfig, turn: turnUrls.length > 0 },
+});
 const restored = app.manager.restore(await store.load());
 if (restored > 0) log(`${restored} kamer(s) hersteld uit de opslag`);
 

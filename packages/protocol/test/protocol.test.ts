@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanName, cleanRoomCode, MAX_CHAT_LENGTH, parseClientMessage } from '../src/index.js';
+import { cleanName, cleanRoomCode, cleanSettings, cleanSignal, filterProfanity, MAX_CHAT_LENGTH, parseClientMessage } from '../src/index.js';
 
 const parse = (v: unknown) => parseClientMessage(JSON.stringify(v));
 
@@ -55,5 +55,52 @@ describe('parseClientMessage', () => {
     expect((chat as { text: string }).text).toHaveLength(MAX_CHAT_LENGTH);
     expect(cleanName('Een  heel   lange naam die niet past')).toBe('Een heel lange n');
     expect(cleanRoomCode(' k7m2p ')).toBe('K7M2P');
+  });
+});
+
+describe('filterProfanity', () => {
+  it('vervangt grove woorden en laat gewone woorden staan', () => {
+    expect(filterProfanity('wat een kankerzooi')).toBe('wat een k*********');
+    expect(filterProfanity('Fuck!! dat is kut')).toBe('F***!! dat is k**');
+    expect(filterProfanity('suck your own sucker')).toBe('suck your own s*****');
+    expect(filterProfanity('f00k sh1t fuuuuck')).toBe('f00k s*** f******');
+    expect(filterProfanity('hoera, een verbetering bij de catering in Scunthorpe')).toBe(
+      'hoera, een verbetering bij de catering in Scunthorpe',
+    );
+    expect(filterProfanity('Iemand hout? 👍')).toBe('Iemand hout? 👍');
+  });
+});
+
+describe('nieuwe berichten', () => {
+  it('reacties, porren en nog een potje', () => {
+    expect(parseClientMessage(JSON.stringify({ type: 'react', emoji: '😂' }))).toEqual({ type: 'react', emoji: '😂' });
+    expect(parseClientMessage(JSON.stringify({ type: 'react', emoji: 'hallo' }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ type: 'poke', player: 2 }))).toEqual({ type: 'poke', player: 2 });
+    expect(parseClientMessage(JSON.stringify({ type: 'poke', player: 9 }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ type: 'rematch', ready: true }))).toEqual({ type: 'rematch', ready: true });
+    expect(parseClientMessage(JSON.stringify({ type: 'rematch' }))).toBeNull();
+    expect(cleanSettings({ chatFilter: false })).toEqual({ chatFilter: false });
+  });
+});
+
+describe('spraak en video', () => {
+  it('meedoen en signalering', () => {
+    expect(parseClientMessage(JSON.stringify({ type: 'call', joined: true, mic: true, cam: false }))).toEqual({
+      type: 'call',
+      joined: true,
+      mic: true,
+      cam: false,
+    });
+    expect(parseClientMessage(JSON.stringify({ type: 'call', joined: true }))).toBeNull();
+    const offer = { kind: 'description', description: { type: 'offer', sdp: 'v=0\r\n' } };
+    expect(parseClientMessage(JSON.stringify({ type: 'signal', to: 'abcdef12', data: offer }))).toEqual({ type: 'signal', to: 'abcdef12', data: offer });
+    const candidates = { kind: 'candidates', candidates: [{ candidate: 'candidate:1 1 udp 1 1.2.3.4 5 typ host', sdpMid: '0', sdpMLineIndex: 0 }] };
+    expect(parseClientMessage(JSON.stringify({ type: 'signal', to: 'abcdef12', data: candidates }))).toEqual({ type: 'signal', to: 'abcdef12', data: candidates });
+    // Ongeldig: verkeerde sleutel, verkeerd type, te groot, te veel kandidaten.
+    expect(parseClientMessage(JSON.stringify({ type: 'signal', to: 'ZZZ', data: offer }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ type: 'signal', to: 'abcdef12', data: { kind: 'description', description: { type: 'pranswer', sdp: '' } } }))).toBeNull();
+    expect(cleanSignal({ kind: 'description', description: { type: 'offer', sdp: 'x'.repeat(30_000) } })).toBeNull();
+    expect(cleanSignal({ kind: 'candidates', candidates: Array(31).fill(candidates.candidates[0]) })).toBeNull();
+    expect(cleanSignal({ kind: 'candidates', candidates: [{ candidate: 'x', sdpMid: 5, sdpMLineIndex: 0 }] })).toBeNull();
   });
 });

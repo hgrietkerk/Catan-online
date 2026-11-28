@@ -31,7 +31,7 @@ legalActions(state, state.currentPlayer); // alle legale acties met eindige para
 |---|---|
 | `createGame({ playerCount, seed, victoryPointsToWin?, discardLimit?, board? })` | Nieuw spel (bord, kaartenstapel en RNG uit de seed). |
 | `applyAction(state, player, action)` | Valideert en past een actie toe → `{ ok, state, events }` of `{ ok: false, error }`. Wijzigt de invoer nooit. |
-| `legalActions(state, player)` | Legale acties. Uitgezonderd zijn `discard` (zie `mustDiscard`) en `offerTrade`, want die hebben een vrije keuzeruimte. |
+| `legalActions(state, player)` | Legale acties. Uitgezonderd zijn `discard` (zie `mustDiscard`), `offerTrade` en `counterTrade`, want die hebben een vrije keuzeruimte. |
 | `viewFor(state, player \| null)` | Gefilterde status: geen handen of kaarten van anderen, geen kaartenstapel, geen RNG. `null` = toeschouwer. |
 | `eventsFor(events, player \| null)` | Filtert privé-info uit events (gestolen kaart, gekochte ontwikkelingskaart). |
 | `STANDARD_GRAPH` | Bordgraaf: 19 tegels, 54 hoekpunten, 72 randen, met buren en posities voor de UI. |
@@ -40,7 +40,7 @@ legalActions(state, state.currentPlayer); // alle legale acties met eindige para
 
 ## Acties
 
-`placeSettlement`, `placeRoad`, `buildCity`, `rollDice`, `discard`, `moveRobber`, `steal`, `buyDevCard`, `playKnight`, `playRoadBuilding`, `playYearOfPlenty`, `playMonopoly`, `bankTrade`, `offerTrade`, `respondTrade`, `confirmTrade`, `cancelTrade`, `endTurn` — zie `src/types.ts`.
+`placeSettlement`, `placeRoad`, `buildCity`, `rollDice`, `discard`, `moveRobber`, `steal`, `buyDevCard`, `playKnight`, `playRoadBuilding`, `playYearOfPlenty`, `playMonopoly`, `bankTrade`, `offerTrade`, `respondTrade`, `counterTrade`, `confirmTrade`, `cancelTrade`, `endTurn` — zie `src/types.ts`.
 
 ## Fasen
 
@@ -54,17 +54,17 @@ legalActions(state, state.currentPlayer); // alle legale acties met eindige para
 - 7: gelijktijdig afleggen (> 7 kaarten → helft), rover verplaatsen, stelen (automatisch bij één slachtoffer).
 - Ontwikkelingskaarten: niet in de koopbeurt, max. 1 per beurt, ook vóór het gooien; overwinningspunten blijven verborgen.
 - Langste handelsroute (incl. doorbreken en gelijkspel-regels) en grootste riddermacht.
-- Bankhandel 4:1, havens 3:1 en 2:1; spelershandel met aanbod → reacties → bevestiging (twee-fasen, voorkomt dubbele acceptatie).
+- Bankhandel 4:1, havens 3:1 en 2:1; spelershandel met aanbod → reacties → bevestiging (twee-fasen, voorkomt dubbele acceptatie). Een ontvanger kan ook een **tegenbod** doen (`counterTrade`: wat hij/zij geeft en wil); de aanbieder bevestigt dat met `confirmTrade` op dezelfde manier. Moeilijke bots beoordelen tegenbiedingen op hun eigen aanbod.
 - Winst zodra de actieve speler in de eigen beurt het puntendoel haalt (ook bij het begin van de beurt).
 
 **Huisregels** (via `createGame`): `victoryPointsToWin`, `discardLimit` en `friendlyRobber` (de rover mag niet naast een tegenstander met minder dan 3 zichtbare punten; de woestijn mag altijd).
 
-**Vereenvoudigingen:** er staat maximaal één ruilaanbod tegelijk open (een nieuw aanbod vervangt het oude), en alleen de actieve speler doet aanbiedingen; een tegenbod verloopt in de UI via weigeren + chat of een nieuw aanbod van de actieve speler. Handel en bouwen mogen door elkaar (zoals in de officiële regels).
+**Vereenvoudigingen:** er staat maximaal één ruilaanbod tegelijk open (een nieuw aanbod vervangt het oude), en alleen de actieve speler doet aanbiedingen; de anderen kunnen daarop een tegenbod doen. Handel en bouwen mogen door elkaar (zoals in de officiële regels).
 
 ## Tests
 
 ```bash
-npm test          # 74 tests, waaronder 120 volledige bot-spellen met invariant-controles
+npm test          # 97 tests, waaronder 120 volledige bot-spellen met invariant-controles
 npm run typecheck
 npm run build
 ```

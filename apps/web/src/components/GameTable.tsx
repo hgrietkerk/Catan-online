@@ -2,7 +2,9 @@ import { STANDARD_GRAPH, type Action, type PlayerId, type PlayerView } from '@ca
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { GameEvent } from '@catan-online/engine';
 import { describeEvent, PLAYER_COLORS } from '../game/labels';
+import { computeAwards } from '../game/awards';
 import { computeStats } from '../game/stats';
+import { useMoments } from '../game/useMoments';
 import { useGameFeedback } from '../game/useGameFeedback';
 import type { LogEntry } from '../game/useHotseatGame';
 import { ActionPanel, type BuildMode, type Responder } from './ActionPanel';
@@ -15,7 +17,8 @@ import { MobileBar } from './MobileBar';
 import { PlayerDock } from './PlayerDock';
 import { TurnClock } from './TurnClock';
 import { BankInfo, has, Log, PlayerDot, PlayerList } from './Panels';
-import { FinalSummary, StatsPanel } from './StatsPanel';
+import { MomentBanner, SocialLayer, type SocialProps } from './SocialLayer';
+import { Awards, FinalSummary, StatsPanel } from './StatsPanel';
 
 export interface GameTableProps {
   view: PlayerView;
@@ -46,6 +49,8 @@ export interface GameTableProps {
   headerActions: ReactNode;
   /** Extra blok in de zijbalk, bijv. chat. */
   sideExtra?: ReactNode;
+  /** Online: reacties, tekstballonnen, porren en dempen. */
+  social?: SocialProps;
   gameOverActions: ReactNode;
 }
 
@@ -98,6 +103,9 @@ export function GameTable(props: GameTableProps) {
   const myMove = view.phase !== 'gameOver' && (legal.length > 0 || mustDiscard);
   const attention = props.attentionKey !== undefined ? props.attentionKey : myMove ? 'mine' : null;
   const { soundOn, toggleSound } = useGameFeedback(props.events, me, attention);
+  const moment = useMoments(props.events, view, names);
+  const awards = useMemo(() => (view.phase === 'gameOver' ? computeAwards(stats) : []), [view.phase, stats]);
+  const { social } = props;
 
   const act = (action: Action) => {
     if (me !== null && dispatch(me, action)) setMode(null);
@@ -163,6 +171,8 @@ export function GameTable(props: GameTableProps) {
                 </button>
               </div>
             )}
+            <MomentBanner moment={moment} />
+            {social && <SocialLayer {...social} me={me} names={names} />}
             {(view.dice || view.phase === 'roll') && (
               <DiceTray
                 dice={view.dice}
@@ -213,6 +223,7 @@ export function GameTable(props: GameTableProps) {
             you={props.online ? me : undefined}
             bots={props.bots}
             autopilot={props.autopilot}
+            social={social}
           />
           {props.sideExtra}
           <InfoTabs
@@ -230,6 +241,7 @@ export function GameTable(props: GameTableProps) {
           <div className="dialog">
             <h2 id="winner-title">🏆 {names[view.winner]} wint!</h2>
             <FinalSummary stats={stats} names={names} view={view} />
+            <Awards awards={awards} names={names} />
             <p className="muted small">
               {stats.rolls.length} worpen · {stats.totals.reduce((a, b) => a + b, 0)} grondstoffen opgebracht. Meer
               cijfers onder "Statistieken".

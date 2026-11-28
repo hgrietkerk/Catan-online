@@ -180,11 +180,16 @@ function chooseGoalHard(s: GameState, p: PlayerId): Goal {
 function hardMainPhase(s: GameState, p: PlayerId, legal: Action[], random: Random): Action | null {
   const of = <T extends Action['type']>(type: T) => legal.filter((a): a is Extract<Action, { type: T }> => a.type === type);
 
-  // Eigen ruilaanbod afhandelen: bevestigen met wie accepteert (de zwakste eerst),
-  // wachten zolang er nog reacties openstaan (null), anders intrekken.
+  // Eigen ruilaanbod afhandelen: bevestigen met wie accepteert of een goed tegenbod doet
+  // (de zwakste eerst), wachten zolang er nog reacties openstaan (null), anders intrekken.
   const offer = s.tradeOffer;
   if (offer?.from === p) {
-    const partners = of('confirmTrade').sort((a, b) => publicPoints(s, a.partner) - publicPoints(s, b.partner));
+    const partners = of('confirmTrade')
+      .filter((a) => {
+        const counter = offer.responses[a.partner] === 'countered' ? offer.counters?.[a.partner] : null;
+        return !counter || wouldTrade(s, p, counter.give, counter.receive, a.partner, 'hard');
+      })
+      .sort((a, b) => publicPoints(s, a.partner) - publicPoints(s, b.partner));
     if (partners[0]) return partners[0];
     if (offer.responses.some((r) => r === 'pending')) return null;
     return { type: 'cancelTrade' };
@@ -336,17 +341,25 @@ function respondToTrade(s: GameState, p: PlayerId, legal: Action[], level: BotLe
   const reject = legal.find((a) => a.type === 'respondTrade' && !a.accept) ?? null;
   const accept = legal.find((a) => a.type === 'respondTrade' && a.accept);
   if (!offer || !accept) return reject;
+  return wouldTrade(s, p, offer.give, offer.receive, offer.from, level) ? accept : reject;
+}
+
+/**
+ * Zou speler `p` deze ruil met `partner` doen? `gets` krijgt p, `gives` geeft p.
+ * Gebruikt voor reacties op aanbiedingen en voor tegenbiedingen op een eigen aanbod.
+ */
+function wouldTrade(s: GameState, p: PlayerId, gets: ResourceCount, gives: ResourceCount, partner: PlayerId, level: BotLevel): boolean {
   const caution = level === 'hard' ? 3 : 2;
-  if (level !== 'easy' && publicPoints(s, offer.from) >= s.config.victoryPointsToWin - caution) return reject;
+  if (level !== 'easy' && publicPoints(s, partner) >= s.config.victoryPointsToWin - caution) return false;
   const goal = level === 'hard' ? chooseGoalHard(s, p) : chooseGoal(s, p);
   const missing = missingFor(s, p, goal);
   const cost = (goal === 'devCard' ? COSTS.devCard : COSTS[goal]) as Partial<ResourceCount>;
   const hand = s.players[p]!.hand;
-  const helps = RESOURCES.some((r) => offer.give[r] > 0 && missing[r] > 0);
-  const affordable = RESOURCES.every((r) => hand[r] - offer.receive[r] >= (cost[r] ?? 0) || offer.receive[r] === 0);
-  const fair = RESOURCES.reduce((n, r) => n + offer.give[r], 0) >= RESOURCES.reduce((n, r) => n + offer.receive[r], 0);
-  if (level === 'easy') return helps ? accept : reject; // vriendelijk: let niet op eerlijkheid
-  return helps && affordable && fair ? accept : reject;
+  const helps = RESOURCES.some((r) => gets[r] > 0 && missing[r] > 0);
+  const affordable = RESOURCES.every((r) => hand[r] - gives[r] >= (cost[r] ?? 0) || gives[r] === 0);
+  const fair = RESOURCES.reduce((n, r) => n + gets[r], 0) >= RESOURCES.reduce((n, r) => n + gives[r], 0);
+  if (level === 'easy') return helps; // vriendelijk: let niet op eerlijkheid
+  return helps && affordable && fair;
 }
 
 function chooseDiscard(s: GameState, p: PlayerId, count: number, level: BotLevel = 'normal'): Partial<ResourceCount> {

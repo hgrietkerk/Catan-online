@@ -92,7 +92,27 @@ export const sounds = {
     tone(784, 0.15, 0.3);
   },
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.35, 'triangle', 0.14)),
+  /** Emoji-reactie van een ander. */
+  pop: () => tone(1180, 0, 0.07, 'sine', 0.08),
+  /** Chatbericht van een ander. */
+  message: () => {
+    tone(740, 0, 0.06, 'sine', 0.06);
+    tone(990, 0.05, 0.08, 'sine', 0.06);
+  },
+  /** Iemand port jou. */
+  poke: () => {
+    tone(880, 0, 0.09, 'square', 0.06);
+    tone(880, 0.16, 0.09, 'square', 0.06);
+    tone(1175, 0.32, 0.16, 'square', 0.06);
+  },
+  /** Groot moment (langste route, riddermacht, ...). */
+  fanfare: () => [392, 523, 659].forEach((f, i) => tone(f, i * 0.09, 0.22, 'triangle', 0.1)),
 };
+
+/** Speel een geluid als het geluid aan staat. */
+export function play(name: keyof typeof sounds) {
+  if (soundEnabled()) sounds[name]();
+}
 
 /** Welk geluid hoort bij een reeks nieuwe events? Hooguit één per categorie. */
 export function soundsFor(events: GameEvent[], me: PlayerId | null): (keyof typeof sounds)[] {
@@ -102,7 +122,13 @@ export function soundsFor(events: GameEvent[], me: PlayerId | null): (keyof type
     else if (e.type === 'cityBuilt') result.add('city');
     else if (e.type === 'settlementPlaced' || e.type === 'roadPlaced') result.add('build');
     else if (e.type === 'devCardBought' || e.type === 'devCardPlayed') result.add('card');
-    else if (e.type === 'tradeCompleted' || e.type === 'bankTraded' || (e.type === 'tradeOffered' && e.offer.from !== me)) result.add('trade');
+    else if (
+      e.type === 'tradeCompleted' ||
+      e.type === 'bankTraded' ||
+      (e.type === 'tradeOffered' && e.offer.from !== me) ||
+      (e.type === 'tradeCountered' && e.player !== me)
+    )
+      result.add('trade');
     else if (e.type === 'stolen' || e.type === 'monopolyResolved') result.add('steal');
     else if (e.type === 'gameWon') result.add('win');
   }

@@ -97,6 +97,48 @@ describe('handel tussen spelers', () => {
     expectError(s, 1, { type: 'offerTrade', give: { ore: 1 }, receive: { wood: 1 } }, 'NOT_YOUR_TURN');
   });
 
+  it('tegenbod: de ontvanger stelt andere voorwaarden voor, de aanbieder bevestigt', () => {
+    let s = act(setup(), 0, { type: 'offerTrade', give: { wood: 1 }, receive: { ore: 1 } });
+    const id = s.tradeOffer!.id;
+    give(s, 1, { wool: 1 });
+    // Bram wil 2 hout voor zijn erts (en doet er 1 wol bij).
+    const countered = actWithEvents(s, 1, { type: 'counterTrade', offerId: id, give: { ore: 1, wool: 1 }, receive: { wood: 2 } });
+    s = countered.state;
+    expect(countered.events).toEqual([
+      { type: 'tradeCountered', offerId: id, player: 1, give: hand({ ore: 1, wool: 1 }), receive: hand({ wood: 2 }) },
+    ]);
+    expect(s.tradeOffer!.responses[1]).toBe('countered');
+    expect(legalActions(s, 1)).toEqual([]); // nu is de aanbieder aan zet
+    expect(legalActions(s, 0)).toContainEqual({ type: 'confirmTrade', offerId: id, partner: 1 });
+
+    // Het tegenbod bijstellen mag zolang het aanbod openstaat.
+    s = act(s, 1, { type: 'counterTrade', offerId: id, give: { ore: 1 }, receive: { wood: 2 } });
+    expect(s.tradeOffer!.counters![1]).toEqual({ give: hand({ ore: 1 }), receive: hand({ wood: 2 }) });
+
+    const { state, events } = actWithEvents(s, 0, { type: 'confirmTrade', offerId: id, partner: 1 });
+    expect(state.players[0]!.hand).toEqual(hand({ ore: 1 }));
+    expect(state.players[1]!.hand).toEqual(hand({ wood: 2, wool: 1 })); // de wol zat niet meer in het bijgestelde bod
+    expect(events[0]).toEqual({ type: 'tradeCompleted', offerId: id, from: 0, partner: 1, give: hand({ wood: 2 }), receive: hand({ ore: 1 }) });
+  });
+
+  it('tegenbod: alleen ontvangers, met kaarten die ze hebben, en niet na een reactie', () => {
+    let s = act(setup(), 0, { type: 'offerTrade', give: { wood: 1 }, receive: { ore: 1 }, to: [1, 2] });
+    const id = s.tradeOffer!.id;
+    const counter = (receive: object, giveCards: object = { ore: 1 }) => ({ type: 'counterTrade' as const, offerId: id, give: giveCards, receive });
+    expectError(s, 0, counter({ wood: 2 }), 'INVALID_TRADE'); // de aanbieder zelf
+    expectError(s, 3, counter({ wood: 2 }), 'INVALID_TRADE'); // niet gericht aan speler 3
+    expectError(s, 1, counter({ wood: 2 }, { ore: 2 }), 'INSUFFICIENT_RESOURCES');
+    expectError(s, 1, counter({}), 'INVALID_TRADE');
+    expectError(s, 1, counter({ ore: 1 }), 'INVALID_TRADE'); // zelfde grondstof aan beide kanten
+    expectError(s, 1, { type: 'counterTrade', offerId: id + 1, give: { ore: 1 }, receive: { wood: 2 } }, 'NO_TRADE_OFFER');
+    s = act(s, 2, { type: 'respondTrade', offerId: id, accept: false });
+    expectError(s, 2, counter({ wood: 2 }), 'INVALID_TRADE');
+    // Het tegenbod vraagt meer dan de aanbieder heeft: niet te bevestigen.
+    s = act(s, 1, counter({ wood: 3 }));
+    expect(legalActions(s, 0).some((a) => a.type === 'confirmTrade')).toBe(false);
+    expectError(s, 0, { type: 'confirmTrade', offerId: id, partner: 1 }, 'INSUFFICIENT_RESOURCES');
+  });
+
   it('een nieuw aanbod of het einde van de beurt annuleert het open aanbod', () => {
     let s = act(setup(), 0, { type: 'offerTrade', give: { wood: 1 }, receive: { ore: 1 } });
     const first = s.tradeOffer!.id;
