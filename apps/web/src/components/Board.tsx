@@ -4,18 +4,10 @@ import { STANDARD_GRAPH as graph, TERRAIN_RESOURCE, type GameState, type PortTyp
 export type BoardData = Pick<GameState, 'board' | 'robber' | 'vertices' | 'edges'>;
 import { memo } from 'react';
 import { PLAYER_COLORS, RESOURCE_ICON, RESOURCE_LABEL, TERRAIN_LABEL } from '../game/labels';
+import { patternId, TerrainDefs } from './TerrainPatterns';
 
 /** Pixels per bordeenheid (straal van een zeshoek). */
 const S = 60;
-
-const TERRAIN_FILL: Record<Terrain, string> = {
-  forest: '#2f7d4a',
-  hills: '#c2643b',
-  pasture: '#8cc26a',
-  fields: '#e6c14d',
-  mountains: '#8a8f99',
-  desert: '#e3d3a4',
-};
 
 const TERRAIN_PATTERN: Record<Terrain, string> = {
   forest: '🌲',
@@ -58,6 +50,8 @@ const bounds = (() => {
 
 const pips = (n: number) => 6 - Math.abs(7 - n);
 
+const hexPoints = graph.hexes.map((hex) => hex.vertices.map((v) => `${pos(v).x * S},${pos(v).y * S}`).join(' '));
+
 function portLabel(type: PortType) {
   return type === 'generic' ? { ratio: '3:1', icon: '?' } : { ratio: '2:1', icon: RESOURCE_ICON[type] };
 }
@@ -71,7 +65,16 @@ export const Board = memo(function Board({ state, highlights, onVertex, onEdge, 
       role="img"
       aria-label="Speelbord"
     >
+      <TerrainDefs />
       <rect x={bounds.x} y={bounds.y} width={bounds.w} height={bounds.h} className="sea" rx={S * 0.6} />
+      <rect x={bounds.x} y={bounds.y} width={bounds.w} height={bounds.h} fill="url(#sea-waves)" rx={S * 0.6} />
+
+      {/* Zandstrand rond het eiland */}
+      <g className="coast" aria-hidden>
+        {hexPoints.map((points, i) => (
+          <polygon key={i} points={points} />
+        ))}
+      </g>
 
       {/* Havens */}
       {state.board.ports.map((port, i) => {
@@ -102,7 +105,7 @@ export const Board = memo(function Board({ state, highlights, onVertex, onEdge, 
       {/* Tegels */}
       {graph.hexes.map((hex) => {
         const tile = state.board.hexes[hex.id]!;
-        const points = hex.vertices.map((v) => `${pos(v).x * S},${pos(v).y * S}`).join(' ');
+        const points = hexPoints[hex.id]!;
         const cx = hex.center.x * S;
         const cy = hex.center.y * S;
         const clickable = highlights.hexes.has(hex.id);
@@ -118,7 +121,8 @@ export const Board = memo(function Board({ state, highlights, onVertex, onEdge, 
               {TERRAIN_LABEL[tile.terrain]}
               {tile.number ? ` (${tile.number})` : ''}
             </title>
-            <polygon points={points} fill={TERRAIN_FILL[tile.terrain]} className="hex-tile" />
+            <polygon points={points} fill={`url(#${patternId(tile.terrain)})`} className="hex-tile" />
+            <polygon points={points} className="hex-bevel" />
             <text x={cx} y={cy - S * 0.5} className="terrain-icon">
               {TERRAIN_PATTERN[tile.terrain]}
             </text>
