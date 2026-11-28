@@ -1,11 +1,12 @@
 import { RESOURCES, type Resource, type ResourceCount } from '@catan-online/engine';
-import { RESOURCE_ICON, RESOURCE_LABEL } from '../game/labels';
+import { RESOURCE_LABEL } from '../game/labels';
+import { ResourceBadge } from './BoardIcons';
 
 /** Kaartje met icoon + aantal. */
 export function ResourceChip({ resource, count, dim }: { resource: Resource; count: number; dim?: boolean }) {
   return (
     <span className={`chip chip-${resource}${dim ? ' dim' : ''}`} title={RESOURCE_LABEL[resource]}>
-      <span aria-hidden>{RESOURCE_ICON[resource]}</span>
+      <ResourceBadge resource={resource} size={18} plain />
       <span className="chip-count">{count}</span>
     </span>
   );
@@ -63,7 +64,7 @@ export function ResourceButtons({
     <div className="resource-buttons">
       {RESOURCES.map((r) => (
         <button key={r} type="button" disabled={disabled?.(r)} onClick={() => onPick(r)}>
-          {RESOURCE_ICON[r]} {RESOURCE_LABEL[r]}
+          <ResourceBadge resource={r} size={18} plain /> {RESOURCE_LABEL[r]}
         </button>
       ))}
     </div>

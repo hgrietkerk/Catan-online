@@ -1,5 +1,4 @@
 import {
-  COSTS,
   emptyResources,
   RESOURCES,
   totalResources,
@@ -7,7 +6,6 @@ import {
   type PlayerId,
   type PlayerView,
   type Resource,
-  type ResourceCount,
   type TradeOffer,
 } from '@catan-online/engine';
 import { useState } from 'react';
@@ -37,11 +35,8 @@ export interface ActionPanelProps {
   online?: boolean;
 }
 
-const costText = (cost: Partial<ResourceCount>) =>
-  RESOURCES.filter((r) => cost[r]).map((r) => `${cost[r]}${RESOURCE_ICON[r]}`).join(' ');
-
 export function ActionPanel(props: ActionPanelProps) {
-  const { view, me, names, dispatch, online } = props;
+  const { view, me, names, online } = props;
   const current = view.currentPlayer;
   const myTurn = me === current;
 
@@ -51,19 +46,7 @@ export function ActionPanel(props: ActionPanelProps) {
         <PlayerDot player={current} /> {names[current]}
         {online && myTurn ? ' (jij)' : ''} — {PHASE_LABEL[view.phase]}
       </h2>
-      {view.dice && view.phase !== 'roll' && (
-        <p key={`${view.turn}-${view.dice.join('-')}`} className="dice" aria-label={`Worp ${view.dice[0]} en ${view.dice[1]}`}>
-          <span className="die">{view.dice[0]}</span>
-          <span className="die">{view.dice[1]}</span>
-          <span className="muted">= {view.dice[0] + view.dice[1]}</span>
-        </p>
-      )}
       <Body {...props} />
-      {myTurn && view.phase === 'main' && (
-        <button type="button" className="primary end-turn" onClick={() => dispatch(me, { type: 'endTurn' })}>
-          Beurt beëindigen
-        </button>
-      )}
     </section>
   );
 }
@@ -98,6 +81,7 @@ function Body(p: ActionPanelProps) {
           <button type="button" className="primary big" onClick={() => dispatch(me, { type: 'rollDice' })}>
             🎲 Dobbelen
           </button>
+          <p className="muted small">Of klik op de dobbelstenen op het bord.</p>
           <DevCards {...p} />
         </>
       );
@@ -128,7 +112,7 @@ function Body(p: ActionPanelProps) {
     case 'main':
       return (
         <>
-          <Build {...p} />
+          <p className="hint">Bouwen doe je met de knoppen onder het bord.</p>
           <DevCards {...p} />
           <BankTrade {...p} />
           {view.tradeOffer ? <TradeOfferBox {...p} offer={view.tradeOffer} /> : <PlayerTrade {...p} />}
@@ -137,43 +121,6 @@ function Body(p: ActionPanelProps) {
     default:
       return null;
   }
-}
-
-function Build({ view, me, legal, dispatch, mode, setMode }: ActionPanelProps) {
-  const options: { key: Exclude<BuildMode, null>; label: string; cost: Partial<ResourceCount>; type: Action['type'] }[] = [
-    { key: 'road', label: 'Weg', cost: COSTS.road, type: 'placeRoad' },
-    { key: 'settlement', label: 'Dorp', cost: COSTS.settlement, type: 'placeSettlement' },
-    { key: 'city', label: 'Stad', cost: COSTS.city, type: 'buildCity' },
-  ];
-  return (
-    <div className="group">
-      <h3>Bouwen</h3>
-      <div className="button-row">
-        {options.map((o) => (
-          <button
-            key={o.key}
-            type="button"
-            aria-pressed={mode === o.key}
-            disabled={!has(legal, o.type)}
-            onClick={() => setMode(mode === o.key ? null : o.key)}
-            title={`Kosten: ${formatResources(o.cost)}`}
-          >
-            {o.label} <span className="cost">{costText(o.cost)}</span>
-          </button>
-        ))}
-        <button
-          type="button"
-          disabled={!has(legal, 'buyDevCard')}
-          onClick={() => dispatch(me, { type: 'buyDevCard' })}
-          title={`Kosten: ${formatResources(COSTS.devCard)}`}
-        >
-          Ontwikkelingskaart <span className="cost">{costText(COSTS.devCard)}</span>
-        </button>
-      </div>
-      {mode && <p className="hint">Klik op een gemarkeerde plek op het bord (nogmaals klikken op de knop annuleert).</p>}
-      {view.devDeckCount === 0 && <p className="muted small">De stapel ontwikkelingskaarten is op.</p>}
-    </div>
-  );
 }
 
 function DevCards({ view, me, legal, dispatch }: ActionPanelProps) {

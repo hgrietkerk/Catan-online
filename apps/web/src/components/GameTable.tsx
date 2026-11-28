@@ -1,5 +1,5 @@
 import { STANDARD_GRAPH, type Action, type PlayerId, type PlayerView } from '@catan-online/engine';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { GameEvent } from '@catan-online/engine';
 import { describeEvent, PLAYER_COLORS } from '../game/labels';
 import { computeStats } from '../game/stats';
@@ -8,11 +8,13 @@ import type { LogEntry } from '../game/useHotseatGame';
 import { ActionPanel, type BuildMode, type Responder } from './ActionPanel';
 import { Board, type Highlights } from './Board';
 import { DiceStats } from './DiceStats';
+import { DiceTray } from './DiceTray';
 import { describeRules } from './HouseRules';
 import { InfoTabs } from './InfoTabs';
 import { MobileBar } from './MobileBar';
+import { PlayerDock } from './PlayerDock';
 import { TurnClock } from './TurnClock';
-import { BankInfo, Hand, Log, PlayerDot, PlayerList } from './Panels';
+import { BankInfo, has, Log, PlayerDot, PlayerList } from './Panels';
 import { FinalSummary, StatsPanel } from './StatsPanel';
 
 export interface GameTableProps {
@@ -48,6 +50,7 @@ export interface GameTableProps {
 }
 
 const EMPTY: Highlights = { vertices: new Set(), edges: new Set(), hexes: new Set() };
+const MODE_LABEL = { road: 'weg', settlement: 'dorp', city: 'stad' } as const;
 
 export function GameTable(props: GameTableProps) {
   const { view, me, legal, names, dispatch, cover } = props;
@@ -99,7 +102,27 @@ export function GameTable(props: GameTableProps) {
   const act = (action: Action) => {
     if (me !== null && dispatch(me, action)) setMode(null);
   };
+  const dispatchAndReset = (p: PlayerId, a: Action) => {
+    const ok = dispatch(p, a);
+    if (ok) setMode(null);
+    return ok;
+  };
   const actor = me ?? view.currentPlayer;
+  const playing = !cover && me !== null && view.phase !== 'gameOver';
+  const canRoll = playing && has(legal, 'rollDice');
+
+  // Bouwmodus: wegklikken met Escape, en vanzelf uit als er niets meer te bouwen valt.
+  useEffect(() => {
+    if (!mode) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMode(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mode]);
+  useEffect(() => {
+    if (mode && highlights.vertices.size === 0 && highlights.edges.size === 0) setMode(null);
+  }, [mode, highlights]);
 
   return (
     <div className="game" style={{ ['--actor' as string]: PLAYER_COLORS[actor] }}>
@@ -123,14 +146,36 @@ export function GameTable(props: GameTableProps) {
 
       <main className="layout">
         <div className="board-wrap">
-          <Board
-            state={view}
-            highlights={highlights}
-            flash={flash}
-            onVertex={(vertex) => act(mode === 'city' ? { type: 'buildCity', vertex } : { type: 'placeSettlement', vertex })}
-            onEdge={(edge) => act({ type: 'placeRoad', edge })}
-            onHex={(hex) => act({ type: 'moveRobber', hex })}
-          />
+          <div className="board-stage">
+            <Board
+              state={view}
+              highlights={highlights}
+              flash={flash}
+              onVertex={(vertex) => act(mode === 'city' ? { type: 'buildCity', vertex } : { type: 'placeSettlement', vertex })}
+              onEdge={(edge) => act({ type: 'placeRoad', edge })}
+              onHex={(hex) => act({ type: 'moveRobber', hex })}
+            />
+            {mode && (
+              <div className="board-hint" role="status">
+                Kies een plek voor je {MODE_LABEL[mode]}
+                <button type="button" onClick={() => setMode(null)}>
+                  Annuleren
+                </button>
+              </div>
+            )}
+            {(view.dice || view.phase === 'roll') && (
+              <DiceTray
+                dice={view.dice}
+                rollId={stats.rolls.length}
+                canRoll={canRoll}
+                onRoll={() => me !== null && dispatchAndReset(me, { type: 'rollDice' })}
+                stale={view.phase === 'roll'}
+              />
+            )}
+          </div>
+          {playing && view.me && (
+            <PlayerDock view={view} me={me} names={names} legal={legal} mode={mode} setMode={setMode} dispatch={dispatchAndReset} />
+          )}
           <BankInfo view={view} />
         </div>
 
@@ -140,25 +185,18 @@ export function GameTable(props: GameTableProps) {
             <TurnClock timer={props.timer} names={names} me={me} total={props.turnSeconds} />
           )}
           {cover}
-          {!cover && me !== null && view.phase !== 'gameOver' && (
-            <>
-              <ActionPanel
-                view={view}
-                me={me}
-                names={names}
-                legal={legal}
-                dispatch={(p, a) => {
-                  const ok = dispatch(p, a);
-                  if (ok) setMode(null);
-                  return ok;
-                }}
-                mode={mode}
-                setMode={setMode}
-                responders={props.responders}
-                online={props.online}
-              />
-              {view.me && <Hand me={view.me} turn={view.turn} name={names[me] ?? ''} />}
-            </>
+          {playing && (
+            <ActionPanel
+              view={view}
+              me={me}
+              names={names}
+              legal={legal}
+              dispatch={dispatchAndReset}
+              mode={mode}
+              setMode={setMode}
+              responders={props.responders}
+              online={props.online}
+            />
           )}
           {me === null && view.phase !== 'gameOver' && (
             <section className="actions">
@@ -185,19 +223,7 @@ export function GameTable(props: GameTableProps) {
         </aside>
       </main>
 
-      {!cover && me !== null && view.phase !== 'gameOver' && (
-        <MobileBar
-          view={view}
-          me={me}
-          names={names}
-          legal={legal}
-          dispatch={(p, a) => {
-            const ok = dispatch(p, a);
-            if (ok) setMode(null);
-            return ok;
-          }}
-        />
-      )}
+      {playing && <MobileBar view={view} me={me} names={names} legal={legal} dispatch={dispatchAndReset} />}
 
       {view.phase === 'gameOver' && view.winner !== null && (
         <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="winner-title">

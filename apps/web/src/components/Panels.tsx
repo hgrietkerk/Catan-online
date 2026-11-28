@@ -1,6 +1,6 @@
-import { RESOURCES, type Action, type DevCardType, type PlayerId, type PlayerView, type PrivatePlayerView } from '@catan-online/engine';
+import { RESOURCES, type Action, type PlayerId, type PlayerView } from '@catan-online/engine';
 import { useEffect, useRef } from 'react';
-import { DEV_CARD_HELP, DEV_CARD_LABEL, PLAYER_COLORS } from '../game/labels';
+import { PLAYER_COLORS } from '../game/labels';
 import type { LogEntry } from '../game/useHotseatGame';
 import { ResourceChip } from './ResourcePicker';
 
@@ -62,42 +62,12 @@ export function BankInfo({ view }: { view: PlayerView }) {
         <ResourceChip key={r} resource={r} count={view.bank[r]} dim={view.bank[r] === 0} />
       ))}
       <span className="chip" title="Ontwikkelingskaarten op de stapel">
-        🃏 <span className="chip-count">{view.devDeckCount}</span>
+        <span className="card-back mini" aria-hidden>
+          ?
+        </span>
+        <span className="chip-count">{view.devDeckCount}</span>
       </span>
     </div>
-  );
-}
-
-export function Hand({ me, turn, name }: { me: PrivatePlayerView; turn: number; name: string }) {
-  const grouped = new Map<DevCardType, { total: number; fresh: number }>();
-  for (const c of me.devCards) {
-    const g = grouped.get(c.type) ?? { total: 0, fresh: 0 };
-    g.total++;
-    if (c.boughtOnTurn === turn) g.fresh++;
-    grouped.set(c.type, g);
-  }
-  return (
-    <section className="hand" aria-label={`Hand van ${name}`}>
-      <h3>
-        <PlayerDot player={me.id} /> Hand van {name}
-        <span className="muted small hand-points">{me.totalPoints} punten</span>
-      </h3>
-      <div className="hand-cards">
-        {RESOURCES.map((r) => (
-          <ResourceChip key={r} resource={r} count={me.hand[r]} dim={me.hand[r] === 0} />
-        ))}
-      </div>
-      {grouped.size > 0 && (
-        <ul className="dev-list">
-          {[...grouped].map(([type, g]) => (
-            <li key={type} title={DEV_CARD_HELP[type]}>
-              {DEV_CARD_LABEL[type]} ×{g.total}
-              {g.fresh > 0 && <span className="muted"> (nieuw: {g.fresh})</span>}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
   );
 }
 
