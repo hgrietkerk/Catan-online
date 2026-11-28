@@ -122,7 +122,13 @@ export function soundsFor(events: GameEvent[], me: PlayerId | null): (keyof type
     else if (e.type === 'cityBuilt') result.add('city');
     else if (e.type === 'settlementPlaced' || e.type === 'roadPlaced') result.add('build');
     else if (e.type === 'devCardBought' || e.type === 'devCardPlayed') result.add('card');
-    else if (e.type === 'tradeCompleted' || e.type === 'bankTraded' || (e.type === 'tradeOffered' && e.offer.from !== me)) result.add('trade');
+    else if (
+      e.type === 'tradeCompleted' ||
+      e.type === 'bankTraded' ||
+      (e.type === 'tradeOffered' && e.offer.from !== me) ||
+      (e.type === 'tradeCountered' && e.player !== me)
+    )
+      result.add('trade');
     else if (e.type === 'stolen' || e.type === 'monopolyResolved') result.add('steal');
     else if (e.type === 'gameWon') result.add('win');
   }

@@ -2088,3 +2088,25 @@ details.group summary h3 {
     padding: 0.5rem 0.9rem;
   }
 }
+
+/* ---------- Tegenbod ---------- */
+
+.counter-offer button {
+  display: block;
+  margin-top: 0.3rem;
+}
+
+.counter-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.4rem;
+  padding: 0.5rem;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.counter-editor p {
+  margin: 0;
+}

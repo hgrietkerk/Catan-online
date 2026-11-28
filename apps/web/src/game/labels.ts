@@ -105,6 +105,8 @@ export function describeEvent(e: GameEvent, names: string[]): string | null {
       return `${n(e.offer.from)} biedt ${formatResources(e.offer.give)} voor ${formatResources(e.offer.receive)}.`;
     case 'tradeResponded':
       return `${n(e.player)} ${e.accept ? 'accepteert' : 'weigert'} het aanbod.`;
+    case 'tradeCountered':
+      return `${n(e.player)} doet een tegenbod: geeft ${formatResources(e.give)} en wil ${formatResources(e.receive)}.`;
     case 'tradeCompleted':
       return `${n(e.from)} en ${n(e.partner)} ruilden ${formatResources(e.give)} tegen ${formatResources(e.receive)}.`;
     case 'tradeCancelled':

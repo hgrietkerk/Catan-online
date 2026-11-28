@@ -6,6 +6,7 @@ import {
   type PlayerId,
   type PlayerView,
   type Resource,
+  type ResourceCount,
   type TradeOffer,
 } from '@catan-online/engine';
 import { useState } from 'react';
@@ -280,8 +281,9 @@ function PlayerTrade({ view, names, me, dispatch }: ActionPanelProps) {
   );
 }
 
-function TradeOfferBox({ view, names, me, dispatch, responders, offer }: ActionPanelProps & { offer: TradeOffer }) {
+function TradeOfferBox({ view, names, me, legal, dispatch, responders, offer }: ActionPanelProps & { offer: TradeOffer }) {
   const myTurn = me === view.currentPlayer;
+  const [countering, setCountering] = useState<PlayerId | null>(null);
   return (
     <div className="group trade-offer">
       <h3>Ruilaanbod</h3>
@@ -293,6 +295,7 @@ function TradeOfferBox({ view, names, me, dispatch, responders, offer }: ActionP
         {offer.responses.map((r, player) => {
           if (r === null) return null;
           const responder = responders.find((x) => x.player === player);
+          const counter = r === 'countered' ? offer.counters?.[player] : null;
           return (
             <li key={player}>
               <PlayerDot player={player} /> {names[player]}
@@ -312,6 +315,13 @@ function TradeOfferBox({ view, names, me, dispatch, responders, offer }: ActionP
                     onClick={() => dispatch(player, { type: 'respondTrade', offerId: offer.id, accept: false })}
                   >
                     Weigeren
+                  </button>{' '}
+                  <button
+                    type="button"
+                    aria-pressed={countering === player}
+                    onClick={() => setCountering(countering === player ? null : player)}
+                  >
+                    Tegenbod…
                   </button>
                 </>
               )}
@@ -327,6 +337,37 @@ function TradeOfferBox({ view, names, me, dispatch, responders, offer }: ActionP
                   Ruil met {names[player]}
                 </button>
               )}
+              {counter && (
+                <span className="counter-offer">
+                  tegenbod: geeft <strong>{formatResources(counter.give)}</strong>, wil{' '}
+                  <strong>{formatResources(counter.receive)}</strong>
+                  {myTurn && (
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={!legal.some((a) => a.type === 'confirmTrade' && a.partner === player)}
+                      title={
+                        legal.some((a) => a.type === 'confirmTrade' && a.partner === player)
+                          ? undefined
+                          : 'Je hebt de gevraagde kaarten niet'
+                      }
+                      onClick={() => dispatch(me, { type: 'confirmTrade', offerId: offer.id, partner: player })}
+                    >
+                      Akkoord: ruil met {names[player]}
+                    </button>
+                  )}
+                </span>
+              )}
+              {countering === player && r === 'pending' && (
+                <CounterEditor
+                  offer={offer}
+                  hand={player === view.me?.id ? view.me.hand : undefined}
+                  onCancel={() => setCountering(null)}
+                  onSend={(give, receive) => {
+                    if (dispatch(player, { type: 'counterTrade', offerId: offer.id, give, receive })) setCountering(null);
+                  }}
+                />
+              )}
             </li>
           );
         })}
@@ -336,6 +377,44 @@ function TradeOfferBox({ view, names, me, dispatch, responders, offer }: ActionP
           Aanbod intrekken
         </button>
       )}
+    </div>
+  );
+}
+
+/** Andere voorwaarden voorstellen. Begint met het omgekeerde van het aanbod, zodat je alleen hoeft bij te stellen. */
+function CounterEditor({
+  offer,
+  hand,
+  onSend,
+  onCancel,
+}: {
+  offer: TradeOffer;
+  /** Je eigen hand (als die bekend is) als maximum voor wat je geeft. */
+  hand?: ResourceCount;
+  onSend: (give: ResourceCount, receive: ResourceCount) => void;
+  onCancel: () => void;
+}) {
+  const [give, setGive] = useState<ResourceCount>(() => ({ ...offer.receive }));
+  const [receive, setReceive] = useState<ResourceCount>(() => ({ ...offer.give }));
+  const valid =
+    totalResources(give) > 0 &&
+    totalResources(receive) > 0 &&
+    RESOURCES.every((r) => give[r] === 0 || receive[r] === 0) &&
+    (!hand || RESOURCES.every((r) => give[r] <= hand[r]));
+  return (
+    <div className="counter-editor">
+      <p className="small">Jij geeft:</p>
+      <ResourceStepper value={give} onChange={setGive} max={hand} label="Tegenbod: jij geeft" />
+      <p className="small">Jij wilt:</p>
+      <ResourceStepper value={receive} onChange={setReceive} label="Tegenbod: jij wilt" />
+      <div className="button-row">
+        <button type="button" className="primary" disabled={!valid} onClick={() => onSend(give, receive)}>
+          Stuur tegenbod
+        </button>
+        <button type="button" onClick={onCancel}>
+          Annuleren
+        </button>
+      </div>
     </div>
   );
 }

@@ -53,6 +53,14 @@ export function chooseRandomAction(s: GameState, p: PlayerId, random: Random): A
     }
   }
 
+  // Af en toe een tegenbod: één eigen kaart voor wat er aangeboden werd.
+  const offer = s.tradeOffer;
+  if (s.phase === 'main' && offer && offer.responses[p] === 'pending' && random() < 0.15) {
+    const hand = s.players[p]!.hand;
+    const mine = RESOURCES.filter((r) => hand[r] > 0 && offer.give[r] === 0);
+    if (mine.length > 0) return { type: 'counterTrade', offerId: offer.id, give: { [pick(mine, random)]: 1 }, receive: offer.give };
+  }
+
   if (options.length === 0) return null;
   // Tijdens opbouw, rover en stelen: uniform kiezen.
   if (s.phase !== 'main' && s.phase !== 'roll') return pick(options, random);

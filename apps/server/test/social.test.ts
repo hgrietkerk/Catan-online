@@ -1,6 +1,6 @@
 import type { ClientMessage, ServerMessage } from '@catan-online/protocol';
 import { describe, expect, it } from 'vitest';
-import { RoomManager, type Connection } from '../src/rooms.js';
+import { RoomManager, waitingFor, type Connection } from '../src/rooms.js';
 
 type Msg<T extends ServerMessage['type']> = Extract<ServerMessage, { type: T }>;
 
@@ -135,3 +135,32 @@ describe('nog een potje', () => {
     expect(room().status).toBe('finished');
   });
 });
+
+describe('tegenbod via de server', () => {
+  it('gaat naar iedereen; wie een tegenbod deed, hoeft niet meer te reageren', () => {
+    const { conns, send, room, connFor } = setup(2);
+    send(conns[0]!, { type: 'start' });
+    const game = room().game!;
+    Object.assign(game, { phase: 'main', turn: 3, hasRolled: true, setupIndex: game.setupOrder.length });
+    const a = game.currentPlayer;
+    const b = 1 - a;
+    game.players[a]!.hand = { wood: 2, brick: 0, wool: 0, grain: 0, ore: 0 };
+    game.players[b]!.hand = { wood: 0, brick: 0, wool: 0, grain: 0, ore: 1 };
+    send(connFor(a), { type: 'action', seq: 1, action: { type: 'offerTrade', give: { wood: 1 }, receive: { ore: 1 } } });
+    const offerId = room().game!.tradeOffer!.id;
+    expect(waitingForIds(room())).toEqual([a, b]);
+
+    send(connFor(b), { type: 'action', seq: 1, action: { type: 'counterTrade', offerId, give: { ore: 1 }, receive: { wood: 2 } } });
+    expect(connFor(a).last('events')!.events[0]).toMatchObject({ type: 'tradeCountered', player: b });
+    expect(waitingForIds(room())).toEqual([a]);
+    expect(connFor(b).last('game')!.legal).toEqual([]);
+
+    send(connFor(a), { type: 'action', seq: 2, action: { type: 'confirmTrade', offerId, partner: b } });
+    expect(room().game!.players[a]!.hand.ore).toBe(1);
+    expect(room().game!.players[b]!.hand.wood).toBe(2);
+  });
+});
+
+function waitingForIds(room: { game: import('@catan-online/engine').GameState | null }) {
+  return waitingFor(room.game!);
+}

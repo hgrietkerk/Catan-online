@@ -89,7 +89,13 @@ export type Phase =
   | 'roadBuilding'
   | 'gameOver';
 
-export type TradeResponse = 'pending' | 'accepted' | 'rejected';
+export type TradeResponse = 'pending' | 'accepted' | 'rejected' | 'countered';
+
+/** Ruilvoorwaarden, gezien vanuit wie ze voorstelt: wat die geeft en wat die ervoor wil. */
+export interface TradeTerms {
+  give: ResourceCount;
+  receive: ResourceCount;
+}
 
 export interface TradeOffer {
   id: number;
@@ -100,6 +106,11 @@ export interface TradeOffer {
   receive: ResourceCount;
   /** Per speler: reactie, of `null` als het aanbod niet aan die speler gericht is. */
   responses: (TradeResponse | null)[];
+  /**
+   * Per speler: tegenbod (bij reactie `countered`), gezien vanuit die speler:
+   * wat hij/zij geeft en wat hij/zij ervoor wil. Ontbreekt in oudere opgeslagen spellen.
+   */
+  counters?: (TradeTerms | null)[];
 }
 
 export interface GameConfig {
@@ -186,6 +197,8 @@ export type Action =
       to?: PlayerId[];
     }
   | { type: 'respondTrade'; offerId: number; accept: boolean }
+  /** Een ontvanger stelt andere voorwaarden voor: wat hij/zij zelf geeft en ervoor wil. */
+  | { type: 'counterTrade'; offerId: number; give: Partial<ResourceCount>; receive: Partial<ResourceCount> }
   | { type: 'confirmTrade'; offerId: number; partner: PlayerId }
   | { type: 'cancelTrade' }
   | { type: 'endTurn' };
@@ -215,6 +228,8 @@ export type GameEvent =
   | { type: 'bankTraded'; player: PlayerId; give: Resource; giveCount: number; receive: Resource }
   | { type: 'tradeOffered'; offer: TradeOffer }
   | { type: 'tradeResponded'; offerId: number; player: PlayerId; accept: boolean }
+  /** `give`/`receive` vanuit de speler die het tegenbod doet. */
+  | { type: 'tradeCountered'; offerId: number; player: PlayerId; give: ResourceCount; receive: ResourceCount }
   | { type: 'tradeCompleted'; offerId: number; from: PlayerId; partner: PlayerId; give: ResourceCount; receive: ResourceCount }
   | { type: 'tradeCancelled'; offerId: number }
   | { type: 'longestRoadChanged'; player: PlayerId | null; length: number }
