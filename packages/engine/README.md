@@ -35,8 +35,29 @@ legalActions(state, state.currentPlayer); // alle legale acties met eindige para
 | `viewFor(state, player \| null)` | Gefilterde status: geen handen of kaarten van anderen, geen kaartenstapel, geen RNG. `null` = toeschouwer. |
 | `eventsFor(events, player \| null)` | Filtert privé-info uit events (gestolen kaart, gekochte ontwikkelingskaart). |
 | `STANDARD_GRAPH` | Bordgraaf: 19 tegels, 54 hoekpunten, 72 randen, met buren en posities voor de UI. |
-| `chooseBotAction(state, player, random, level)` | Heuristische bot met drie niveaus (`BotLevel`): **easy** maakt bewust foutjes en is mild bij ruilen, **normal** is de standaardbot, **hard** kiest het dichtstbijzijnde doel (rekening houdend met bankruil), houdt zijn hand onder de limiet, jaagt op de koploper en doet zelf één 1-op-1-ruilvoorstel per beurt (wacht op reacties: `null`). Gemeten over 700 spellen tegen drie normale bots: easy wint ±1%, normal 25% (eerlijk), hard ±38%. Algemeen: bouwt op goede plekken, spaart voor steden, handelt met de bank, zet de rover bij de leider, reageert verstandig op ruilaanbiedingen. Gebruikt alleen informatie die een speler ook heeft. Vier bots spelen een spel in ±80 beurten en verslaan willekeurige spelers in vrijwel elk spel. |
+| `chooseBotAction(state, player, random, level)` | Heuristische bot met vier niveaus (`BotLevel`): **easy** maakt bewust foutjes en is mild bij ruilen, **normal** is de standaardbot, **hard** kiest het dichtstbijzijnde doel (rekening houdend met bankruil), houdt zijn hand onder de limiet, jaagt op de koploper en doet zelf één 1-op-1-ruilvoorstel per beurt (wacht op reacties: `null`), **ultra** speelt om te winnen (zie hieronder). Gemeten over 700 spellen tegen drie normale bots: easy wint ±1%, normal 25% (eerlijk), hard ±38%. Algemeen: bouwt op goede plekken, spaart voor steden, handelt met de bank, zet de rover bij de leider, reageert verstandig op ruilaanbiedingen. Gebruikt alleen informatie die een speler ook heeft. Vier bots spelen een spel in ±80 beurten en verslaan willekeurige spelers in vrijwel elk spel. |
 | `chooseRandomAction`, `simulateGame` | Random-bot en simulator (`bots`-optie per speler) voor tests. |
+
+## Ultra-bot
+
+`level: 'ultra'` (`src/bots/ultra.ts`) volgt de strategie die Claude zelf gebruikte en is per onderdeel gemeten (elk onderdeel aan/uit, alleen wat hielp bleef):
+
+- **Opening:** de beste opbrengst (kansstipjes × schaarste, verschillende getallen), bij het tweede dorp aanvullen wat ontbreekt; zonder hout of baksteen een flinke straf. Havens tellen mee als je die grondstof veel hebt.
+- **Ridders** meteen spelen, ook vóór het gooien (+3 procentpunt), en de **rover** altijd bij de koploper en nooit bij jezelf (+2).
+- **Langste route** actief nastreven zodra die binnen drie wegen ligt (+4), en **steden** zwaarder wegen dan dorpen (+1).
+- **Ruilen:** zelf alleen een voorstel als er nog één kaart ontbreekt; aanbiedingen alleen aannemen als je er een stad of dorp mee afmaakt, nooit met wie bijna wint. Bank en haven alleen met overschot (nooit kaarten die het doel zelf nodig heeft).
+- Uitvinding en monopolie gericht om een gebouw af te maken; niet met meer dan de limiet de beurt uit.
+
+Gemeten over spellen die niet gebruikt zijn bij het afstellen (vier spelers, plaats aan tafel wisselt):
+
+| Tegenstanders (3×) | Ultra wint | Ter vergelijking |
+|---|---|---|
+| makkelijk | 95% | |
+| normaal | 53% | moeilijk: 39% |
+| moeilijk | 34% | eerlijk: 25% |
+| ultra | 24% | eerlijk: 25% (controle) |
+
+Met dobbelstenen wint niemand altijd; tegen drie moeilijke bots wint ultra ruim een derde van de spellen.
 
 ## Acties
 
@@ -64,7 +85,7 @@ legalActions(state, state.currentPlayer); // alle legale acties met eindige para
 ## Tests
 
 ```bash
-npm test          # 97 tests, waaronder 120 volledige bot-spellen met invariant-controles
+npm test          # 98 tests, waaronder 120 volledige bot-spellen met invariant-controles
 npm run typecheck
 npm run build
 ```

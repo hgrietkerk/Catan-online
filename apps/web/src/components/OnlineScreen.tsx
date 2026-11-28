@@ -130,6 +130,7 @@ const BOT_LEVEL_LABEL: Record<BotLevelSetting, string> = {
   easy: 'Makkelijk',
   normal: 'Normaal',
   hard: 'Moeilijk',
+  ultra: 'Ultra',
 };
 
 const BOT_SPEED_LABEL: Record<BotSpeedSetting, string> = {
@@ -142,6 +143,8 @@ const BOT_LEVEL_HELP: Record<BotLevelSetting, string> = {
   easy: 'Makkelijke bots maken bewust foutjes en zijn mild bij ruilen — fijn voor beginners.',
   normal: 'Normale bots bouwen op goede plekken, sparen voor steden en handelen met de bank.',
   hard: 'Moeilijke bots kiezen hun doel scherper, doen zelf ruilvoorstellen en jagen op de koploper.',
+  ultra:
+    'Ultra-bots spelen om te winnen: sterke openingen, steden, ridders en de langste route. Ze ruilen alleen als het hen helpt en helpen nooit wie bijna wint.',
 };
 
 function formatSeconds(t: number | null): string {

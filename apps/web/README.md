@@ -34,7 +34,7 @@ npm run dev          # spelserver + Vite op http://localhost:5173 (/ws gaat via 
 
 ## Fase 5: speelplezier
 
-- **Botniveau** in de lobby: makkelijk, normaal of moeilijk (moeilijke bots doen je ook ruilvoorstellen).
+- **Botniveau** in de lobby: makkelijk, normaal, moeilijk of ultra (moeilijke bots doen je ook ruilvoorstellen; ultra speelt om te winnen, zie de [engine](../../packages/engine/README.md#ultra-bot)).
 - **Huisregels**: puntendoel (8/10/12/15), kaartlimiet bij een 7 (7 of 9) en de *vriendelijke rover* (niet naast spelers met minder dan 3 punten). In de lobby (host) en bij hot seat onder "Huisregels"; afwijkende regels staan als label bovenaan het spel.
 - **Statistieken** per speler: opbrengst per grondstof, gestolen/beroofd, afgelegd, ruilen en 7'en — berekend uit de events (`src/game/stats.ts`), dus hetzelfde voor alle kijkers. Het eindscherm toont een samenvatting.
 - **Animaties**: rollende dobbelstenen, stukken die op het bord "ploffen", een rover die naar zijn nieuwe tegel schuift en zwevende "+🌾" bij tegels die opbrengen. Uit bij *verminderde beweging* in het besturingssysteem.

@@ -28,17 +28,22 @@ import {
   type VertexId,
 } from '../types.js';
 import type { Random } from './random.js';
+import { chooseUltraAction } from './ultra.js';
 
-type Goal = 'city' | 'settlement' | 'devCard' | 'road';
+export type Goal = 'city' | 'settlement' | 'devCard' | 'road';
 
-/** Speelsterkte: "easy" maakt bewust foutjes, "hard" speelt scherper dan "normal". */
-export type BotLevel = 'easy' | 'normal' | 'hard';
-export const BOT_LEVELS: readonly BotLevel[] = ['easy', 'normal', 'hard'];
+/**
+ * Speelsterkte: "easy" maakt bewust foutjes, "hard" speelt scherper dan "normal",
+ * "ultra" speelt om te winnen (zie `ultra.ts`).
+ */
+export type BotLevel = 'easy' | 'normal' | 'hard' | 'ultra';
+export const BOT_LEVELS: readonly BotLevel[] = ['easy', 'normal', 'hard', 'ultra'];
 
 const pips = (n: number | null) => (n === null ? 0 : 6 - Math.abs(7 - n));
 
 /** Kies de actie van speler `p`, of `null` als die nu niets hoeft te doen. */
 export function chooseBotAction(s: GameState, p: PlayerId, random: Random, level: BotLevel = 'normal'): Action | null {
+  if (level === 'ultra') return chooseUltraAction(s, p, random);
   const toDiscard = mustDiscard(s, p);
   if (toDiscard > 0) return { type: 'discard', resources: chooseDiscard(s, p, toDiscard, level) };
 
@@ -311,7 +316,7 @@ function chooseGoal(s: GameState, p: PlayerId): Goal {
   return s.devDeck.length > 0 ? 'devCard' : 'road';
 }
 
-function missingFor(s: GameState, p: PlayerId, goal: Goal): ResourceCount {
+export function missingFor(s: GameState, p: PlayerId, goal: Goal): ResourceCount {
   const cost = goal === 'devCard' ? COSTS.devCard : COSTS[goal];
   const hand = s.players[p]!.hand;
   const missing = emptyResources();
@@ -320,7 +325,7 @@ function missingFor(s: GameState, p: PlayerId, goal: Goal): ResourceCount {
 }
 
 /** Ruil overschot met de bank voor wat ontbreekt voor het doel. */
-function bankTradeFor(s: GameState, p: PlayerId, goal: Goal, legal: Action[]): Action | null {
+export function bankTradeFor(s: GameState, p: PlayerId, goal: Goal, legal: Action[]): Action | null {
   const missing = missingFor(s, p, goal);
   const want = RESOURCES.filter((r) => missing[r] > 0 && s.bank[r] > 0).sort((a, b) => missing[b] - missing[a]);
   if (want.length === 0) return null;
@@ -348,7 +353,7 @@ function respondToTrade(s: GameState, p: PlayerId, legal: Action[], level: BotLe
  * Zou speler `p` deze ruil met `partner` doen? `gets` krijgt p, `gives` geeft p.
  * Gebruikt voor reacties op aanbiedingen en voor tegenbiedingen op een eigen aanbod.
  */
-function wouldTrade(s: GameState, p: PlayerId, gets: ResourceCount, gives: ResourceCount, partner: PlayerId, level: BotLevel): boolean {
+export function wouldTrade(s: GameState, p: PlayerId, gets: ResourceCount, gives: ResourceCount, partner: PlayerId, level: BotLevel): boolean {
   const caution = level === 'hard' ? 3 : 2;
   if (level !== 'easy' && publicPoints(s, partner) >= s.config.victoryPointsToWin - caution) return false;
   const goal = level === 'hard' ? chooseGoalHard(s, p) : chooseGoal(s, p);
@@ -383,7 +388,7 @@ function chooseDiscard(s: GameState, p: PlayerId, count: number, level: BotLevel
 // ---------------------------------------------------------------------------
 
 /** Wat levert speler `p` nu op, in pips per grondstof? */
-function production(s: GameState, p: PlayerId): ResourceCount {
+export function production(s: GameState, p: PlayerId): ResourceCount {
   const g = getGraph(s);
   const result = emptyResources();
   s.vertices.forEach((b, v) => {
@@ -401,7 +406,7 @@ function production(s: GameState, p: PlayerId): ResourceCount {
  * Hoe schaars is elke grondstof op dit bord? Factor rond 1: zeldzame
  * grondstoffen (weinig pips op het hele bord) zijn meer waard.
  */
-function scarcity(s: GameState): ResourceCount {
+export function scarcity(s: GameState): ResourceCount {
   const total = emptyResources();
   for (const tile of s.board.hexes) {
     const r = TERRAIN_RESOURCE[tile.terrain];
@@ -455,16 +460,16 @@ function roadValue(s: GameState, e: EdgeId, p: PlayerId, level: BotLevel = 'norm
   return bestValue;
 }
 
-function isSpot(s: GameState, v: VertexId) {
+export function isSpot(s: GameState, v: VertexId) {
   return s.vertices[v] === null && satisfiesDistanceRule(s, v);
 }
 
-function touchesOwnRoad(s: GameState, p: PlayerId, v: VertexId) {
+export function touchesOwnRoad(s: GameState, p: PlayerId, v: VertexId) {
   return getGraph(s).vertices[v]!.edges.some((e) => s.edges[e] === p);
 }
 
 /** Vrije bouwplekken binnen twee wegen van ons netwerk. */
-function reachableSpots(s: GameState, p: PlayerId): VertexId[] {
+export function reachableSpots(s: GameState, p: PlayerId): VertexId[] {
   const g = getGraph(s);
   const network = new Set<VertexId>();
   s.edges.forEach((owner, e) => owner === p && g.edges[e]!.vertices.forEach((v) => network.add(v)));
@@ -495,23 +500,23 @@ function robberValue(s: GameState, hex: HexId, p: PlayerId, level: BotLevel = 'n
   return score;
 }
 
-function robberHurtsMe(s: GameState, p: PlayerId): boolean {
+export function robberHurtsMe(s: GameState, p: PlayerId): boolean {
   const g = getGraph(s);
   return g.hexes[s.robber]!.vertices.some((v) => s.vertices[v]?.owner === p) && s.board.hexes[s.robber]!.number !== null;
 }
 
-function knightWinsArmy(s: GameState, p: PlayerId): boolean {
+export function knightWinsArmy(s: GameState, p: PlayerId): boolean {
   const mine = knightsPlayed(s, p) + 1;
   const holder = s.largestArmyHolder;
   return mine >= LARGEST_ARMY_MINIMUM && holder !== p && (holder === null || mine > knightsPlayed(s, holder));
 }
 
-function totalCards(s: GameState, p: PlayerId): number {
+export function totalCards(s: GameState, p: PlayerId): number {
   const hand = s.players[p]!.hand;
   return RESOURCES.reduce((n, r) => n + hand[r], 0);
 }
 
-function best<T>(items: T[], score: (item: T) => number, random: Random): T | null {
+export function best<T>(items: T[], score: (item: T) => number, random: Random): T | null {
   let top: T[] = [];
   let topScore = -Infinity;
   for (const item of items) {

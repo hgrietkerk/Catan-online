@@ -37,8 +37,8 @@ export const TURN_SECONDS_OPTIONS: readonly (number | null)[] = [null, 60, 90, 1
 
 export const VICTORY_POINT_OPTIONS: readonly number[] = [8, 10, 12, 15];
 export const DISCARD_LIMIT_OPTIONS: readonly number[] = [7, 9];
-export type BotLevelSetting = 'easy' | 'normal' | 'hard';
-export const BOT_LEVEL_OPTIONS: readonly BotLevelSetting[] = ['easy', 'normal', 'hard'];
+export type BotLevelSetting = 'easy' | 'normal' | 'hard' | 'ultra';
+export const BOT_LEVEL_OPTIONS: readonly BotLevelSetting[] = ['easy', 'normal', 'hard', 'ultra'];
 /** Tempo van de bots (en de invaller voor een afwezige speler). */
 export type BotSpeedSetting = 'fast' | 'normal' | 'slow';
 export const BOT_SPEED_OPTIONS: readonly BotSpeedSetting[] = ['fast', 'normal', 'slow'];
