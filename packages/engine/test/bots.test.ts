@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyAction,
+  BOT_LEVELS,
   chooseBotAction,
   chooseRandomAction,
   createGame,
@@ -9,6 +10,8 @@ import {
   simulateGame,
   totalResources,
   vertexValue,
+  type BotChooser,
+  type BotLevel,
 } from '../src/index.js';
 import { give, hexVertex, midGame, newGame } from './helpers.js';
 
@@ -107,5 +110,65 @@ describe('heuristische bot', () => {
     const s = midGame();
     expect(chooseBotAction(s, 2, random)).toBeNull();
     expect(totalResources(s.players[2]!.hand)).toBe(0);
+  });
+});
+
+const level = (l: BotLevel): BotChooser => (s, p, r) => chooseBotAction(s, p, r, l);
+
+/** Winstpercentage van één bot met niveau `test` tegen drie bots met niveau `others`. */
+function winRate(test: BotLevel, others: BotLevel, games: number) {
+  let wins = 0;
+  for (let i = 0; i < games; i++) {
+    const seat = i % 4;
+    const bots = [0, 1, 2, 3].map((p) => level(p === seat ? test : others));
+    const { state } = simulateGame(createGame({ playerCount: 4, seed: `niveau-${test}-${others}-${i}` }), createRandom(i * 7 + 1), { bots });
+    expect(state.phase).toBe('gameOver');
+    if (state.winner === seat) wins++;
+  }
+  return wins / games;
+}
+
+describe('botniveaus', () => {
+  it('elk niveau speelt volledige spellen met alleen legale acties', () => {
+    for (const l of BOT_LEVELS) {
+      for (let game = 0; game < 8; game++) {
+        const { state } = simulateGame(createGame({ playerCount: 4, seed: `lv-${l}-${game}` }), createRandom(game), { bots: level(l) });
+        expect(state.phase).toBe('gameOver');
+      }
+    }
+  });
+
+  it('moeilijk wint vaker dan eerlijk (25%) van normale bots, makkelijk veel minder', () => {
+    // Gemeten over 700+ spellen: moeilijk ±38%, makkelijk ±1%. Hier een kleinere steekproef met ruime marge.
+    expect(winRate('hard', 'normal', 240)).toBeGreaterThan(0.3);
+    expect(winRate('easy', 'normal', 120)).toBeLessThan(0.12);
+  });
+
+  it('moeilijk doet een ruilvoorstel, wacht op reacties en bevestigt met wie accepteert', () => {
+    const s = midGame();
+    s.vertices[hexVertex(10, 0)] = { owner: 0, kind: 'settlement' };
+    s.vertices[hexVertex(4, 3)] = { owner: 1, kind: 'settlement' };
+    // Speler 0 mist één erts voor een stad en heeft baksteen over.
+    give(s, 0, { grain: 2, ore: 2, brick: 2 });
+    give(s, 1, { ore: 2 });
+    const offer = chooseBotAction(s, 0, random, 'hard');
+    expect(offer).toMatchObject({ type: 'offerTrade', give: { brick: 1 }, receive: { ore: 1 } });
+    const offered = applyAction(s, 0, offer!);
+    if (!offered.ok) throw new Error(offered.error.message);
+
+    // Nog reacties open: wachten.
+    expect(chooseBotAction(offered.state, 0, random, 'hard')).toBeNull();
+    // Hooguit één voorstel per beurt.
+    expect(offered.state.tradeOffersThisTurn).toBe(1);
+
+    const accepted = applyAction(offered.state, 1, { type: 'respondTrade', offerId: offered.state.tradeOffer!.id, accept: true });
+    if (!accepted.ok) throw new Error(accepted.error.message);
+    let st = accepted.state;
+    for (const p of [2, 3]) {
+      const r = applyAction(st, p, { type: 'respondTrade', offerId: st.tradeOffer!.id, accept: false });
+      if (!r.ok) throw new Error(r.error.message);
+      st = r.state;
+    }
+    expect(chooseBotAction(st, 0, random, 'hard')).toEqual({ type: 'confirmTrade', offerId: st.tradeOffer!.id, partner: 1 });
   });
 });

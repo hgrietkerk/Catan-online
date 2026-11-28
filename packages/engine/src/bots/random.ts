@@ -130,7 +130,7 @@ function nextActor(s: GameState, random: Random): PlayerId {
   const offer = s.tradeOffer;
   if (s.phase === 'main' && offer) {
     const pending = offer.responses.flatMap((r, p) => (r === 'pending' ? [p] : []));
-    if (pending.length > 0 && random() < 0.8) return pick(pending, random);
+    if (pending.length > 0) return pick(pending, random);
   }
   return s.currentPlayer;
 }

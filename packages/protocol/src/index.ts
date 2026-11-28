@@ -32,6 +32,8 @@ export const TURN_SECONDS_OPTIONS: readonly (number | null)[] = [null, 60, 90, 1
 
 export const VICTORY_POINT_OPTIONS: readonly number[] = [8, 10, 12, 15];
 export const DISCARD_LIMIT_OPTIONS: readonly number[] = [7, 9];
+export type BotLevelSetting = 'easy' | 'normal' | 'hard';
+export const BOT_LEVEL_OPTIONS: readonly BotLevelSetting[] = ['easy', 'normal', 'hard'];
 
 /** Instellingen van een kamer (gekozen door de host in de lobby). */
 export interface RoomSettings {
@@ -40,6 +42,8 @@ export interface RoomSettings {
   victoryPoints: number;
   discardLimit: number;
   friendlyRobber: boolean;
+  /** Speelsterkte van de bots in deze kamer. */
+  botLevel: BotLevelSetting;
 }
 
 export const DEFAULT_SETTINGS: RoomSettings = {
@@ -47,6 +51,7 @@ export const DEFAULT_SETTINGS: RoomSettings = {
   victoryPoints: 10,
   discardLimit: 7,
   friendlyRobber: false,
+  botLevel: 'normal',
 };
 
 /** Controleert een (gedeeltelijke) wijziging van de instellingen; `null` bij ongeldige waarden. */
@@ -70,6 +75,10 @@ export function cleanSettings(value: unknown): Partial<RoomSettings> | null {
       case 'friendlyRobber':
         if (typeof v !== 'boolean') return null;
         result.friendlyRobber = v;
+        break;
+      case 'botLevel':
+        if (!BOT_LEVEL_OPTIONS.includes(v as BotLevelSetting)) return null;
+        result.botLevel = v as BotLevelSetting;
         break;
       default:
         return null;

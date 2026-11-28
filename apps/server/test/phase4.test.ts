@@ -46,7 +46,7 @@ describe('lobby: instellingen en bots', () => {
   it('de host stelt de beurttijd in en voegt bots toe of verwijdert ze', () => {
     const { conns, send } = setup({ humans: 2, bots: 2, turnSeconds: 90 });
     const room = conns[1]!.last('room')!.room;
-    expect(room.settings).toEqual({ turnSeconds: 90, victoryPoints: 10, discardLimit: 7, friendlyRobber: false });
+    expect(room.settings).toEqual({ turnSeconds: 90, victoryPoints: 10, discardLimit: 7, friendlyRobber: false, botLevel: 'normal' });
     expect(room.players.map((p) => [p.name, p.bot])).toEqual([
       ['Anna', false],
       ['Bram', false],
@@ -62,7 +62,7 @@ describe('lobby: instellingen en bots', () => {
   it('huisregels gaan mee in het spel', () => {
     const { conns, send, room } = setup({ humans: 2 });
     send(conns[0]!, { type: 'settings', settings: { victoryPoints: 12, discardLimit: 9, friendlyRobber: true } });
-    expect(conns[1]!.last('room')!.room.settings).toEqual({ turnSeconds: 60, victoryPoints: 12, discardLimit: 9, friendlyRobber: true });
+    expect(conns[1]!.last('room')!.room.settings).toEqual({ turnSeconds: 60, victoryPoints: 12, discardLimit: 9, friendlyRobber: true, botLevel: 'normal' });
     send(conns[0]!, { type: 'start' });
     expect(room().game!.config).toMatchObject({ victoryPointsToWin: 12, discardLimit: 9, friendlyRobber: true });
     expect(conns[1]!.last('game')!.view.config).toMatchObject({ victoryPointsToWin: 12, friendlyRobber: true });
@@ -177,6 +177,36 @@ describe('automatische piloot', () => {
     expect(back.last('room')!.room.players.find((p) => p.id === first)!.autopilot).toBe(false);
   });
 
+  it('een bot met een ruilvoorstel wacht niet eeuwig op een mens', () => {
+    const { manager, conns, send, time, room } = setup({ humans: 1, bots: 1, turnSeconds: null });
+    send(conns[0]!, { type: 'settings', settings: { botLevel: 'hard' } });
+    send(conns[0]!, { type: 'start' });
+    const r = room();
+    const bot = r.members.find((m) => m.bot)!.id;
+    const human = r.members.find((m) => !m.bot)!.id;
+    // Zet het spel in de hoofdfase van de bot, met een open aanbod van de bot aan de mens.
+    const g = r.game!;
+    g.phase = 'main';
+    g.turn = 3;
+    g.currentPlayer = bot;
+    g.hasRolled = true;
+    g.players[bot]!.hand.wood = 1;
+    g.bank.wood--;
+    g.tradeOffer = {
+      id: 1,
+      from: bot,
+      give: { wood: 1, brick: 0, wool: 0, grain: 0, ore: 0 },
+      receive: { wood: 0, brick: 0, wool: 0, grain: 0, ore: 1 },
+      responses: g.players.map((p) => (p.id === human ? 'pending' : null)),
+    };
+    time.advance(5_000);
+    manager.tick();
+    expect(room().game!.tradeOffer).not.toBeNull(); // wacht nog op de mens
+    time.advance(11_000);
+    manager.tick();
+    expect(room().game!.tradeOffer).toBeNull(); // na 15 s ingetrokken
+  });
+
   it('pauzeert als er geen mens meer verbonden is', () => {
     const { manager, conns, send, time, room } = setup({ humans: 1, bots: 1, turnSeconds: 60 });
     send(conns[0]!, { type: 'start' });
@@ -189,8 +219,9 @@ describe('automatische piloot', () => {
     expect(room().game!.version).toBe(version);
   });
 
-  it('één mens en drie bots spelen een heel spel uit', () => {
+  it.each(['easy', 'normal', 'hard'] as const)('één mens en drie bots (%s) spelen een heel spel uit', (botLevel) => {
     const { manager, conns, send, time, room } = setup({ humans: 1, bots: 3, turnSeconds: 120 });
+    send(conns[0]!, { type: 'settings', settings: { botLevel } });
     send(conns[0]!, { type: 'start' });
     const me = conns[0]!.last('room')!.room.you!;
     const random = createRandom(7);

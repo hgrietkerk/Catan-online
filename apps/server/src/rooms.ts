@@ -102,6 +102,8 @@ export interface RoomManagerOptions {
   autopilotGraceMs?: number;
   /** Bedenktijd van bots, zodat mensen kunnen volgen wat er gebeurt (ms). */
   botDelayMs?: number;
+  /** Hoe lang een bot op (menselijke) reacties op zijn ruilvoorstel wacht (ms). */
+  offerPatienceMs?: number;
   store?: RoomStore;
   now?: () => number;
   log?: (message: string) => void;
@@ -140,6 +142,7 @@ export class RoomManager {
       lobbySeatGraceMs: 2 * 60_000,
       autopilotGraceMs: 30_000,
       botDelayMs: 900,
+      offerPatienceMs: 15_000,
       store: new MemoryStore(),
       now: Date.now,
       log: () => undefined,
@@ -480,8 +483,14 @@ export class RoomManager {
     for (const p of waitingFor(game)) {
       const member = room.member(p);
       if (!member || !this.isAutopilot(room, member, now)) continue;
-      const action = chooseBotAction(game, p, this.random);
+      // Bots spelen op het niveau van de kamer; de invaller voor een mens speelt "normaal".
+      const level = member.bot ? room.settings.botLevel : 'normal';
+      const action = chooseBotAction(game, p, this.random, level);
       if (action && this.apply(room, member, action, 'bot')) return true;
+      // Een bot die op reacties op zijn ruilvoorstel wacht, wacht niet eeuwig op mensen.
+      if (!action && game.tradeOffer?.from === p && now - room.lastChange > this.opts.offerPatienceMs) {
+        if (this.apply(room, member, { type: 'cancelTrade' }, 'bot')) return true;
+      }
     }
     return false;
   }
