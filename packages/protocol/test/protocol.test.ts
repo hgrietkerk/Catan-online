@@ -12,6 +12,7 @@ describe('parseClientMessage', () => {
     expect(parse({ type: 'addBot' })).toEqual({ type: 'addBot' });
     expect(parse({ type: 'back' })).toEqual({ type: 'back' });
     expect(parse({ type: 'settings', settings: { turnSeconds: 90 } })).toEqual({ type: 'settings', settings: { turnSeconds: 90 } });
+    expect(parse({ type: 'settings', settings: { botLevel: 'hard' } })).toEqual({ type: 'settings', settings: { botLevel: 'hard' } });
     expect(parse({ type: 'settings', settings: { turnSeconds: null, victoryPoints: 12, discardLimit: 9, friendlyRobber: true } })).toEqual({
       type: 'settings',
       settings: { turnSeconds: null, victoryPoints: 12, discardLimit: 9, friendlyRobber: true },
@@ -40,6 +41,7 @@ describe('parseClientMessage', () => {
     expect(parse({ type: 'settings', settings: { victoryPoints: 99 } })).toBeNull();
     expect(parse({ type: 'settings', settings: { friendlyRobber: 'ja' } })).toBeNull();
     expect(parse({ type: 'settings', settings: { onbekend: 1 } })).toBeNull();
+    expect(parse({ type: 'settings', settings: { botLevel: 'expert' } })).toBeNull();
     expect(parse({ type: 'settings', settings: {} })).toBeNull();
     expect(parse({ type: 'settings' })).toBeNull();
     expect(parse({ type: 'removePlayer', player: 9 })).toBeNull();

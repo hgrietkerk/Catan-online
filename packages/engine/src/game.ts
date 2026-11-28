@@ -124,6 +124,7 @@ export function createGame(options: CreateGameOptions): GameState {
     roadBuildingRemaining: 0,
     tradeOffer: null,
     nextTradeOfferId: 1,
+    tradeOffersThisTurn: 0,
     longestRoadHolder: null,
     largestArmyHolder: null,
     winner: null,
@@ -444,6 +445,7 @@ const HANDLERS: Handlers = {
       responses: s.players.map((pl) => (targets.includes(pl.id) ? ('pending' as const) : null)),
     };
     s.tradeOffer = offer;
+    s.tradeOffersThisTurn = (s.tradeOffersThisTurn ?? 0) + 1;
     events.push({ type: 'tradeOffered', offer: structuredClone(offer) });
   },
 
@@ -494,6 +496,7 @@ const HANDLERS: Handlers = {
     s.hasRolled = false;
     s.dice = null;
     s.devCardPlayedThisTurn = false;
+    s.tradeOffersThisTurn = 0;
   },
 };
 

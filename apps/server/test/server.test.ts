@@ -18,7 +18,7 @@ beforeAll(async () => {
   writeFileSync(join(web, 'index.html'), '<!doctype html><title>Eiland</title>');
   writeFileSync(join(web, 'assets', 'app-123.js'), 'console.log(1)');
   writeFileSync(join(dir, 'geheim.txt'), 'GEHEIM');
-  app = createApp({ webDist: web, heartbeatMs: 60_000 });
+  app = createApp({ webDist: web, heartbeatMs: 60_000, health: { databaseConfig: 'missing' } });
   await new Promise<void>((resolve) => app.server.listen(0, '127.0.0.1', resolve));
   base = `127.0.0.1:${(app.server.address() as AddressInfo).port}`;
 });
@@ -88,7 +88,7 @@ describe('http', () => {
   it('health', async () => {
     const res = await get('/health');
     expect(res.status).toBe(200);
-    expect(JSON.parse(res.body)).toMatchObject({ ok: true, rooms: expect.any(Number) });
+    expect(JSON.parse(res.body)).toMatchObject({ ok: true, rooms: expect.any(Number), store: 'memory', databaseConfig: 'missing' });
   });
 
   it('serveert de web-app met beveiligingsheaders en SPA-fallback', async () => {

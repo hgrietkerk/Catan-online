@@ -11,11 +11,28 @@ const allowedOrigins = (process.env.ALLOWED_ORIGINS ?? '')
   .filter(Boolean);
 const log = (message: string) => console.log(`[eiland] ${message}`);
 
+/**
+ * Is er een database ingesteld? "empty" betekent: de variabele bestaat, maar is
+ * leeg. Bij Railway gebeurt dat als een verwijzing zoals `${{Postgres.DATABASE_URL}}`
+ * niet opgelost kan worden (bijv. een andere servicenaam).
+ */
+type DatabaseConfig = 'missing' | 'empty' | 'set';
+const rawUrl = process.env.DATABASE_URL;
+const databaseConfig: DatabaseConfig = rawUrl === undefined ? 'missing' : rawUrl.trim() === '' ? 'empty' : 'set';
+
 /** Met `DATABASE_URL` (bijv. Railway Postgres) overleven spellen een herstart; anders alles in het geheugen. */
 async function openStore(): Promise<RoomStore> {
-  const url = process.env.DATABASE_URL;
-  if (!url) {
+  const url = rawUrl?.trim();
+  if (databaseConfig === 'missing') {
     log('geen DATABASE_URL: kamers staan alleen in het geheugen');
+    return new MemoryStore();
+  }
+  if (databaseConfig === 'empty' || !url) {
+    log(
+      'DATABASE_URL is ingesteld maar LEEG: de verwijzing naar de database wordt niet opgelost. ' +
+        'Controleer bij Railway of de naam in ${{…}} precies gelijk is aan de naam van de Postgres-service ' +
+        '(of maak de variabele opnieuw aan via "Add Reference"). Kamers staan nu alleen in het geheugen.',
+    );
     return new MemoryStore();
   }
   const store = new PostgresStore(url, log);
@@ -33,7 +50,7 @@ async function openStore(): Promise<RoomStore> {
 }
 
 const store = await openStore();
-const app = createApp({ webDist, allowedOrigins, rooms: { store, log } });
+const app = createApp({ webDist, allowedOrigins, rooms: { store, log }, health: { databaseConfig } });
 const restored = app.manager.restore(await store.load());
 if (restored > 0) log(`${restored} kamer(s) hersteld uit de opslag`);
 

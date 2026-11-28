@@ -147,6 +147,8 @@ export interface GameState {
 
   tradeOffer: TradeOffer | null;
   nextTradeOfferId: number;
+  /** Aantal ruilaanbiedingen van de actieve speler deze beurt (bots doen er hooguit één). */
+  tradeOffersThisTurn?: number;
 
   longestRoadHolder: PlayerId | null;
   largestArmyHolder: PlayerId | null;

@@ -1,5 +1,12 @@
 import type { Action, PlayerId } from '@catan-online/engine';
-import { MAX_PLAYERS, MIN_PLAYERS, TURN_SECONDS_OPTIONS, type RoomInfo } from '@catan-online/protocol';
+import {
+  BOT_LEVEL_OPTIONS,
+  MAX_PLAYERS,
+  MIN_PLAYERS,
+  TURN_SECONDS_OPTIONS,
+  type BotLevelSetting,
+  type RoomInfo,
+} from '@catan-online/protocol';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Intent, OnlineClient, OnlineSnapshot } from '../online/client';
 import { inviteLink, setRoomInUrl } from '../online/session';
@@ -68,6 +75,18 @@ export function OnlineScreen({ intent, onExit }: Props) {
   }
   return <OnlineGame snapshot={snapshot} room={snapshot.room} client={client} onLeave={leave} onPause={pause} />;
 }
+
+const BOT_LEVEL_LABEL: Record<BotLevelSetting, string> = {
+  easy: 'Makkelijk',
+  normal: 'Normaal',
+  hard: 'Moeilijk',
+};
+
+const BOT_LEVEL_HELP: Record<BotLevelSetting, string> = {
+  easy: 'Makkelijke bots maken bewust foutjes en zijn mild bij ruilen — fijn voor beginners.',
+  normal: 'Normale bots bouwen op goede plekken, sparen voor steden en handelen met de bank.',
+  hard: 'Moeilijke bots kiezen hun doel scherper, doen zelf ruilvoorstellen en jagen op de koploper.',
+};
 
 function formatSeconds(t: number | null): string {
   if (t === null) return 'Geen limiet';
@@ -171,6 +190,29 @@ function Lobby({ snapshot, room, client, onLeave }: ScreenProps) {
             <button type="button" onClick={() => client.addBot()}>
               + Bot toevoegen
             </button>
+          )}
+          {(me?.isHost || room.players.some((p) => p.bot)) && (
+            <label className="field-inline">
+              Niveau van de bots
+              {me?.isHost ? (
+                <select
+                  aria-label="Niveau van de bots"
+                  value={room.settings.botLevel}
+                  onChange={(e) => client.updateSettings({ botLevel: e.target.value as BotLevelSetting })}
+                >
+                  {BOT_LEVEL_OPTIONS.map((l) => (
+                    <option key={l} value={l}>
+                      {BOT_LEVEL_LABEL[l]}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <strong>{BOT_LEVEL_LABEL[room.settings.botLevel]}</strong>
+              )}
+            </label>
+          )}
+          {room.players.some((p) => p.bot) && (
+            <p className="muted small">{BOT_LEVEL_HELP[room.settings.botLevel]}</p>
           )}
           <p className="muted small">Bij de start worden de beurtvolgorde en de kleuren geloot.</p>
         </div>
