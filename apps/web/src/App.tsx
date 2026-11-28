@@ -37,7 +37,7 @@ export function App() {
           savedHotseat={loadSavedGame()}
           savedSession={loadSession()}
           initialCode={roomFromUrl()}
-          onHotseat={(names, seed) => go({ kind: 'hotseat', game: newHotseatGame(names, seed) })}
+          onHotseat={(names, seed, rules) => go({ kind: 'hotseat', game: newHotseatGame(names, seed, rules) })}
           onResumeHotseat={() => {
             const saved = loadSavedGame();
             if (saved) go({ kind: 'hotseat', game: saved });

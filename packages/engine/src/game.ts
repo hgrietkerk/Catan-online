@@ -15,6 +15,7 @@ import {
   transferResources,
 } from './resources.js';
 import {
+  canMoveRobberTo,
   canPlaceRoad,
   canPlaceSettlement,
   canPlayDevCard,
@@ -71,6 +72,7 @@ export interface CreateGameOptions {
   seed: number | string;
   victoryPointsToWin?: number;
   discardLimit?: number;
+  friendlyRobber?: boolean;
   /** Vast bord in plaats van een gegenereerd bord (bijv. voor tests of scenario's). */
   board?: BoardLayout;
 }
@@ -84,6 +86,7 @@ export function createGame(options: CreateGameOptions): GameState {
     playerCount,
     victoryPointsToWin: options.victoryPointsToWin ?? 10,
     discardLimit: options.discardLimit ?? 7,
+    friendlyRobber: options.friendlyRobber ?? false,
   };
   const rng = seedRng(options.seed);
   const board = options.board ?? generateBoard(rng);
@@ -320,6 +323,11 @@ const HANDLERS: Handlers = {
     requirePhase(s, 'moveRobber');
     check(isHexId(s, hex), 'INVALID_ROBBER_MOVE', 'Onbekende tegel.');
     check(hex !== s.robber, 'INVALID_ROBBER_MOVE', 'De rover moet naar een andere tegel.');
+    check(
+      canMoveRobberTo(s, hex, p),
+      'INVALID_ROBBER_MOVE',
+      'Vriendelijke rover: niet naast spelers met minder dan 3 punten.',
+    );
     s.robber = hex;
     events.push({ type: 'robberMoved', player: p, hex });
 

@@ -178,7 +178,7 @@ export class RoomManager {
         return this.chat(conn, msg.text);
       case 'settings':
         return this.hostOnly(conn, (room) => {
-          room.settings = { ...room.settings, turnSeconds: msg.turnSeconds };
+          room.settings = { ...room.settings, ...msg.settings };
         });
       case 'addBot':
         return this.hostOnly(conn, (room) => {
@@ -386,7 +386,13 @@ export class RoomManager {
     room.chat = room.chat.map((c) => (c.player === null ? c : { ...c, player: remap.get(c.player) ?? null }));
 
     const now = this.opts.now();
-    room.game = createGame({ playerCount: room.members.length, seed: randomBytes(16).toString('hex') });
+    room.game = createGame({
+      playerCount: room.members.length,
+      seed: randomBytes(16).toString('hex'),
+      victoryPointsToWin: room.settings.victoryPoints,
+      discardLimit: room.settings.discardLimit,
+      friendlyRobber: room.settings.friendlyRobber,
+    });
     room.initialGame = structuredClone(room.game);
     room.status = 'playing';
     room.events = [];

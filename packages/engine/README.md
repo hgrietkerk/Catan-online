@@ -57,6 +57,8 @@ legalActions(state, state.currentPlayer); // alle legale acties met eindige para
 - Bankhandel 4:1, havens 3:1 en 2:1; spelershandel met aanbod → reacties → bevestiging (twee-fasen, voorkomt dubbele acceptatie).
 - Winst zodra de actieve speler in de eigen beurt het puntendoel haalt (ook bij het begin van de beurt).
 
+**Huisregels** (via `createGame`): `victoryPointsToWin`, `discardLimit` en `friendlyRobber` (de rover mag niet naast een tegenstander met minder dan 3 zichtbare punten; de woestijn mag altijd).
+
 **Vereenvoudigingen:** er staat maximaal één ruilaanbod tegelijk open (een nieuw aanbod vervangt het oude), en alleen de actieve speler doet aanbiedingen; een tegenbod verloopt in de UI via weigeren + chat of een nieuw aanbod van de actieve speler. Handel en bouwen mogen door elkaar (zoals in de officiële regels).
 
 ## Tests

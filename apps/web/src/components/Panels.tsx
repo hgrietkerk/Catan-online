@@ -109,7 +109,6 @@ export function Log({ entries }: { entries: LogEntry[] }) {
   }, [entries.at(-1)?.id]);
   return (
     <section className="log" aria-label="Logboek">
-      <h3>Logboek</h3>
       <ol ref={ref}>
         {entries.map((e) => (
           <li key={e.id}>{e.text}</li>

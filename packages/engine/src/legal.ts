@@ -1,5 +1,6 @@
 import { COSTS, hasResources } from './resources.js';
 import {
+  canMoveRobberTo,
   canPlayDevCard,
   legalRoadEdges,
   legalSettlementVertices,
@@ -53,7 +54,7 @@ export function legalActions(s: GameState, p: PlayerId): Action[] {
 
     case 'moveRobber':
       for (let hex = 0; hex < s.board.hexes.length; hex++) {
-        if (hex !== s.robber) actions.push({ type: 'moveRobber', hex });
+        if (canMoveRobberTo(s, hex, p)) actions.push({ type: 'moveRobber', hex });
       }
       return actions;
 

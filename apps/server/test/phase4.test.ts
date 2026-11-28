@@ -36,7 +36,7 @@ function setup({ humans = 2, bots = 0, turnSeconds = 60 as number | null, store 
   const code = conns[0]!.last('welcome')!.code;
   conns.slice(1).forEach((c, i) => send(c, { type: 'join', code, name: ['Bram', 'Cem', 'Dewi'][i]! }));
   for (let i = 0; i < bots; i++) send(conns[0]!, { type: 'addBot' });
-  send(conns[0]!, { type: 'settings', turnSeconds });
+  send(conns[0]!, { type: 'settings', settings: { turnSeconds } });
   return { manager, conns, send, code, store, time, room: () => manager.rooms.get(code)! };
 }
 
@@ -46,7 +46,7 @@ describe('lobby: instellingen en bots', () => {
   it('de host stelt de beurttijd in en voegt bots toe of verwijdert ze', () => {
     const { conns, send } = setup({ humans: 2, bots: 2, turnSeconds: 90 });
     const room = conns[1]!.last('room')!.room;
-    expect(room.settings).toEqual({ turnSeconds: 90 });
+    expect(room.settings).toEqual({ turnSeconds: 90, victoryPoints: 10, discardLimit: 7, friendlyRobber: false });
     expect(room.players.map((p) => [p.name, p.bot])).toEqual([
       ['Anna', false],
       ['Bram', false],
@@ -59,6 +59,15 @@ describe('lobby: instellingen en bots', () => {
     expect(conns[0]!.last('room')!.room.players.map((p) => p.name)).toEqual(['Anna', 'Bram', 'Bot Bo']);
   });
 
+  it('huisregels gaan mee in het spel', () => {
+    const { conns, send, room } = setup({ humans: 2 });
+    send(conns[0]!, { type: 'settings', settings: { victoryPoints: 12, discardLimit: 9, friendlyRobber: true } });
+    expect(conns[1]!.last('room')!.room.settings).toEqual({ turnSeconds: 60, victoryPoints: 12, discardLimit: 9, friendlyRobber: true });
+    send(conns[0]!, { type: 'start' });
+    expect(room().game!.config).toMatchObject({ victoryPointsToWin: 12, discardLimit: 9, friendlyRobber: true });
+    expect(conns[1]!.last('game')!.view.config).toMatchObject({ victoryPointsToWin: 12, friendlyRobber: true });
+  });
+
   it('alleen de host, en alleen in de lobby', () => {
     const { conns, send } = setup({ humans: 2 });
     send(conns[1]!, { type: 'addBot' });
@@ -66,7 +75,7 @@ describe('lobby: instellingen en bots', () => {
     send(conns[0]!, { type: 'removePlayer', player: 0 });
     expect(conns[0]!.last('error')!.code).toBe('INVALID_SETTINGS');
     send(conns[0]!, { type: 'start' });
-    send(conns[0]!, { type: 'settings', turnSeconds: 180 });
+    send(conns[0]!, { type: 'settings', settings: { turnSeconds: 180 } });
     expect(conns[0]!.last('error')!.code).toBe('ALREADY_STARTED');
   });
 
@@ -221,7 +230,7 @@ describe('opslag en herstel', () => {
       const room = second.rooms.get(first.code)!;
       expect(room.game).toEqual(before);
       expect(room.events).toEqual(first.room().events);
-      expect(room.settings).toEqual({ turnSeconds: 60 });
+      expect(room.settings).toMatchObject({ turnSeconds: 60 });
 
       const conn = new FakeConn();
       second.handle(conn, { type: 'resume', code: first.code, token: tokens[0]! });

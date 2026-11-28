@@ -107,6 +107,11 @@ export interface GameConfig {
   victoryPointsToWin: number;
   /** Wie bij een 7 méér dan dit aantal kaarten heeft, legt de helft af. */
   discardLimit: number;
+  /**
+   * Huisregel "vriendelijke rover": de rover mag niet naast een tegenstander
+   * met minder dan 3 zichtbare punten (de woestijn mag altijd).
+   */
+  friendlyRobber?: boolean;
 }
 
 export interface GameState {

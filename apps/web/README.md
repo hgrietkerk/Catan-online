@@ -28,6 +28,14 @@ npm run dev          # spelserver + Vite op http://localhost:5173 (/ws gaat via 
 - Responsive (telefoon tot desktop) en lichte/donkere modus.
 - Optionele **seed** (onder "Geavanceerd") om een bord en worpen te herhalen.
 
+## Fase 5: speelplezier
+
+- **Huisregels**: puntendoel (8/10/12/15), kaartlimiet bij een 7 (7 of 9) en de *vriendelijke rover* (niet naast spelers met minder dan 3 punten). In de lobby (host) en bij hot seat onder "Huisregels"; afwijkende regels staan als label bovenaan het spel.
+- **Statistieken** per speler: opbrengst per grondstof, gestolen/beroofd, afgelegd, ruilen en 7'en — berekend uit de events (`src/game/stats.ts`), dus hetzelfde voor alle kijkers. Het eindscherm toont een samenvatting.
+- **Animaties**: rollende dobbelstenen, stukken die op het bord "ploffen", een rover die naar zijn nieuwe tegel schuift en zwevende "+🌾" bij tegels die opbrengen. Uit bij *verminderde beweging* in het besturingssysteem.
+- **Geluid** via de Web Audio API (geen bestanden): dobbelen, bouwen, kaarten, ruilen, stelen, winnen en een signaal als jij aan zet bent. Aan/uit met de luidsprekerknop (wordt onthouden).
+- **Mobiel**: een vaste balk onderaan met wie er aan zet is en de belangrijkste knop (dobbelen / beurt beëindigen); logboek, statistieken en dobbelstenen staan in tabbladen.
+
 ## Structuur
 
 | Bestand | Inhoud |
@@ -42,4 +50,7 @@ npm run dev          # spelserver + Vite op http://localhost:5173 (/ws gaat via 
 | `src/components/ActionPanel.tsx` | Acties per fase, handel, afleggen |
 | `src/components/Panels.tsx` | Hand, spelers, bank, logboek |
 | `src/components/Chat.tsx` | Chat in lobby en spel |
+| `src/components/StatsPanel.tsx`, `InfoTabs.tsx` | Statistieken en tabbladen (logboek / statistieken / dobbelstenen) |
+| `src/components/HouseRules.tsx`, `MobileBar.tsx`, `TurnClock.tsx` | Huisregels, mobiele actiebalk, aftelklok |
+| `src/game/stats.ts`, `sound.ts`, `useGameFeedback.ts` | Statistieken uit events, Web Audio-geluiden en wanneer ze klinken |
 | `src/components/DiceStats.tsx` | Staafdiagram van de worpen |

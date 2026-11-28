@@ -42,8 +42,9 @@ export function HotseatScreen({ initial, onExit }: Props) {
       me={actor}
       legal={legal}
       names={names}
-      log={game.log}
-      rolls={game.rolls}
+      events={game.events}
+      intro={`Nieuw spel met ${names.join(', ')}. ${names[0]} begint.`}
+      attentionKey={state.turn > 0 && state.phase !== 'gameOver' ? `${state.turn}:${actor}` : null}
       dispatch={dispatch}
       responders={responders}
       subtitle={state.turn === 0 ? 'Opbouwronde' : `Beurt ${state.turn}`}

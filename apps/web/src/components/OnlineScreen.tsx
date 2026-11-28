@@ -1,13 +1,12 @@
 import type { Action, PlayerId } from '@catan-online/engine';
 import { MAX_PLAYERS, MIN_PLAYERS, TURN_SECONDS_OPTIONS, type RoomInfo } from '@catan-online/protocol';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { describeEvent } from '../game/labels';
-import type { LogEntry } from '../game/useHotseatGame';
 import type { Intent, OnlineClient, OnlineSnapshot } from '../online/client';
 import { inviteLink, setRoomInUrl } from '../online/session';
 import { useOnlineGame } from '../online/useOnlineGame';
 import type { Responder } from './ActionPanel';
 import { Chat } from './Chat';
+import { HouseRules } from './HouseRules';
 import { GameTable } from './GameTable';
 
 interface Props {
@@ -182,7 +181,7 @@ function Lobby({ snapshot, room, client, onLeave }: ScreenProps) {
             <select
               aria-label="Tijd per beurt"
               value={room.settings.turnSeconds ?? ''}
-              onChange={(e) => client.setTurnSeconds(e.target.value === '' ? null : Number(e.target.value))}
+              onChange={(e) => client.updateSettings({ turnSeconds: e.target.value === '' ? null : Number(e.target.value) })}
             >
               {TURN_SECONDS_OPTIONS.map((t) => (
                 <option key={t ?? 'geen'} value={t ?? ''}>
@@ -197,6 +196,11 @@ function Lobby({ snapshot, room, client, onLeave }: ScreenProps) {
             Is de tijd op, dan doet de server een standaardzet (bijv. beurt beëindigen). Wie twee keer de tijd laat
             verlopen of de verbinding verliest, wordt tijdelijk door een bot vervangen.
           </p>
+        </div>
+
+        <div className="group">
+          <h3>Huisregels</h3>
+          <HouseRules value={room.settings} onChange={me?.isHost ? (change) => client.updateSettings(change) : undefined} />
         </div>
 
         {me?.isHost ? (
@@ -237,19 +241,6 @@ function OnlineGame({ snapshot, room, client, onLeave, onPause }: ScreenProps) {
   }, [room.players]);
   const onAutopilot = me !== null && autopilot[me] === true && view.phase !== 'gameOver';
 
-  const log = useMemo<LogEntry[]>(() => {
-    const entries: LogEntry[] = [{ id: 0, turn: 0, text: `Spel gestart met ${names.join(', ')}.` }];
-    snapshot.events.forEach((e, i) => {
-      const text = describeEvent(e, names);
-      if (text) entries.push({ id: i + 1, turn: 0, text });
-    });
-    return entries.slice(-300);
-  }, [snapshot.events, names]);
-  const rolls = useMemo(
-    () => snapshot.events.flatMap((e) => (e.type === 'diceRolled' ? [e.dice[0] + e.dice[1]] : [])),
-    [snapshot.events],
-  );
-
   const responders = useMemo<Responder[]>(() => {
     const offer = view.tradeOffer;
     if (me === null || !offer || offer.responses[me] !== 'pending') return [];
@@ -267,8 +258,8 @@ function OnlineGame({ snapshot, room, client, onLeave, onPause }: ScreenProps) {
       me={me}
       legal={snapshot.legal}
       names={names}
-      log={log}
-      rolls={rolls}
+      events={snapshot.events}
+      intro={`Spel gestart met ${names.join(', ')}.`}
       dispatch={dispatch}
       responders={responders}
       online

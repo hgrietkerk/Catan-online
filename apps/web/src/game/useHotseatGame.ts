@@ -1,6 +1,5 @@
-import { applyAction, createGame, type Action, type GameState, type PlayerId } from '@catan-online/engine';
+import { applyAction, createGame, type Action, type GameEvent, type GameState, type PlayerId } from '@catan-online/engine';
 import { useCallback, useEffect, useState } from 'react';
-import { describeEvent } from './labels';
 
 export interface LogEntry {
   id: number;
@@ -11,9 +10,8 @@ export interface LogEntry {
 export interface HotseatGame {
   names: string[];
   state: GameState;
-  log: LogEntry[];
-  /** Alle dobbelworpen (totaal), voor de statistiek. */
-  rolls: number[];
+  /** Alle events van het spel: bron voor logboek, statistieken, animaties en geluid. */
+  events: GameEvent[];
 }
 
 const STORAGE_KEY = 'eiland.hotseat.v1';
@@ -23,7 +21,8 @@ export function loadSavedGame(): HotseatGame | null {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const saved = JSON.parse(raw) as HotseatGame;
-    return saved?.state?.players ? saved : null;
+    if (!saved?.state?.players) return null;
+    return { names: saved.names, state: saved.state, events: Array.isArray(saved.events) ? saved.events : [] };
   } catch {
     return null;
   }
@@ -45,12 +44,17 @@ export function randomSeed(): string {
   return Array.from(bytes, (b) => b.toString(36)).join('');
 }
 
-export function newHotseatGame(names: string[], seed: string = randomSeed()): HotseatGame {
+export interface HouseRules {
+  victoryPointsToWin?: number;
+  discardLimit?: number;
+  friendlyRobber?: boolean;
+}
+
+export function newHotseatGame(names: string[], seed: string = randomSeed(), rules: HouseRules = {}): HotseatGame {
   return {
     names,
-    state: createGame({ playerCount: names.length, seed }),
-    log: [{ id: 0, turn: 0, text: `Nieuw spel met ${names.join(', ')}. ${names[0]} begint.` }],
-    rolls: [],
+    state: createGame({ playerCount: names.length, seed, ...rules }),
+    events: [],
   };
 }
 
@@ -68,19 +72,7 @@ export function useHotseatGame(initial: HotseatGame) {
         return false;
       }
       setError(null);
-      let nextId = (game.log.at(-1)?.id ?? 0) + 1;
-      const entries: LogEntry[] = [];
-      for (const event of result.events) {
-        const text = describeEvent(event, game.names);
-        if (text) entries.push({ id: nextId++, turn: result.state.turn, text });
-      }
-      const rolls = result.events.flatMap((e) => (e.type === 'diceRolled' ? [e.dice[0] + e.dice[1]] : []));
-      setGame({
-        ...game,
-        state: result.state,
-        log: [...game.log, ...entries].slice(-300),
-        rolls: [...game.rolls, ...rolls],
-      });
+      setGame({ ...game, state: result.state, events: [...game.events, ...result.events] });
       return true;
     },
     [game],
