@@ -11,7 +11,7 @@ Onderzoek en implementatie van een online multiplayer-versie van het bordspel Ca
 | Pakket | Inhoud | Status |
 |---|---|---|
 | [`packages/engine`](packages/engine) | Pure TypeScript-regelengine (basisspel), random-bot en simulator | Fase 1 ✔ |
-| `apps/web` | Browser-client (hot seat, daarna online) | Fase 2 |
+| [`apps/web`](apps/web) | Browserversie "Eiland": hot seat aan één scherm (daarna online) | Fase 2 ✔ |
 | `apps/server` | WebSocket-server met rooms | Fase 3 |
 
 ## Ontwikkelen
@@ -20,6 +20,7 @@ Vereist Node.js 22+.
 
 ```bash
 npm install
+npm run dev          # hot-seat-spel op http://localhost:5173
 npm test
 npm run typecheck
 npm run build
