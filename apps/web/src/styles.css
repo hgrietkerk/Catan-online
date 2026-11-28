@@ -2647,3 +2647,130 @@ video.mirror {
     display: none;
   }
 }
+
+/* ---------- Startscherm: eiland op de achtergrond en een titel ---------- */
+
+.start {
+  position: relative;
+  isolation: isolate;
+}
+
+.start > .dialog,
+.start > .hero {
+  position: relative;
+  z-index: 1;
+}
+
+.start-home {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.4rem;
+  padding-block: 32px;
+}
+
+.start > .dialog {
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 20px 60px rgb(0 0 0 / 0.35);
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.backdrop-island {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: max(820px, 118vh, 72vw);
+  transform: translate(-50%, -50%) rotate(-12deg);
+}
+
+.backdrop-island .board {
+  width: 100%;
+  height: auto;
+  max-height: none;
+  min-height: 0;
+}
+
+.backdrop-island .building,
+.backdrop-island .road {
+  animation: none;
+}
+
+.backdrop-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 40%, rgb(8 24 48 / 0.15) 0%, rgb(8 24 48 / 0.55) 75%),
+    linear-gradient(180deg, rgb(8 24 48 / 0.35), rgb(8 24 48 / 0.1) 35%, rgb(8 24 48 / 0.45));
+}
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  animation: hero-float 6s ease-in-out infinite;
+}
+
+.hero-title {
+  margin: 0;
+  font-size: clamp(3.4rem, 12vw, 7rem);
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: 0.02em;
+  color: #ffd24a;
+  background: linear-gradient(180deg, #fff6c4 0%, #ffd24a 45%, #f0961c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 2px #6b3407;
+  filter: drop-shadow(0 5px 0 #6b3407) drop-shadow(0 14px 22px rgb(0 0 0 / 0.45));
+  transform: rotate(-3deg);
+}
+
+.hero-tagline {
+  margin: 0.6rem 0 0;
+  padding: 0.35rem 1.3rem;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #e53935, #b71c1c);
+  color: #fff;
+  font-size: clamp(0.95rem, 3vw, 1.35rem);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  box-shadow: 0 3px 0 #6d1010, 0 10px 20px rgb(0 0 0 / 0.35);
+  transform: rotate(-3deg);
+}
+
+@keyframes hero-float {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero {
+    animation: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .start-home {
+    justify-content: flex-start;
+    gap: 1rem;
+    padding-top: 28px;
+  }
+
+  .backdrop-island {
+    width: max(640px, 160vw);
+    top: 56%;
+  }
+}
