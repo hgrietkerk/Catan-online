@@ -1,15 +1,6 @@
-import {
-  publicPoints,
-  RESOURCES,
-  totalResources,
-  type Action,
-  type DevCardType,
-  type GameState,
-  type PlayerId,
-  type Resource,
-} from '@catan-online/engine';
+import { RESOURCES, type Action, type DevCardType, type PlayerId, type PlayerView, type PrivatePlayerView } from '@catan-online/engine';
 import { useEffect, useRef } from 'react';
-import { DEV_CARD_HELP, DEV_CARD_LABEL, PLAYER_COLORS, RESOURCE_ICON } from '../game/labels';
+import { DEV_CARD_HELP, DEV_CARD_LABEL, PLAYER_COLORS } from '../game/labels';
 import type { LogEntry } from '../game/useHotseatGame';
 import { ResourceChip } from './ResourcePicker';
 
@@ -17,27 +8,39 @@ export function PlayerDot({ player }: { player: PlayerId }) {
   return <span className="player-dot" style={{ background: PLAYER_COLORS[player] }} aria-hidden />;
 }
 
-export function PlayerList({ state, names }: { state: GameState; names: string[] }) {
+interface PlayerListProps {
+  view: PlayerView;
+  names: string[];
+  /** Online: wie is er verbonden (ontbreekt bij hot seat). */
+  connected?: boolean[];
+  /** Online: jouw eigen speler-id. */
+  you?: PlayerId | null;
+}
+
+export function PlayerList({ view, names, connected, you }: PlayerListProps) {
   return (
     <ul className="player-list">
-      {state.players.map((p) => {
-        const knights = p.playedDevCards.filter((c) => c === 'knight').length;
-        const active = state.currentPlayer === p.id && state.phase !== 'gameOver';
+      {view.players.map((p) => {
+        const active = view.currentPlayer === p.id && view.phase !== 'gameOver';
+        const offline = connected && !connected[p.id];
         return (
           <li key={p.id} className={active ? 'active' : undefined} aria-current={active ? 'true' : undefined}>
             <div className="player-name">
               <PlayerDot player={p.id} />
               <strong>{names[p.id]}</strong>
+              {you === p.id && <span className="muted small">(jij)</span>}
+              {offline && <span className="offline small">offline</span>}
               <span className="points" title="Zichtbare punten">
-                {publicPoints(state, p.id)} ★
+                {p.publicPoints} ★
               </span>
             </div>
             <div className="player-stats">
-              <span title="Grondstofkaarten">🂠 {totalResources(p.hand)}</span>
-              <span title="Ontwikkelingskaarten (verborgen)">🃏 {p.devCards.length}</span>
-              <span title="Gespeelde ridders">⚔️ {knights}</span>
-              {state.longestRoadHolder === p.id && <span className="badge">Langste route</span>}
-              {state.largestArmyHolder === p.id && <span className="badge">Riddermacht</span>}
+              <span title="Grondstofkaarten">🂠 {p.resourceCount}</span>
+              <span title="Ontwikkelingskaarten (verborgen)">🃏 {p.devCardCount}</span>
+              <span title="Gespeelde ridders">⚔️ {p.knightsPlayed}</span>
+              <span title="Langste eigen route">🛤️ {p.longestRoadLength}</span>
+              {view.longestRoadHolder === p.id && <span className="badge">Langste route</span>}
+              {view.largestArmyHolder === p.id && <span className="badge">Riddermacht</span>}
             </div>
           </li>
         );
@@ -46,33 +49,33 @@ export function PlayerList({ state, names }: { state: GameState; names: string[]
   );
 }
 
-export function BankInfo({ state }: { state: GameState }) {
+export function BankInfo({ view }: { view: PlayerView }) {
   return (
     <div className="bank" aria-label="Bank">
       <span className="muted">Bank</span>
       {RESOURCES.map((r) => (
-        <ResourceChip key={r} resource={r} count={state.bank[r]} dim={state.bank[r] === 0} />
+        <ResourceChip key={r} resource={r} count={view.bank[r]} dim={view.bank[r] === 0} />
       ))}
       <span className="chip" title="Ontwikkelingskaarten op de stapel">
-        🃏 <span className="chip-count">{state.devDeck.length}</span>
+        🃏 <span className="chip-count">{view.devDeckCount}</span>
       </span>
     </div>
   );
 }
 
-export function Hand({ state, player, names }: { state: GameState; player: PlayerId; names: string[] }) {
-  const me = state.players[player]!;
+export function Hand({ me, turn, name }: { me: PrivatePlayerView; turn: number; name: string }) {
   const grouped = new Map<DevCardType, { total: number; fresh: number }>();
   for (const c of me.devCards) {
     const g = grouped.get(c.type) ?? { total: 0, fresh: 0 };
     g.total++;
-    if (c.boughtOnTurn === state.turn) g.fresh++;
+    if (c.boughtOnTurn === turn) g.fresh++;
     grouped.set(c.type, g);
   }
   return (
-    <section className="hand" aria-label={`Hand van ${names[player]}`}>
+    <section className="hand" aria-label={`Hand van ${name}`}>
       <h3>
-        <PlayerDot player={player} /> Hand van {names[player]}
+        <PlayerDot player={me.id} /> Hand van {name}
+        <span className="muted small hand-points">{me.totalPoints} punten</span>
       </h3>
       <div className="hand-cards">
         {RESOURCES.map((r) => (
@@ -89,9 +92,6 @@ export function Hand({ state, player, names }: { state: GameState; player: Playe
           ))}
         </ul>
       )}
-      <p className="muted small">
-        Stukken over: {me.pieces.roads} wegen · {me.pieces.settlements} dorpen · {me.pieces.cities} steden
-      </p>
     </section>
   );
 }
@@ -114,11 +114,7 @@ export function Log({ entries }: { entries: LogEntry[] }) {
   );
 }
 
-/** Kleine helper: zit een actie van dit type in de legale lijst? */
+/** Zit een actie van dit type in de legale lijst? */
 export function has(legal: Action[], type: Action['type']): boolean {
   return legal.some((a) => a.type === type);
-}
-
-export function resourceIcons(list: Resource[]): string {
-  return list.map((r) => RESOURCE_ICON[r]).join(' ');
 }

@@ -1,0 +1,10 @@
+# @catan-online/protocol
+
+Berichten tussen browser en server, gedeeld door [`apps/server`](../../apps/server) en [`apps/web`](../../apps/web). Alles is JSON over één WebSocket op `/ws`.
+
+| Richting | Berichten |
+|---|---|
+| client → server | `create`, `join`, `resume`, `leave`, `start`, `action`, `chat` |
+| server → client | `welcome` (code + sessietoken), `room` (lobby/spelers), `game` (gefilterde `PlayerView` + legale acties), `events` (gefilterd; `replay` na hervatten), `rejected` (regelfout bij een actie), `chat`, `error` |
+
+`parseClientMessage` controleert de vorm van binnenkomende berichten (grootte, types, kamercode, token, naam- en chatlengte). De spelregels en alle actieparameters worden door de engine gecontroleerd.

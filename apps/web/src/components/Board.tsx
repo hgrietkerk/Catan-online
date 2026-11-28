@@ -1,4 +1,7 @@
 import { STANDARD_GRAPH as graph, type GameState, type PortType, type Terrain } from '@catan-online/engine';
+
+/** Wat het bord nodig heeft; zowel `GameState` als `PlayerView` voldoen hieraan. */
+export type BoardData = Pick<GameState, 'board' | 'robber' | 'vertices' | 'edges'>;
 import { memo } from 'react';
 import { PLAYER_COLORS, RESOURCE_ICON, RESOURCE_LABEL, TERRAIN_LABEL } from '../game/labels';
 
@@ -30,7 +33,7 @@ export interface Highlights {
 }
 
 interface BoardProps {
-  state: GameState;
+  state: BoardData;
   highlights: Highlights;
   onVertex: (vertex: number) => void;
   onEdge: (edge: number) => void;

@@ -7,9 +7,15 @@
     "apps/*"
   ],
   "scripts": {
-    "build": "npm run build --workspaces --if-present",
+    "dev": "node scripts/dev.mjs",
+    "dev:server": "npm run dev -w @catan-online/server",
+    "dev:web": "npm run dev -w @catan-online/web",
+    "build": "npm run build -w @catan-online/engine && npm run build -w @catan-online/protocol && npm run build -w @catan-online/server && npm run build -w @catan-online/web",
+    "start": "node apps/server/dist/index.js",
     "test": "npm run test --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present",
-    "dev": "npm run dev -w @catan-online/web"
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

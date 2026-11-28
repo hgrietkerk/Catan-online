@@ -60,6 +60,9 @@ describe('handel tussen spelers', () => {
     expectError(s, 0, { type: 'respondTrade', offerId: id, accept: true }, 'INVALID_TRADE');
     s = act(s, 1, { type: 'respondTrade', offerId: id, accept: false });
     s = act(s, 2, { type: 'respondTrade', offerId: id, accept: true });
+    // Eén keer reageren; daarna heb je hier niets meer te doen.
+    expectError(s, 2, { type: 'respondTrade', offerId: id, accept: false }, 'INVALID_TRADE');
+    expect(legalActions(s, 2)).toEqual([]);
     expectError(s, 0, { type: 'confirmTrade', offerId: id, partner: 1 }, 'INVALID_TRADE');
     expectError(s, 2, { type: 'confirmTrade', offerId: id, partner: 2 }, 'NOT_YOUR_TURN');
 

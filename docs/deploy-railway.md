@@ -1,0 +1,64 @@
+# Uitrollen op Railway
+
+Het hele spel draait als **één Railway-service**: een Node-server die de web-app serveert én de spelkamers via WebSockets afhandelt. De repository bevat alles wat Railway nodig heeft:
+
+| Bestand | Doel |
+|---|---|
+| [`Dockerfile`](../Dockerfile) | Bouwt engine, protocol, server en web-app, en maakt een klein productie-image (Node 22, Alpine). |
+| [`railway.json`](../railway.json) | Vertelt Railway de Dockerfile te gebruiken, de healthcheck op `/health` en herstart bij een crash. |
+
+Er zijn **geen omgevingsvariabelen nodig**: Railway geeft zelf `PORT` door en de server luistert daarop.
+
+## Eenmalig instellen
+
+1. Log in op [railway.com](https://railway.com) en maak een **nieuw project** aan via **Deploy from GitHub repo**. Kies `hgrietkerk/Catan-online`. Geef Railway zo nodig toegang tot de repository via de GitHub-koppeling.
+2. Kies in de service-instellingen de **branch** waarvan je wilt uitrollen (nu `claude/catan-online-multiplayer-3sapn2`; later bijv. `main`). Elke push naar die branch rolt automatisch een nieuwe versie uit.
+3. Railway vindt `railway.json` en bouwt met de Dockerfile. De eerste build duurt een paar minuten.
+4. Ga naar **Settings → Networking** en kies **Generate Domain**. Je krijgt een adres als `https://eiland-production.up.railway.app`.
+5. Open dat adres, vul je naam in, kies **Nieuwe kamer maken** en stuur de uitnodigingslink naar je medespelers.
+
+Controle: `https://<jouw-domein>/health` geeft iets als `{"ok":true,"uptime":42,"rooms":1,"connections":3}`.
+
+## Goed om te weten
+
+- **Eén instantie.** Kamers staan in het geheugen van de server. Zet het aantal replicas op 1 (de standaard). Meer replicas vraagt om gedeelde opslag (fase 4).
+- **Een nieuwe uitrol herstart de server.** Lopende spellen gaan dan (nog) verloren; spelers zien "Verbinding verbroken" en de client probeert automatisch opnieuw te verbinden. In fase 4 komen de acties per spel in Postgres, zodat spellen een herstart overleven. Rol tot die tijd liever niet uit terwijl er gespeeld wordt.
+- **Slaapstand.** Railway kan inactieve services laten slapen (instelling "Serverless" / app sleeping). Dat mag: de eerste bezoeker wekt de server, en zolang er verbindingen open zijn blijft hij wakker.
+- **Eigen domein.** Kan via **Settings → Networking → Custom Domain**. WebSockets werken daar ook zonder extra instellingen.
+- **Kosten.** Railway rekent naar gebruik (geheugen/CPU/netwerk). Deze server is klein (enkele tientallen MB geheugen); kijk voor actuele prijzen op de site van Railway.
+
+### Optionele omgevingsvariabelen
+
+| Variabele | Standaard | Doel |
+|---|---|---|
+| `PORT` | `8080` | Wordt door Railway gezet. |
+| `ALLOWED_ORIGINS` | leeg | Kommagescheiden lijst van extra websites die mogen verbinden, alleen nodig als je de web-app ergens anders host (bijv. Vercel). |
+| `WEB_DIST` | `apps/web/dist` | Andere map met de gebouwde web-app. |
+
+## Lokaal hetzelfde draaien
+
+Zonder Docker:
+
+```bash
+npm ci
+npm run build
+npm start            # http://localhost:8080
+```
+
+Met Docker (identiek aan Railway):
+
+```bash
+docker build -t eiland .
+docker run --rm -p 8080:8080 eiland
+# Bij een rate limit van Docker Hub:
+docker build --build-arg NODE_IMAGE=mirror.gcr.io/library/node:22-alpine -t eiland .
+```
+
+## Problemen oplossen
+
+| Symptoom | Oorzaak / oplossing |
+|---|---|
+| Build faalt bij `npm ci` | Controleer of `package-lock.json` is meegecommit en overeenkomt met de `package.json`-bestanden (`npm install` lokaal en opnieuw committen). |
+| Healthcheck faalt | Bekijk de deploy-logs; de server meldt `Eiland-server luistert op …`. Controleer dat er geen eigen `PORT` met een vaste waarde is ingesteld. |
+| Pagina laadt, maar "Verbinden met de server…" blijft staan | Een proxy of extensie blokkeert WebSockets, of je gebruikt een ander domein: zet dat domein in `ALLOWED_ORIGINS`. |
+| "Kamer bestaat niet (meer)" na een uitrol | Verwacht in deze fase: kamers staan in het geheugen. Maak een nieuwe kamer. |

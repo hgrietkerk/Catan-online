@@ -1,35 +1,62 @@
 import { useState } from 'react';
-import { GameScreen } from './components/GameScreen';
+import { HotseatScreen } from './components/HotseatScreen';
+import { OnlineScreen } from './components/OnlineScreen';
 import { StartScreen } from './components/StartScreen';
 import { clearSavedGame, loadSavedGame, newHotseatGame, type HotseatGame } from './game/useHotseatGame';
+import type { Intent } from './online/client';
+import { loadSession, roomFromUrl } from './online/session';
+
+type Screen =
+  | { kind: 'start'; message?: string }
+  | { kind: 'hotseat'; game: HotseatGame }
+  | { kind: 'online'; intent: Intent };
+
+/** Bij een link met `?kamer=CODE` en een bewaarde sessie voor die kamer: direct hervatten. */
+function initialScreen(): Screen {
+  const code = roomFromUrl();
+  const session = loadSession();
+  if (code && session?.code === code) return { kind: 'online', intent: { kind: 'resume', ...session } };
+  return { kind: 'start' };
+}
 
 export function App() {
-  const [saved] = useState(loadSavedGame);
-  const [game, setGame] = useState<HotseatGame | null>(null);
-  // Elk nieuw spel krijgt een nieuwe key, zodat alle schermstatus opnieuw begint.
-  const [gameKey, setGameKey] = useState(0);
+  const [screen, setScreen] = useState<Screen>(initialScreen);
+  // Elk nieuw scherm krijgt een nieuwe key, zodat alle schermstatus opnieuw begint.
+  const [key, setKey] = useState(0);
+  const go = (next: Screen) => {
+    setScreen(next);
+    setKey((k) => k + 1);
+  };
 
-  if (!game) {
-    return (
-      <StartScreen
-        saved={saved}
-        onResume={() => saved && setGame(saved)}
-        onStart={(names, seed) => {
-          setGame(newHotseatGame(names, seed));
-          setGameKey((k) => k + 1);
-        }}
-      />
-    );
+  switch (screen.kind) {
+    case 'start':
+      return (
+        <StartScreen
+          key={key}
+          message={screen.message}
+          savedHotseat={loadSavedGame()}
+          savedSession={loadSession()}
+          initialCode={roomFromUrl()}
+          onHotseat={(names, seed) => go({ kind: 'hotseat', game: newHotseatGame(names, seed) })}
+          onResumeHotseat={() => {
+            const saved = loadSavedGame();
+            if (saved) go({ kind: 'hotseat', game: saved });
+          }}
+          onOnline={(intent) => go({ kind: 'online', intent })}
+        />
+      );
+    case 'hotseat':
+      return (
+        <HotseatScreen
+          key={key}
+          initial={screen.game}
+          onExit={() => {
+            clearSavedGame();
+            go({ kind: 'start' });
+          }}
+        />
+      );
+    case 'online':
+      return <OnlineScreen key={key} intent={screen.intent} onExit={(message) => go({ kind: 'start', message })} />;
   }
-
-  return (
-    <GameScreen
-      key={gameKey}
-      initial={game}
-      onNewGame={() => {
-        clearSavedGame();
-        setGame(null);
-      }}
-    />
-  );
 }

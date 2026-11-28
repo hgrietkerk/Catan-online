@@ -1,5 +1,6 @@
 import { totalResources } from './resources.js';
-import { hiddenPoints, knightsPlayed, longestRoadLength, publicPoints } from './rules.js';
+import { hiddenPoints, knightsPlayed, longestRoadLength, publicPoints, tradeRatio } from './rules.js';
+import { RESOURCES } from './types.js';
 import type {
   BoardLayout,
   Building,
@@ -26,6 +27,8 @@ export interface PublicPlayerView {
   pieces: { roads: number; settlements: number; cities: number };
   publicPoints: number;
   longestRoadLength: number;
+  /** Alle punten inclusief verborgen kaarten; alleen ingevuld als het spel voorbij is. */
+  finalPoints: number | null;
 }
 
 /** Wat alleen de speler zelf van zichzelf ziet. */
@@ -35,6 +38,8 @@ export interface PrivatePlayerView {
   devCards: DevCard[];
   /** Inclusief verborgen overwinningspuntkaarten. */
   totalPoints: number;
+  /** Beste bankratio per grondstof (4, 3 of 2). */
+  tradeRatios: ResourceCount;
 }
 
 /**
@@ -103,6 +108,7 @@ export function viewFor(s: GameState, viewer: PlayerId | null): PlayerView {
       pieces: pl.pieces,
       publicPoints: publicPoints(s, pl.id),
       longestRoadLength: longestRoadLength(s, pl.id),
+      finalPoints: s.phase === 'gameOver' ? publicPoints(s, pl.id) + hiddenPoints(s, pl.id) : null,
     })),
     me: me
       ? {
@@ -110,6 +116,7 @@ export function viewFor(s: GameState, viewer: PlayerId | null): PlayerView {
           hand: me.hand,
           devCards: me.devCards,
           totalPoints: publicPoints(s, me.id) + hiddenPoints(s, me.id),
+          tradeRatios: Object.fromEntries(RESOURCES.map((r) => [r, tradeRatio(s, me.id, r)])) as ResourceCount,
         }
       : null,
   });

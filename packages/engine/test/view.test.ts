@@ -13,7 +13,14 @@ describe('gefilterde weergave', () => {
 
   it('toont de eigen hand en kaarten, maar van anderen alleen aantallen', () => {
     const view = viewFor(setup(), 0);
-    expect(view.me).toEqual({ id: 0, hand: hand({ wood: 2, ore: 1 }), devCards: [], totalPoints: 0 });
+    expect(view.me).toEqual({
+      id: 0,
+      hand: hand({ wood: 2, ore: 1 }),
+      devCards: [],
+      totalPoints: 0,
+      tradeRatios: hand({ wood: 4, brick: 4, wool: 4, grain: 4, ore: 4 }),
+    });
+    expect(view.players.every((p) => p.finalPoints === null)).toBe(true);
     expect(view.players[1]).toMatchObject({ resourceCount: 3, devCardCount: 1, publicPoints: 0 });
     expect(view.players[1]).not.toHaveProperty('hand');
     expect(view.players[1]).not.toHaveProperty('devCards');
@@ -31,6 +38,12 @@ describe('gefilterde weergave', () => {
     const own = viewFor(s, 1);
     expect(own.me!.totalPoints).toBe(1);
     expect(own.players[1]!.publicPoints).toBe(0);
+  });
+
+  it('onthult alle punten zodra het spel voorbij is', () => {
+    const s = setup();
+    s.phase = 'gameOver';
+    expect(viewFor(s, 0).players[1]!.finalPoints).toBe(1);
   });
 
   it('toeschouwers krijgen geen eigen hand', () => {

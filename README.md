@@ -5,14 +5,16 @@ Onderzoek en implementatie van een online multiplayer-versie van het bordspel Ca
 ## Documentatie
 
 - [Studie: Catan online spelen met meerdere deelnemers](docs/studie-catan-online.md) — regels, kansberekening, bestaande platformen, juridische aandachtspunten, architectuur, datamodel, netwerkprotocol en stappenplan.
+- [Uitrollen op Railway](docs/deploy-railway.md) — stap voor stap online zetten.
 
 ## Structuur
 
 | Pakket | Inhoud | Status |
 |---|---|---|
 | [`packages/engine`](packages/engine) | Pure TypeScript-regelengine (basisspel), random-bot en simulator | Fase 1 ✔ |
-| [`apps/web`](apps/web) | Browserversie "Eiland": hot seat aan één scherm (daarna online) | Fase 2 ✔ |
-| `apps/server` | WebSocket-server met rooms | Fase 3 |
+| [`packages/protocol`](packages/protocol) | Berichten tussen browser en server, met validatie | Fase 3 ✔ |
+| [`apps/web`](apps/web) | Browserversie "Eiland": online spelen en hot seat aan één scherm | Fase 2–3 ✔ |
+| [`apps/server`](apps/server) | Spelserver: serveert de web-app, kamers via WebSockets | Fase 3 ✔ |
 
 ## Ontwikkelen
 
@@ -20,8 +22,11 @@ Vereist Node.js 22+.
 
 ```bash
 npm install
-npm run dev          # hot-seat-spel op http://localhost:5173
+npm run dev          # server (8080) + web-app op http://localhost:5173
 npm test
 npm run typecheck
 npm run build
+npm start            # productieserver op http://localhost:8080
 ```
+
+Online spelen: open de app, kies **Nieuwe kamer maken** en stuur de uitnodigingslink door. In ontwikkeling kun je meerdere spelers nabootsen met verschillende browserprofielen of een privévenster (elke speler bewaart zijn sessie in de browser).

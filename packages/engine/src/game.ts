@@ -169,8 +169,9 @@ export function applyAction(state: GameState, player: PlayerId, action: Action):
       'INVALID_ACTION',
       'Ongeldige actie.',
     );
-    const handler = HANDLERS[action.type] as ((ctx: Ctx, a: Action) => void) | undefined;
-    check(handler, 'INVALID_ACTION', `Onbekende actie "${action.type}".`);
+    // Alleen eigen sleutels: "constructor" of "__proto__" mogen niet via het prototype gevonden worden.
+    check(Object.hasOwn(HANDLERS, action.type), 'INVALID_ACTION', `Onbekende actie "${String(action.type)}".`);
+    const handler = HANDLERS[action.type] as (ctx: Ctx, a: Action) => void;
 
     const ctx: Ctx = { s: structuredClone(state), p: player, events: [] };
     handler(ctx, action);
@@ -443,6 +444,7 @@ const HANDLERS: Handlers = {
     const offer = s.tradeOffer;
     check(offer && offer.id === offerId, 'NO_TRADE_OFFER', 'Dit aanbod bestaat niet (meer).');
     check(offer.responses[p] !== null, 'INVALID_TRADE', 'Dit aanbod is niet aan jou gericht.');
+    check(offer.responses[p] === 'pending', 'INVALID_TRADE', 'Je hebt al op dit aanbod gereageerd.');
     if (accept) {
       check(hasResources(s.players[p]!.hand, offer.receive), 'INSUFFICIENT_RESOURCES', 'Je hebt de gevraagde kaarten niet.');
     }

@@ -1,6 +1,11 @@
-# @catan-online/web — "Eiland" (hot seat)
+# @catan-online/web — "Eiland"
 
-Browserversie waarin 3 of 4 spelers om de beurt aan één scherm spelen. Fase 2 uit de [studie](../../docs/studie-catan-online.md#18-stappenplan): de UI valideren zonder netwerk. Alle spelregels komen uit [`@catan-online/engine`](../../packages/engine); de app voegt geen eigen regels toe.
+Browserversie met twee speelwijzen:
+
+- **Online spelen** (fase 3): kamer maken, uitnodigingslink delen, lobby met chat, en spelen tegen elkaar via de [spelserver](../server). Na herladen of een weggevallen verbinding ga je automatisch verder. Het tabblad toont "● Jij bent aan zet" als je iets moet doen.
+- **Aan één scherm** (hot seat, fase 2): 3 of 4 spelers om de beurt op hetzelfde apparaat.
+
+Alle spelregels komen uit [`@catan-online/engine`](../../packages/engine); de app voegt geen eigen regels toe. Beide speelwijzen gebruiken dezelfde schermen (`GameTable`), die werken op de gefilterde `PlayerView` plus de legale acties van de speler achter het scherm.
 
 > Werktitel en vormgeving zijn eigen werk (eigen naam, kleuren en tekeningen), zodat het project later zonder merk- of auteursrechtproblemen openbaar kan.
 
@@ -8,7 +13,7 @@ Browserversie waarin 3 of 4 spelers om de beurt aan één scherm spelen. Fase 2 
 
 ```bash
 npm install          # in de root van de repository
-npm run dev          # http://localhost:5173
+npm run dev          # spelserver + Vite op http://localhost:5173 (/ws gaat via een proxy naar poort 8080)
 ```
 
 `npm run build` (typecheck + productiebuild naar `dist/`) en `npm test` werken vanuit de root of deze map.
@@ -27,9 +32,14 @@ npm run dev          # http://localhost:5173
 
 | Bestand | Inhoud |
 |---|---|
-| `src/game/useHotseatGame.ts` | Spelstatus, `dispatch` via `applyAction`, logboek, opslaan |
+| `src/online/client.ts` | WebSocket-client met automatisch opnieuw verbinden en hervatten |
+| `src/components/OnlineScreen.tsx` | Lobby (code, link, spelers, chat) en online spel |
+| `src/components/HotseatScreen.tsx` | Hot seat met afgeschermde handen |
+| `src/components/GameTable.tsx` | Gedeelde speltafel: bord, acties, hand, spelers, logboek |
+| `src/game/useHotseatGame.ts` | Hot seat: spelstatus, `dispatch` via `applyAction`, logboek, opslaan |
 | `src/game/labels.ts` | Nederlandse namen en logboekteksten |
 | `src/components/Board.tsx` | SVG-bord |
 | `src/components/ActionPanel.tsx` | Acties per fase, handel, afleggen |
 | `src/components/Panels.tsx` | Hand, spelers, bank, logboek |
+| `src/components/Chat.tsx` | Chat in lobby en spel |
 | `src/components/DiceStats.tsx` | Staafdiagram van de worpen |

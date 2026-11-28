@@ -87,6 +87,14 @@ describe('opbouwronde', () => {
     expect(s.edges.filter((e) => e !== null)).toHaveLength(8);
   });
 
+  it('weigert onbekende acties, ook namen van het object-prototype', () => {
+    const s = newGame();
+    for (const type of ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'bestaatNiet']) {
+      expectError(s, 0, { type } as never, 'INVALID_ACTION');
+    }
+    expectError(s, 0, null as never, 'INVALID_ACTION');
+  });
+
   it('wijzigt de invoerstatus nooit (puur)', () => {
     const s = newGame();
     const snapshot = structuredClone(s);

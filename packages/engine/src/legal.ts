@@ -26,7 +26,7 @@ export function legalActions(s: GameState, p: PlayerId): Action[] {
   // Buiten de eigen beurt: alleen reageren op een ruilaanbod.
   if (s.currentPlayer !== p) {
     const offer = s.tradeOffer;
-    if (s.phase !== 'main' || !offer || offer.responses[p] === null) return [];
+    if (s.phase !== 'main' || !offer || offer.responses[p] !== 'pending') return [];
     const actions: Action[] = [{ type: 'respondTrade', offerId: offer.id, accept: false }];
     if (hasResources(s.players[p]!.hand, offer.receive)) {
       actions.push({ type: 'respondTrade', offerId: offer.id, accept: true });
