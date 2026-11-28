@@ -50,6 +50,7 @@ npm run dev          # spelserver + Vite op http://localhost:5173 (/ws gaat via 
 - **Porren**: denkt iemand al 15 seconden na, dan kun je hem/haar met "👉 Por" (bij de spelers) een seintje geven — met geluid en een opvallende ballon. Maximaal één keer per 30 seconden per speler.
 - **Dempen**: 🔈 bij een speler verbergt diens chat, reacties en ballonnen (alleen voor jou; blijft bewaard zolang het tabblad open is).
 - **Scheldwoordfilter**: staat standaard aan; de host kan hem in de lobby uitzetten. De host kan in de lobby ook spelers verwijderen.
+- **Spraak en video** (online, in lobby én spel): "Start spraakgesprek" vraagt pas dan om je microfoon. Daarna: microfoon aan/uit, camera aan/uit (klein beeld, 320×240), ophangen en een volumeschuif per speler. Wie praat, krijgt een groene ring bij zijn kleur; gedempte spelers hoor je niet. Het gesprek loopt door als het spel begint. Werkt alleen via https (of localhost). Achter strenge netwerken is een TURN-server nodig (zie [deploy-railway.md](../../docs/deploy-railway.md#spraak-en-video-wanneer-heb-je-een-turn-server-nodig)).
 
 ## Structuur
 
@@ -69,6 +70,7 @@ npm run dev          # spelserver + Vite op http://localhost:5173 (/ws gaat via 
 | `src/components/Panels.tsx` | Spelers, bank, logboek |
 | `src/components/Chat.tsx` | Chat in lobby en spel |
 | `src/components/SocialLayer.tsx` | Reacties, snelle zinnen, tekstballonnen en de banner voor grote momenten |
+| `src/online/call.ts`, `useCall.ts`, `src/components/CallPanel.tsx` | Spraak en video (WebRTC): verbindingen, camera, praat-indicator en het paneel |
 | `src/game/moments.ts`, `useMoments.ts`, `awards.ts` | Grote momenten en prijzen, afgeleid uit de events |
 | `src/components/StatsPanel.tsx`, `InfoTabs.tsx` | Statistieken en tabbladen (logboek / statistieken / dobbelstenen) |
 | `src/components/HouseRules.tsx`, `MobileBar.tsx`, `TurnClock.tsx` | Huisregels, mobiele actiebalk, aftelklok |

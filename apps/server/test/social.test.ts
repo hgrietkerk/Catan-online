@@ -164,3 +164,63 @@ describe('tegenbod via de server', () => {
 function waitingForIds(room: { game: import('@catan-online/engine').GameState | null }) {
   return waitingFor(room.game!);
 }
+
+describe('spraak en video', () => {
+  const offer = { kind: 'description' as const, description: { type: 'offer' as const, sdp: 'v=0\r\n' } };
+
+  it('meedoen is zichtbaar voor iedereen; signalering alleen tussen deelnemers', () => {
+    const { conns, send, manager } = setup(3);
+    const keys = conns[0]!.last('room')!.room.players.map((p) => p.key);
+    expect(new Set(keys).size).toBe(3);
+    for (const k of keys) expect(k).toMatch(/^[a-f0-9]{16}$/);
+
+    // Nog niet in het gesprek: signalering wordt genegeerd.
+    send(conns[0]!, { type: 'signal', to: keys[1]!, data: offer });
+    expect(conns[1]!.all('signal')).toHaveLength(0);
+
+    send(conns[0]!, { type: 'call', joined: true, mic: true, cam: false });
+    send(conns[1]!, { type: 'call', joined: true, mic: false, cam: true });
+    expect(conns[2]!.last('room')!.room.players.map((p) => p.call)).toEqual([
+      { mic: true, cam: false },
+      { mic: false, cam: true },
+      null,
+    ]);
+
+    send(conns[0]!, { type: 'signal', to: keys[1]!, data: offer });
+    expect(conns[1]!.last('signal')).toEqual({ type: 'signal', from: keys[0], data: offer });
+    // Niet naar wie niet meedoet, niet naar jezelf, niet naar onbekende sleutels.
+    send(conns[0]!, { type: 'signal', to: keys[2]!, data: offer });
+    send(conns[0]!, { type: 'signal', to: keys[0]!, data: offer });
+    send(conns[0]!, { type: 'signal', to: 'ffffffffffffffff', data: offer });
+    expect(conns[2]!.all('signal')).toHaveLength(0);
+    expect(conns[0]!.all('signal')).toHaveLength(0);
+
+    // Wie de verbinding verliest, hangt op.
+    manager.disconnect(conns[1]!);
+    expect(conns[0]!.last('room')!.room.players[1]!.call).toBeNull();
+    send(conns[0]!, { type: 'signal', to: keys[1]!, data: offer });
+    expect(conns[1]!.all('signal')).toHaveLength(1);
+  });
+
+  it('de sleutels blijven gelijk als de volgorde bij de start wordt geloot', () => {
+    const { conns, send } = setup(3);
+    const before = new Map(conns[0]!.last('room')!.room.players.map((p) => [p.name, p.key]));
+    send(conns[0]!, { type: 'start' });
+    const after = new Map(conns[0]!.last('room')!.room.players.map((p) => [p.name, p.key]));
+    expect(after).toEqual(before);
+  });
+
+  it('toeschouwers doen niet mee; welcome bevat de ICE-servers', () => {
+    const manager = new RoomManager({ iceServers: [{ urls: ['stun:stun.example.org:3478'] }] });
+    const a = new FakeConn();
+    manager.handle(a, { type: 'create', name: 'Anna' });
+    expect(a.last('welcome')!.iceServers).toEqual([{ urls: ['stun:stun.example.org:3478'] }]);
+    const b = new FakeConn();
+    manager.handle(b, { type: 'join', code: a.last('welcome')!.code, name: 'Bram' });
+    manager.handle(a, { type: 'start' });
+    const kijker = new FakeConn();
+    manager.handle(kijker, { type: 'join', code: a.last('welcome')!.code, name: 'Kijker' });
+    manager.handle(kijker, { type: 'call', joined: true, mic: true, cam: false });
+    expect(kijker.last('error')!.code).toBe('SPECTATOR');
+  });
+});

@@ -15,6 +15,9 @@ export interface SocialProps {
   onSay: (text: string) => void;
   canPoke: (player: PlayerId) => boolean;
   onPoke: (player: PlayerId) => void;
+  /** Spraak/video: wie doet mee en wie praat er nu. */
+  inCall?: Set<PlayerId>;
+  speaking?: Set<PlayerId>;
 }
 
 const REACTION_MS = 2800;

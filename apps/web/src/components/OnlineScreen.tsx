@@ -11,6 +11,8 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import type { Intent, OnlineClient, OnlineSnapshot } from '../online/client';
 import { inviteLink, setRoomInUrl } from '../online/session';
 import { useOnlineGame } from '../online/useOnlineGame';
+import { useCall, type CallControls } from '../online/useCall';
+import { CallPanel } from './CallPanel';
 import type { Responder } from './ActionPanel';
 import { Chat } from './Chat';
 import { HouseRules } from './HouseRules';
@@ -65,6 +67,8 @@ interface Props {
 
 export function OnlineScreen({ intent, onExit }: Props) {
   const { snapshot, client } = useOnlineGame(intent);
+  // Eén gesprek voor lobby én spel: het loopt door als het spel begint.
+  const call = useCall(client, snapshot);
 
   useEffect(() => {
     if (snapshot?.code) setRoomInUrl(snapshot.code);
@@ -113,9 +117,9 @@ export function OnlineScreen({ intent, onExit }: Props) {
     return <Centered>{snapshot.status === 'open' ? 'Kamer openen…' : 'Verbinden met de server…'}</Centered>;
   }
   if (snapshot.room.status === 'lobby' || !snapshot.view) {
-    return <Lobby snapshot={snapshot} room={snapshot.room} client={client} onLeave={leave} />;
+    return <Lobby snapshot={snapshot} room={snapshot.room} client={client} call={call} onLeave={leave} />;
   }
-  return <OnlineGame snapshot={snapshot} room={snapshot.room} client={client} onLeave={leave} onPause={pause} />;
+  return <OnlineGame snapshot={snapshot} room={snapshot.room} client={client} call={call} onLeave={leave} onPause={pause} />;
 }
 
 const BOT_LEVEL_LABEL: Record<BotLevelSetting, string> = {
@@ -167,11 +171,12 @@ interface ScreenProps {
   snapshot: OnlineSnapshot;
   room: RoomInfo;
   client: OnlineClient;
+  call: CallControls;
   onLeave: () => void;
   onPause?: () => void;
 }
 
-function Lobby({ snapshot, room, client, onLeave }: ScreenProps) {
+function Lobby({ snapshot, room, client, call, onLeave }: ScreenProps) {
   const [copied, setCopied] = useState(false);
   const link = inviteLink(room.code);
   const me = room.players.find((p) => p.id === room.you);
@@ -288,20 +293,17 @@ function Lobby({ snapshot, room, client, onLeave }: ScreenProps) {
         </div>
 
         <div className="group">
-          <h3>Chat</h3>
-          <label className="field-inline">
+          <h3>Scheldwoordfilter</h3>
+          <label className="check">
             <input
               type="checkbox"
               checked={room.settings.chatFilter}
               disabled={!me?.isHost}
               onChange={(e) => client.updateSettings({ chatFilter: e.target.checked })}
-            />{' '}
-            Scheldwoordfilter
+            />
+            Grove woorden in de chat vervangen door sterretjes
           </label>
-          <p className="muted small">
-            Grove woorden worden vervangen door sterretjes. Iedereen kan in het spel ook een speler dempen (🔈 bij de
-            spelers).
-          </p>
+          <p className="muted small">Iedereen kan in het spel ook een speler dempen (🔈 bij de spelers).</p>
         </div>
 
         {me?.isHost ? (
@@ -312,6 +314,7 @@ function Lobby({ snapshot, room, client, onLeave }: ScreenProps) {
           <p className="hint">Wachten tot de host het spel start…</p>
         )}
 
+        <CallPanel call={call} room={room} colors={false} />
         <Chat messages={snapshot.chat} onSend={(t) => client.sendChat(t)} />
         <button type="button" onClick={onLeave}>
           Kamer verlaten
@@ -321,7 +324,7 @@ function Lobby({ snapshot, room, client, onLeave }: ScreenProps) {
   );
 }
 
-function OnlineGame({ snapshot, room, client, onLeave, onPause }: ScreenProps) {
+function OnlineGame({ snapshot, room, client, call, onLeave, onPause }: ScreenProps) {
   const view = snapshot.view!;
   const me: PlayerId | null = room.you;
   const { muted: mutedNames, toggle: toggleMutedName } = useMuted(room.code);
@@ -373,6 +376,8 @@ function OnlineGame({ snapshot, room, client, onLeave, onPause }: ScreenProps) {
     canPoke: (p) =>
       me !== null && p !== me && waiting.includes(p) && !bots[p] && !autopilot[p] && Date.now() - quietSince >= POKE_AFTER_MS,
     onPoke: (p) => client.poke(p),
+    inCall: new Set(room.players.filter((p) => p.call).map((p) => p.id)),
+    speaking: new Set(room.players.filter((p) => call.state.speaking.has(p.key) && !mutedNames.has(p.name)).map((p) => p.id)),
   };
 
   return (
@@ -421,7 +426,12 @@ function OnlineGame({ snapshot, room, client, onLeave, onPause }: ScreenProps) {
           )}
         </>
       }
-      sideExtra={<Chat messages={snapshot.chat} onSend={(t) => client.sendChat(t)} muted={mutedNames} />}
+      sideExtra={
+        <>
+          <CallPanel call={call} room={room} muted={mutedNames} />
+          <Chat messages={snapshot.chat} onSend={(t) => client.sendChat(t)} muted={mutedNames} />
+        </>
+      }
       social={social}
       gameOverActions={<Rematch room={room} client={client} onLeave={onLeave} />}
     />

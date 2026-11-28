@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanName, cleanRoomCode, cleanSettings, filterProfanity, MAX_CHAT_LENGTH, parseClientMessage } from '../src/index.js';
+import { cleanName, cleanRoomCode, cleanSettings, cleanSignal, filterProfanity, MAX_CHAT_LENGTH, parseClientMessage } from '../src/index.js';
 
 const parse = (v: unknown) => parseClientMessage(JSON.stringify(v));
 
@@ -80,5 +80,27 @@ describe('nieuwe berichten', () => {
     expect(parseClientMessage(JSON.stringify({ type: 'rematch', ready: true }))).toEqual({ type: 'rematch', ready: true });
     expect(parseClientMessage(JSON.stringify({ type: 'rematch' }))).toBeNull();
     expect(cleanSettings({ chatFilter: false })).toEqual({ chatFilter: false });
+  });
+});
+
+describe('spraak en video', () => {
+  it('meedoen en signalering', () => {
+    expect(parseClientMessage(JSON.stringify({ type: 'call', joined: true, mic: true, cam: false }))).toEqual({
+      type: 'call',
+      joined: true,
+      mic: true,
+      cam: false,
+    });
+    expect(parseClientMessage(JSON.stringify({ type: 'call', joined: true }))).toBeNull();
+    const offer = { kind: 'description', description: { type: 'offer', sdp: 'v=0\r\n' } };
+    expect(parseClientMessage(JSON.stringify({ type: 'signal', to: 'abcdef12', data: offer }))).toEqual({ type: 'signal', to: 'abcdef12', data: offer });
+    const candidates = { kind: 'candidates', candidates: [{ candidate: 'candidate:1 1 udp 1 1.2.3.4 5 typ host', sdpMid: '0', sdpMLineIndex: 0 }] };
+    expect(parseClientMessage(JSON.stringify({ type: 'signal', to: 'abcdef12', data: candidates }))).toEqual({ type: 'signal', to: 'abcdef12', data: candidates });
+    // Ongeldig: verkeerde sleutel, verkeerd type, te groot, te veel kandidaten.
+    expect(parseClientMessage(JSON.stringify({ type: 'signal', to: 'ZZZ', data: offer }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ type: 'signal', to: 'abcdef12', data: { kind: 'description', description: { type: 'pranswer', sdp: '' } } }))).toBeNull();
+    expect(cleanSignal({ kind: 'description', description: { type: 'offer', sdp: 'x'.repeat(30_000) } })).toBeNull();
+    expect(cleanSignal({ kind: 'candidates', candidates: Array(31).fill(candidates.candidates[0]) })).toBeNull();
+    expect(cleanSignal({ kind: 'candidates', candidates: [{ candidate: 'x', sdpMid: 5, sdpMLineIndex: 0 }] })).toBeNull();
   });
 });

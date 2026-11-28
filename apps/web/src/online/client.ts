@@ -3,10 +3,12 @@ import {
   WS_PATH,
   type ChatMessage,
   type ClientMessage,
+  type IceServerConfig,
   type Reaction,
   type RoomInfo,
   type RoomSettings,
   type ServerMessage,
+  type SignalData,
 } from '@catan-online/protocol';
 import type { PlayerId } from '@catan-online/engine';
 import { saveSession } from './session';
@@ -38,6 +40,8 @@ export interface OnlineSnapshot {
   chat: ChatMessage[];
   /** Recente gebeurtenissen aan tafel (voor tekstballonnen en zwevende emoji). */
   live: LiveItem[];
+  /** STUN/TURN-servers voor spraak en video (van de server). */
+  iceServers: IceServerConfig[];
   /** Tijdelijke melding (bijv. een geweigerde actie). */
   notice: string | null;
   /** Onherstelbaar: terug naar het startscherm. */
@@ -54,6 +58,7 @@ const INITIAL: OnlineSnapshot = {
   events: [],
   chat: [],
   live: [],
+  iceServers: [],
   notice: null,
   fatal: null,
 };
@@ -77,6 +82,7 @@ export class OnlineClient {
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private disposed = false;
   private liveId = 0;
+  private signalHandler: ((from: string, data: SignalData) => void) | null = null;
 
   constructor(
     private intent: Intent,
@@ -128,6 +134,20 @@ export class OnlineClient {
 
   rematch(ready: boolean) {
     this.send({ type: 'rematch', ready });
+  }
+
+  /** Spraak/video: meedoen of ophangen, en de stand van microfoon en camera doorgeven. */
+  setCall(joined: boolean, mic: boolean, cam: boolean) {
+    this.send({ type: 'call', joined, mic, cam }, true);
+  }
+
+  sendSignal(to: string, data: SignalData) {
+    this.send({ type: 'signal', to, data }, true);
+  }
+
+  /** Ontvangt WebRTC-signalering van andere spelers. */
+  onSignal(handler: ((from: string, data: SignalData) => void) | null) {
+    this.signalHandler = handler;
   }
 
   /** De automatische piloot uitzetten: zelf weer spelen. */
@@ -189,7 +209,10 @@ export class OnlineClient {
         // Spelers krijgen een token om te hervatten; een toeschouwer (geen token)
         // komt na verbindingsverlies gewoon opnieuw binnen via zijn `join`.
         if (msg.token) saveSession({ code: msg.code, token: msg.token });
-        this.update({ code: msg.code });
+        this.update({ code: msg.code, iceServers: msg.iceServers ?? [] });
+        return;
+      case 'signal':
+        this.signalHandler?.(msg.from, msg.data);
         return;
       case 'room':
         this.update({ room: msg.room });
@@ -240,9 +263,10 @@ export class OnlineClient {
     return [...this.snapshot.live, ...fresh].slice(-30);
   }
 
-  private send(message: ClientMessage) {
+  /** `quiet`: geen melding als er even geen verbinding is (bijv. signalering, die zich zelf herstelt). */
+  private send(message: ClientMessage, quiet = false) {
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(message));
-    else this.update({ notice: 'Geen verbinding met de server; even geduld…' });
+    else if (!quiet) this.update({ notice: 'Geen verbinding met de server; even geduld…' });
   }
 
   private update(patch: Partial<OnlineSnapshot>) {

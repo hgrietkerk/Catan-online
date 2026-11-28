@@ -46,6 +46,17 @@ De tabellen (`rooms`, `room_events`, `room_actions`) maakt de server zelf aan.
 | `DATABASE_URL` | leeg | Postgres-verbinding; zonder deze variabele staat alles alleen in het geheugen. |
 | `ALLOWED_ORIGINS` | leeg | Kommagescheiden lijst van extra websites die mogen verbinden, alleen nodig als je de web-app ergens anders host (bijv. Vercel). |
 | `WEB_DIST` | `apps/web/dist` | Andere map met de gebouwde web-app. |
+| `STUN_URLS` | Google STUN | Kommagescheiden STUN-servers voor spraak/video (standaard `stun:stun.l.google.com:19302`). |
+| `TURN_URLS` | leeg | Kommagescheiden TURN-servers, bijv. `turn:turn.example.com:3478,turns:turn.example.com:5349`. |
+| `TURN_USERNAME`, `TURN_CREDENTIAL` | leeg | Inloggegevens voor de TURN-server. |
+
+### Spraak en video: wanneer heb je een TURN-server nodig?
+
+Spraak en video gaan rechtstreeks tussen de browsers (WebRTC); de spelserver geeft alleen de "signalering" door. Thuis en op de meeste mobiele netwerken werkt dat met alleen STUN. Achter strenge netwerken (bedrijven, scholen, sommige openbare wifi) lukt een directe verbinding niet; dan blijft het gesprek op "verbinden…" of "geen verbinding" staan. Een TURN-server geeft het verkeer dan door.
+
+- Railway is daar niet geschikt voor (TURN heeft UDP-poorten nodig). Gebruik een dienst met TURN-servers (vaak met een gratis tegoed) of een eigen `coturn` op een VPS.
+- Zet de gegevens in `TURN_URLS`, `TURN_USERNAME` en `TURN_CREDENTIAL` bij de spelservice. `/health` toont `"turn": true` als er een TURN-server is ingesteld.
+- Let op: deze gegevens gaan naar elke browser die de kamer opent (zo werkt TURN). Gebruik dus gegevens die je kunt vervangen, met een limiet op verbruik.
 
 ## Lokaal hetzelfde draaien
 

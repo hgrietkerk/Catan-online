@@ -32,8 +32,15 @@ export function PlayerList({ view, names, connected, you, bots, autopilot, socia
         return (
           <li key={p.id} className={active ? 'active' : undefined} aria-current={active ? 'true' : undefined}>
             <div className="player-name">
-              <PlayerDot player={p.id} />
+              <span className={social?.speaking?.has(p.id) ? 'talk-ring speaking' : 'talk-ring'}>
+                <PlayerDot player={p.id} />
+              </span>
               <strong>{names[p.id]}</strong>
+              {social?.inCall?.has(p.id) && (
+                <span className="small" title="Doet mee met spraak/video" aria-label="in gesprek">
+                  🎙️
+                </span>
+              )}
               {you === p.id && <span className="muted small">(jij)</span>}
               {bots?.[p.id] && <span className="badge muted-badge">bot</span>}
               {autopilot?.[p.id] && <span className="badge muted-badge" title="De bot speelt tijdelijk voor deze speler">bot speelt</span>}
