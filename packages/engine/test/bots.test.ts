@@ -138,6 +138,13 @@ describe('botniveaus', () => {
     }
   });
 
+  it('ultra wint duidelijk vaker dan eerlijk (25%) van moeilijke bots en vaker dan moeilijk van normale', () => {
+    // Gemeten over 2400 nieuwe spellen: ±34% tegen moeilijk, ±53% tegen normaal, ±95% tegen makkelijk.
+    // De spellen zijn vast (seeds), dus deze uitkomst is elke keer hetzelfde.
+    expect(winRate('ultra', 'hard', 320)).toBeGreaterThan(0.29);
+    expect(winRate('ultra', 'normal', 160)).toBeGreaterThan(0.45);
+  }, 120_000);
+
   it('moeilijk wint vaker dan eerlijk (25%) van normale bots, makkelijk veel minder', () => {
     // Gemeten over 700+ spellen: moeilijk ±38%, makkelijk ±1%. Hier een kleinere steekproef met ruime marge.
     expect(winRate('hard', 'normal', 240)).toBeGreaterThan(0.3);
