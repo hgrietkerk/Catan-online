@@ -1,0 +1,203 @@
+/**
+ * Protocol tussen browser en server. Alle berichten zijn JSON over één
+ * WebSocket-verbinding op `/ws`.
+ *
+ * Verloop:
+ *   client → `create` of `join`  → server → `welcome` (met sessietoken) + `room`
+ *   client → `resume` (na herladen of verbindingsverlies) → idem + `game` + `events` (replay)
+ *   host   → `start` → iedereen ontvangt `room` + `game`
+ *   speler → `action` → iedereen ontvangt `events` + `game`, of de speler krijgt `rejected`
+ */
+import type { Action, GameEvent, PlayerId, PlayerView, RuleError } from '@catan-online/engine';
+
+export const PROTOCOL_VERSION = 1;
+export const WS_PATH = '/ws';
+
+export const MIN_PLAYERS = 2;
+export const MAX_PLAYERS = 4;
+export const MAX_NAME_LENGTH = 16;
+export const MAX_CHAT_LENGTH = 300;
+export const MAX_MESSAGE_BYTES = 8 * 1024;
+
+/** Kamercodes zonder verwarrende tekens (geen 0/O, 1/I/L). */
+export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const ROOM_CODE_LENGTH = 5;
+
+// ---------------------------------------------------------------------------
+// Client → server
+// ---------------------------------------------------------------------------
+
+/** Keuzes voor de beurttijd in seconden; `null` = geen limiet. */
+export const TURN_SECONDS_OPTIONS: readonly (number | null)[] = [null, 60, 90, 120, 180];
+
+export interface RoomSettings {
+  turnSeconds: number | null;
+}
+
+export const DEFAULT_SETTINGS: RoomSettings = { turnSeconds: 120 };
+
+export type ClientMessage =
+  | { type: 'create'; name: string }
+  | { type: 'join'; code: string; name: string }
+  | { type: 'resume'; code: string; token: string }
+  | { type: 'leave' }
+  | { type: 'start' }
+  | { type: 'action'; seq: number; action: Action }
+  | { type: 'chat'; text: string }
+  /** Host, in de lobby: instellingen wijzigen. */
+  | { type: 'settings'; turnSeconds: number | null }
+  /** Host, in de lobby: een bot toevoegen of een speler/bot verwijderen. */
+  | { type: 'addBot' }
+  | { type: 'removePlayer'; player: PlayerId }
+  /** "Ik speel zelf weer": de automatische piloot uitzetten. */
+  | { type: 'back' };
+
+// ---------------------------------------------------------------------------
+// Server → client
+// ---------------------------------------------------------------------------
+
+export type RoomStatus = 'lobby' | 'playing' | 'finished';
+
+export interface RoomPlayer {
+  /** Tijdens de lobby: volgorde van binnenkomst. Na de start: de speler-id in het spel. */
+  id: PlayerId;
+  name: string;
+  connected: boolean;
+  isHost: boolean;
+  /** Een computerspeler. */
+  bot: boolean;
+  /** Een mens voor wie de bot tijdelijk speelt (weg of meermaals de tijd laten verlopen). */
+  autopilot: boolean;
+}
+
+export interface RoomInfo {
+  code: string;
+  status: RoomStatus;
+  players: RoomPlayer[];
+  spectators: number;
+  /** Jouw speler-id, of `null` als je toeschouwer bent. */
+  you: PlayerId | null;
+  settings: RoomSettings;
+}
+
+/** Aftelklok: wie moet er handelen en tot wanneer (servertijd, ms). */
+export interface TurnTimer {
+  deadline: number;
+  serverTime: number;
+  waitingFor: PlayerId[];
+}
+
+export interface ChatMessage {
+  from: string;
+  player: PlayerId | null;
+  text: string;
+  /** Unix-tijd in milliseconden. */
+  at: number;
+}
+
+export type ServerErrorCode =
+  | 'INVALID_MESSAGE'
+  | 'RATE_LIMITED'
+  | 'ROOM_NOT_FOUND'
+  | 'ROOM_FULL'
+  | 'INVALID_SESSION'
+  | 'SESSION_REPLACED'
+  | 'NOT_IN_ROOM'
+  | 'NOT_HOST'
+  | 'NOT_ENOUGH_PLAYERS'
+  | 'GAME_NOT_STARTED'
+  | 'ALREADY_STARTED'
+  | 'SPECTATOR'
+  | 'SERVER_FULL'
+  | 'INVALID_SETTINGS'
+  | 'REMOVED';
+
+export type ServerMessage =
+  /** `token` is `null` voor toeschouwers (die kunnen niet hervatten als speler). */
+  | { type: 'welcome'; code: string; token: string | null; protocol: number }
+  | { type: 'room'; room: RoomInfo }
+  /** Gefilterde spelstatus voor deze ontvanger, plus de legale acties die hij/zij nu heeft. */
+  | { type: 'game'; view: PlayerView; legal: Action[]; timer: TurnTimer | null }
+  /** Nieuwe events (al gefilterd). `replay: true` = volledige geschiedenis na (her)verbinden. */
+  | { type: 'events'; events: GameEvent[]; replay?: boolean }
+  | { type: 'rejected'; seq: number; error: RuleError }
+  | { type: 'chat'; messages: ChatMessage[]; replay?: boolean }
+  | { type: 'error'; code: ServerErrorCode; message: string };
+
+// ---------------------------------------------------------------------------
+// Validatie
+// ---------------------------------------------------------------------------
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Normaliseert een naam: witruimte samenvoegen, inkorten. Geeft `null` als er niets overblijft. */
+export function cleanName(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const name = value.replace(/\s+/g, ' ').trim().slice(0, MAX_NAME_LENGTH);
+  return name.length > 0 ? name : null;
+}
+
+export function cleanRoomCode(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const code = value.trim().toUpperCase();
+  if (code.length !== ROOM_CODE_LENGTH) return null;
+  return [...code].every((c) => ROOM_CODE_ALPHABET.includes(c)) ? code : null;
+}
+
+/**
+ * Leest een binnenkomend bericht. Controleert alleen de vorm; de spelregels
+ * (inclusief alle actieparameters) worden door de engine gecontroleerd.
+ */
+export function parseClientMessage(raw: string): ClientMessage | null {
+  if (raw.length > MAX_MESSAGE_BYTES) return null;
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!isObject(data) || typeof data.type !== 'string') return null;
+
+  switch (data.type) {
+    case 'create': {
+      const name = cleanName(data.name);
+      return name ? { type: 'create', name } : null;
+    }
+    case 'join': {
+      const name = cleanName(data.name);
+      const code = cleanRoomCode(data.code);
+      return name && code ? { type: 'join', code, name } : null;
+    }
+    case 'resume': {
+      const code = cleanRoomCode(data.code);
+      const token = typeof data.token === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(data.token) ? data.token : null;
+      return code && token ? { type: 'resume', code, token } : null;
+    }
+    case 'leave':
+    case 'start':
+    case 'addBot':
+    case 'back':
+      return { type: data.type };
+    case 'settings': {
+      const t = data.turnSeconds;
+      return TURN_SECONDS_OPTIONS.includes(t as number | null) ? { type: 'settings', turnSeconds: t as number | null } : null;
+    }
+    case 'removePlayer':
+      return Number.isInteger(data.player) && (data.player as number) >= 0 && (data.player as number) < MAX_PLAYERS
+        ? { type: 'removePlayer', player: data.player as number }
+        : null;
+    case 'action': {
+      const seq = data.seq;
+      const action = data.action;
+      if (!Number.isInteger(seq) || !isObject(action) || typeof action.type !== 'string') return null;
+      return { type: 'action', seq: seq as number, action: action as unknown as Action };
+    }
+    case 'chat': {
+      if (typeof data.text !== 'string') return null;
+      const text = data.text.trim().slice(0, MAX_CHAT_LENGTH);
+      return text ? { type: 'chat', text } : null;
+    }
+    default:
+      return null;
+  }
+}

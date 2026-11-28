@@ -1,0 +1,23 @@
+import { fileURLToPath } from 'node:url';
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
+
+const pkg = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+
+// De engine en het protocol worden rechtstreeks uit de broncode gebruikt (geen aparte build nodig).
+// In ontwikkeling stuurt Vite WebSocket-verkeer op /ws door naar de spelserver (poort 8080).
+export default defineConfig({
+  plugins: [react()],
+  resolve: {
+    alias: {
+      '@catan-online/engine': pkg('../../packages/engine/src/index.ts'),
+      '@catan-online/protocol': pkg('../../packages/protocol/src/index.ts'),
+    },
+  },
+  server: {
+    host: true,
+    proxy: {
+      '/ws': { target: `ws://localhost:${process.env.SERVER_PORT ?? 8080}`, ws: true },
+    },
+  },
+});

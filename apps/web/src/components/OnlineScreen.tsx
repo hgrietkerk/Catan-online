@@ -1,0 +1,319 @@
+import type { Action, PlayerId } from '@catan-online/engine';
+import { MAX_PLAYERS, MIN_PLAYERS, TURN_SECONDS_OPTIONS, type RoomInfo } from '@catan-online/protocol';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { describeEvent } from '../game/labels';
+import type { LogEntry } from '../game/useHotseatGame';
+import type { Intent, OnlineClient, OnlineSnapshot } from '../online/client';
+import { inviteLink, setRoomInUrl } from '../online/session';
+import { useOnlineGame } from '../online/useOnlineGame';
+import type { Responder } from './ActionPanel';
+import { Chat } from './Chat';
+import { GameTable } from './GameTable';
+
+interface Props {
+  intent: Intent;
+  onExit: (message?: string) => void;
+}
+
+export function OnlineScreen({ intent, onExit }: Props) {
+  const { snapshot, client } = useOnlineGame(intent);
+
+  useEffect(() => {
+    if (snapshot?.code) setRoomInUrl(snapshot.code);
+  }, [snapshot?.code]);
+
+  // Titel van het tabblad laat zien dat jij iets moet doen (handig als je in een ander tabblad zit).
+  // Afleggen bij een 7 zit niet in `legal` (vrije keuze), dus die apart meetellen.
+  const view = snapshot?.view;
+  const you = snapshot?.room?.you ?? null;
+  const mustDiscard = Boolean(view && you !== null && (view.pendingDiscards[you] ?? 0) > 0);
+  const needsMe = Boolean(view && view.phase !== 'gameOver' && (snapshot!.legal.length > 0 || mustDiscard));
+  useEffect(() => {
+    document.title = needsMe ? '● Jij bent aan zet — Eiland' : 'Eiland';
+    return () => {
+      document.title = 'Eiland';
+    };
+  }, [needsMe]);
+
+  if (!snapshot || !client) return <Centered>Verbinden met de server…</Centered>;
+
+  if (snapshot.fatal) {
+    return (
+      <Centered>
+        <p>{snapshot.fatal}</p>
+        <button type="button" className="primary" onClick={() => onExit()}>
+          Terug naar het begin
+        </button>
+      </Centered>
+    );
+  }
+
+  /** Echt vertrekken: plek opgeven (lobby) of na afloop. */
+  const leave = () => {
+    client.leave();
+    setRoomInUrl(null);
+    onExit();
+  };
+  /** Tijdens een spel: alleen de verbinding sluiten; de plek blijft en je kunt terugkomen. */
+  const pause = () => {
+    client.dispose();
+    setRoomInUrl(null);
+    onExit(`Je plek in kamer ${snapshot.room?.code ?? ''} blijft bewaard.`);
+  };
+
+  if (!snapshot.room) {
+    return <Centered>{snapshot.status === 'open' ? 'Kamer openen…' : 'Verbinden met de server…'}</Centered>;
+  }
+  if (snapshot.room.status === 'lobby' || !snapshot.view) {
+    return <Lobby snapshot={snapshot} room={snapshot.room} client={client} onLeave={leave} />;
+  }
+  return <OnlineGame snapshot={snapshot} room={snapshot.room} client={client} onLeave={leave} onPause={pause} />;
+}
+
+function formatSeconds(t: number | null): string {
+  if (t === null) return 'Geen limiet';
+  return t % 60 === 0 ? `${t / 60} min` : `${t} seconden`;
+}
+
+function Centered({ children }: { children: ReactNode }) {
+  return (
+    <div className="start">
+      <div className="dialog">{children}</div>
+    </div>
+  );
+}
+
+function ConnectionBanner({ snapshot, client }: { snapshot: OnlineSnapshot; client: OnlineClient }) {
+  return (
+    <>
+      {snapshot.status === 'reconnecting' && (
+        <div className="warning" role="status">
+          Verbinding verbroken — opnieuw verbinden…
+        </div>
+      )}
+      {snapshot.notice && (
+        <div className="error" role="alert">
+          {snapshot.notice}
+          <button type="button" aria-label="Sluiten" onClick={() => client.dismissNotice()}>
+            ×
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+interface ScreenProps {
+  snapshot: OnlineSnapshot;
+  room: RoomInfo;
+  client: OnlineClient;
+  onLeave: () => void;
+  onPause?: () => void;
+}
+
+function Lobby({ snapshot, room, client, onLeave }: ScreenProps) {
+  const [copied, setCopied] = useState(false);
+  const link = inviteLink(room.code);
+  const me = room.players.find((p) => p.id === room.you);
+  const canStart = me?.isHost && room.players.length >= MIN_PLAYERS;
+
+  return (
+    <div className="start">
+      <div className="dialog lobby">
+        <h1>Kamer {room.code}</h1>
+        <ConnectionBanner snapshot={snapshot} client={client} />
+        <div className="group">
+          <p>Stuur deze link naar je medespelers:</p>
+          <div className="invite">
+            <input readOnly value={link} aria-label="Uitnodigingslink" onFocus={(e) => e.target.select()} />
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard?.writeText(link).then(() => {
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 2000);
+                });
+              }}
+            >
+              {copied ? 'Gekopieerd ✓' : 'Kopieer'}
+            </button>
+          </div>
+          <p className="muted small">
+            Of laat ze de code <strong className="code">{room.code}</strong> invullen.
+          </p>
+        </div>
+
+        <div className="group">
+          <h3>Spelers ({room.players.length}/4)</h3>
+          <ul className="lobby-players">
+            {room.players.map((p) => (
+              <li key={p.id}>
+                <span className="player-dot neutral" aria-hidden />
+                {p.name}
+                {p.id === room.you && <span className="muted small"> (jij)</span>}
+                {p.isHost && <span className="badge">host</span>}
+                {p.bot && <span className="badge muted-badge">bot</span>}
+                {!p.connected && <span className="offline small">offline</span>}
+                {me?.isHost && p.id !== room.you && (
+                  <button
+                    type="button"
+                    className="link-button"
+                    aria-label={`${p.name} verwijderen`}
+                    title="Verwijderen"
+                    onClick={() => client.removePlayer(p.id)}
+                  >
+                    ×
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+          {me?.isHost && room.players.length < MAX_PLAYERS && (
+            <button type="button" onClick={() => client.addBot()}>
+              + Bot toevoegen
+            </button>
+          )}
+          <p className="muted small">Bij de start worden de beurtvolgorde en de kleuren geloot.</p>
+        </div>
+
+        <div className="group">
+          <h3>Tijd per beurt</h3>
+          {me?.isHost ? (
+            <select
+              aria-label="Tijd per beurt"
+              value={room.settings.turnSeconds ?? ''}
+              onChange={(e) => client.setTurnSeconds(e.target.value === '' ? null : Number(e.target.value))}
+            >
+              {TURN_SECONDS_OPTIONS.map((t) => (
+                <option key={t ?? 'geen'} value={t ?? ''}>
+                  {formatSeconds(t)}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <p>{formatSeconds(room.settings.turnSeconds)}</p>
+          )}
+          <p className="muted small">
+            Is de tijd op, dan doet de server een standaardzet (bijv. beurt beëindigen). Wie twee keer de tijd laat
+            verlopen of de verbinding verliest, wordt tijdelijk door een bot vervangen.
+          </p>
+        </div>
+
+        {me?.isHost ? (
+          <button type="button" className="primary big" disabled={!canStart} onClick={() => client.start()}>
+            {canStart ? 'Start het spel' : `Wachten op spelers (minimaal ${MIN_PLAYERS})`}
+          </button>
+        ) : (
+          <p className="hint">Wachten tot de host het spel start…</p>
+        )}
+
+        <Chat messages={snapshot.chat} onSend={(t) => client.sendChat(t)} />
+        <button type="button" onClick={onLeave}>
+          Kamer verlaten
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function OnlineGame({ snapshot, room, client, onLeave, onPause }: ScreenProps) {
+  const view = snapshot.view!;
+  const me: PlayerId | null = room.you;
+  const names = useMemo(() => {
+    const list: string[] = [];
+    for (const p of room.players) list[p.id] = p.name;
+    return list;
+  }, [room.players]);
+  const connected = useMemo(() => {
+    const list: boolean[] = [];
+    for (const p of room.players) list[p.id] = p.connected;
+    return list;
+  }, [room.players]);
+  const bots = useMemo(() => room.players.map((p) => p.bot), [room.players]);
+  const autopilot = useMemo(() => {
+    const list: boolean[] = [];
+    for (const p of room.players) list[p.id] = p.autopilot;
+    return list;
+  }, [room.players]);
+  const onAutopilot = me !== null && autopilot[me] === true && view.phase !== 'gameOver';
+
+  const log = useMemo<LogEntry[]>(() => {
+    const entries: LogEntry[] = [{ id: 0, turn: 0, text: `Spel gestart met ${names.join(', ')}.` }];
+    snapshot.events.forEach((e, i) => {
+      const text = describeEvent(e, names);
+      if (text) entries.push({ id: i + 1, turn: 0, text });
+    });
+    return entries.slice(-300);
+  }, [snapshot.events, names]);
+  const rolls = useMemo(
+    () => snapshot.events.flatMap((e) => (e.type === 'diceRolled' ? [e.dice[0] + e.dice[1]] : [])),
+    [snapshot.events],
+  );
+
+  const responders = useMemo<Responder[]>(() => {
+    const offer = view.tradeOffer;
+    if (me === null || !offer || offer.responses[me] !== 'pending') return [];
+    return [{ player: me, canAccept: snapshot.legal.some((a) => a.type === 'respondTrade' && a.accept) }];
+  }, [view.tradeOffer, me, snapshot.legal]);
+
+  const dispatch = (_player: PlayerId, action: Action) => {
+    client.sendAction(action);
+    return true;
+  };
+
+  return (
+    <GameTable
+      view={view}
+      me={me}
+      legal={snapshot.legal}
+      names={names}
+      log={log}
+      rolls={rolls}
+      dispatch={dispatch}
+      responders={responders}
+      online
+      connected={connected}
+      bots={bots}
+      autopilot={autopilot}
+      timer={snapshot.timer}
+      turnSeconds={room.settings.turnSeconds}
+      subtitle={
+        <>
+          Kamer <strong className="code">{room.code}</strong> · {view.turn === 0 ? 'opbouwronde' : `beurt ${view.turn}`}
+          {room.spectators > 0 && ` · ${room.spectators} kijker${room.spectators === 1 ? '' : 's'}`}
+        </>
+      }
+      headerActions={
+        <button
+          type="button"
+          onClick={() => {
+            if (view.phase === 'gameOver') onLeave();
+            else if (confirm('Het spel verlaten? Je plek blijft bewaard: je kunt terugkomen via dezelfde link.')) onPause?.();
+          }}
+        >
+          Verlaten
+        </button>
+      }
+      banner={
+        <>
+          <ConnectionBanner snapshot={snapshot} client={client} />
+          {onAutopilot && (
+            <div className="warning" role="status">
+              <p>De bot speelt voor jou omdat de tijd een paar keer verliep.</p>
+              <button type="button" className="primary" onClick={() => client.back()}>
+                Zelf verder spelen
+              </button>
+            </div>
+          )}
+        </>
+      }
+      sideExtra={<Chat messages={snapshot.chat} onSend={(t) => client.sendChat(t)} />}
+      gameOverActions={
+        <button type="button" className="primary" onClick={onLeave}>
+          Terug naar het begin
+        </button>
+      }
+    />
+  );
+}
+
