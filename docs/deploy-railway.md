@@ -5,7 +5,8 @@ Het hele spel draait als **één Railway-service**: een Node-server die de web-a
 | Bestand | Doel |
 |---|---|
 | [`Dockerfile`](../Dockerfile) | Bouwt engine, protocol, server en web-app, en maakt een klein productie-image (Node 22, Alpine). |
-| [`railway.json`](../railway.json) | Vertelt Railway de Dockerfile te gebruiken, de healthcheck op `/health` en herstart bij een crash. |
+| [`railway.json`](../railway.json) | Vertelt Railway de Dockerfile te gebruiken, het startcommando, de healthcheck op `/health` en herstart bij een crash. |
+| [`apps/web/railway.json`](../apps/web/railway.json) | Dezelfde configuratie. Railway herkent de repository als monorepo en maakt dan een service `@catan-online/web` die zijn configuratie in `apps/web/` zoekt; dit bestand zorgt dat die service tóch de Dockerfile met de spelserver bouwt. |
 
 Er zijn **geen omgevingsvariabelen nodig**: Railway geeft zelf `PORT` door en de server luistert daarop.
 
@@ -59,6 +60,7 @@ docker build --build-arg NODE_IMAGE=mirror.gcr.io/library/node:22-alpine -t eila
 | Symptoom | Oorzaak / oplossing |
 |---|---|
 | Build faalt bij `npm ci` | Controleer of `package-lock.json` is meegecommit en overeenkomt met de `package.json`-bestanden (`npm install` lokaal en opnieuw committen). |
+| "Application failed to respond" (502), service heet `@catan-online/web`, draait op een andere Node-versie dan 22 | Railway heeft de monorepo automatisch opgesplitst en negeert dan de `railway.json` in de root. `apps/web/railway.json` vangt dit op. Werkt het nog niet: zet bij de service onder **Settings** de **Railway Config File** op `/railway.json`, maak **Build Command**, **Start Command** en **Watch Paths** leeg, en rol opnieuw uit. |
 | Healthcheck faalt | Bekijk de deploy-logs; de server meldt `Eiland-server luistert op …`. Controleer dat er geen eigen `PORT` met een vaste waarde is ingesteld. |
 | Pagina laadt, maar "Verbinden met de server…" blijft staan | Een proxy of extensie blokkeert WebSockets, of je gebruikt een ander domein: zet dat domein in `ALLOWED_ORIGINS`. |
 | "Kamer bestaat niet (meer)" na een uitrol | Verwacht in deze fase: kamers staan in het geheugen. Maak een nieuwe kamer. |
