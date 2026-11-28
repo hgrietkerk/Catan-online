@@ -10,6 +10,8 @@ export interface AppOptions extends SocketOptions {
   sweepMs?: number;
   /** Hoe vaak bots en timers bijgewerkt worden (ms). */
   tickMs?: number;
+  /** Extra (niet-geheime) informatie voor `/health`, bijv. of er een database is ingesteld. */
+  health?: Record<string, string | number | boolean>;
 }
 
 const SECURITY_HEADERS: Record<string, string> = {
@@ -39,7 +41,9 @@ export function createApp(options: AppOptions): { server: Server; manager: RoomM
     if (path === '/health') {
       void manager.store.check().then((db) => {
         res.writeHead(db ? 200 : 503, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-        res.end(JSON.stringify({ ok: db, uptime: Math.round((Date.now() - startedAt) / 1000), ...manager.stats() }));
+        res.end(
+          JSON.stringify({ ok: db, uptime: Math.round((Date.now() - startedAt) / 1000), ...manager.stats(), ...options.health }),
+        );
       });
       return;
     }

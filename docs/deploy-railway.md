@@ -26,7 +26,7 @@ Met een database overleven kamers en lopende spellen een herstart of nieuwe uitr
 
 1. Klik in het project op **+ New** (of `Ctrl/Cmd + K`) en kies **Database → PostgreSQL**.
 2. Open de spelservice → **Variables** → **New Variable**: naam `DATABASE_URL`, waarde `${{Postgres.DATABASE_URL}}` (gebruik de naam van je database-service als die anders heet). Dit is een verwijzing; Railway vult de echte verbindingsgegevens in.
-3. Railway rolt de service opnieuw uit. In de deploy-logs staat dan `verbonden met Postgres`, en `/health` toont `"store":"postgres"`.
+3. Railway rolt de service opnieuw uit. In de deploy-logs staat dan `verbonden met Postgres`, en `/health` toont `"store":"postgres"` en `"databaseConfig":"set"`.
 
 De tabellen (`rooms`, `room_events`, `room_actions`) maakt de server zelf aan.
 
@@ -74,6 +74,8 @@ docker build --build-arg NODE_IMAGE=mirror.gcr.io/library/node:22-alpine -t eila
 | "Application failed to respond" (502), service heet `@catan-online/web`, draait op een andere Node-versie dan 22 | Railway heeft de monorepo automatisch opgesplitst en negeert dan de `railway.json` in de root. `apps/web/railway.json` vangt dit op. Werkt het nog niet: zet bij de service onder **Settings** de **Railway Config File** op `/railway.json`, maak **Build Command**, **Start Command** en **Watch Paths** leeg, en rol opnieuw uit. |
 | Healthcheck faalt | Bekijk de deploy-logs; de server meldt `Eiland-server luistert op …`. Controleer dat er geen eigen `PORT` met een vaste waarde is ingesteld. |
 | Pagina laadt, maar "Verbinden met de server…" blijft staan | Een proxy of extensie blokkeert WebSockets, of je gebruikt een ander domein: zet dat domein in `ALLOWED_ORIGINS`. |
+| `/health` toont `"databaseConfig":"empty"`, of de log meldt "DATABASE_URL is ingesteld maar LEEG" | De verwijzing `${{…}}` wordt niet opgelost, meestal omdat de naam niet precies gelijk is aan de naam van de Postgres-service. Verwijder de variabele en maak hem opnieuw aan via **New Variable → Add Reference** (kies de database en `DATABASE_URL`), en rol opnieuw uit. |
+| `/health` toont `"databaseConfig":"missing"` | De variabele staat niet op deze service of is niet uitgerold: sla hem op (✓) en klik op **Deploy** bij de klaargezette wijzigingen. |
 | "Kamer bestaat niet (meer)" na een uitrol | Er is geen database gekoppeld (`/health` toont `"store":"memory"`). Voeg Postgres toe zoals hierboven. |
 | `/health` geeft 503 met `"ok":false` | De database is niet bereikbaar. Controleer `DATABASE_URL` en of de Postgres-service draait. |
 | Healthcheck faalt direct na het toevoegen van Postgres | De server probeert de database 10 keer (oplopend wachten); bekijk de deploy-logs op `Postgres nog niet bereikbaar`. |
