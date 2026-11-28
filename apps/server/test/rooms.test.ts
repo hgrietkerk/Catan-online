@@ -211,6 +211,14 @@ describe('spel', () => {
     expect(c.last('error')!.code).toBe('INVALID_SESSION');
   });
 
+  it('chat uit de lobby volgt de nieuwe beurtvolgorde na de start', () => {
+    const { conns, send } = setup(4);
+    send(conns[1]!, { type: 'chat', text: 'hoi' }); // Bram, lobby-id 1
+    send(conns[0]!, { type: 'start' });
+    const bramId = conns[1]!.last('room')!.room.you;
+    for (const c of conns) expect(c.last('chat')).toMatchObject({ replay: true, messages: [{ from: 'Bram', player: bramId }] });
+  });
+
   it('chat gaat naar iedereen in de kamer', () => {
     const { conns, send } = setup(3);
     send(conns[1]!, { type: 'chat', text: 'wie begint?' });

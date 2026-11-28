@@ -235,16 +235,21 @@ export class RoomManager {
     }
 
     // Willekeurige beurtvolgorde en een geheime, onvoorspelbare seed.
+    const lobbyIds = new Map(room.members.map((m) => [m, m.id]));
     for (let i = room.members.length - 1; i > 0; i--) {
       const j = randomInt(i + 1);
       [room.members[i], room.members[j]] = [room.members[j]!, room.members[i]!];
     }
     room.members.forEach((m, i) => (m.id = i));
+    // Chatberichten uit de lobby verwijzen nog naar de oude volgorde (kleuren!): omzetten.
+    const remap = new Map(room.members.map((m) => [lobbyIds.get(m)!, m.id]));
+    room.chat = room.chat.map((c) => (c.player === null ? c : { ...c, player: remap.get(c.player) ?? null }));
     room.game = createGame({ playerCount: room.members.length, seed: randomBytes(16).toString('hex') });
     room.status = 'playing';
     room.events = [];
     this.broadcastRoom(room);
     this.broadcastGame(room);
+    this.forEach(room, (c) => c.send({ type: 'chat', messages: room.chat, replay: true }));
   }
 
   private action(conn: Connection, seq: number, action: Parameters<typeof applyAction>[2]) {
