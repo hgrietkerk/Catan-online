@@ -1,10 +1,12 @@
 import type { Action, PlayerId, PlayerView } from '@catan-online/engine';
 import {
   BOT_LEVEL_OPTIONS,
+  BOT_SPEED_OPTIONS,
   MAX_PLAYERS,
   MIN_PLAYERS,
   TURN_SECONDS_OPTIONS,
   type BotLevelSetting,
+  type BotSpeedSetting,
   type RoomInfo,
 } from '@catan-online/protocol';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -126,6 +128,12 @@ const BOT_LEVEL_LABEL: Record<BotLevelSetting, string> = {
   easy: 'Makkelijk',
   normal: 'Normaal',
   hard: 'Moeilijk',
+};
+
+const BOT_SPEED_LABEL: Record<BotSpeedSetting, string> = {
+  fast: 'Snel',
+  normal: 'Normaal',
+  slow: 'Rustig',
 };
 
 const BOT_LEVEL_HELP: Record<BotLevelSetting, string> = {
@@ -258,8 +266,31 @@ function Lobby({ snapshot, room, client, call, onLeave }: ScreenProps) {
               )}
             </label>
           )}
+          {(me?.isHost || room.players.some((p) => p.bot)) && (
+            <label className="field-inline">
+              Tempo van de bots
+              {me?.isHost ? (
+                <select
+                  aria-label="Tempo van de bots"
+                  value={room.settings.botSpeed}
+                  onChange={(e) => client.updateSettings({ botSpeed: e.target.value as BotSpeedSetting })}
+                >
+                  {BOT_SPEED_OPTIONS.map((sp) => (
+                    <option key={sp} value={sp}>
+                      {BOT_SPEED_LABEL[sp]}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <strong>{BOT_SPEED_LABEL[room.settings.botSpeed]}</strong>
+              )}
+            </label>
+          )}
           {room.players.some((p) => p.bot) && (
-            <p className="muted small">{BOT_LEVEL_HELP[room.settings.botLevel]}</p>
+            <p className="muted small">
+              {BOT_LEVEL_HELP[room.settings.botLevel]} Wat bots en andere spelers doen, zie je bovenaan het bord en onder
+              "Sinds jouw vorige beurt".
+            </p>
           )}
           <p className="muted small">Bij de start worden de beurtvolgorde en de kleuren geloot.</p>
         </div>

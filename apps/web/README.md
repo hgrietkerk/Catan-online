@@ -41,6 +41,9 @@ npm run dev          # spelserver + Vite op http://localhost:5173 (/ws gaat via 
 
 ## Samen spelen (sociaal)
 
+- **Wat deden de anderen?** Tijdens de beurt van een bot of andere speler staat bovenaan het bord steeds wat die net deed ("Bot Ada 🔨 bouwde een weg"). In de zijbalk staat "Sinds jouw vorige beurt": per speler een korte samenvatting (gooide, kreeg, bouwde, ruilde, rover, stelen, kaarten, langste route…), met "jij"/"jou" waar het jou betreft. Wat zij sinds jouw vorige beurt bouwden, licht even op het bord op. Ook bij hot seat (`src/game/recap.ts`).
+- **Tempo van de bots** (lobby): snel, normaal of rustig. Bots wachten langer na het gooien en aan het begin van hun beurt, zodat je de dobbelstenen en de opbrengst kunt volgen.
+
 - **Reacties** (online): de 😊-knop linksonder op het bord opent emoji (👍 😂 😮 😡 😭 👏 🤝 🙏) die bij iedereen even omhoog zweven, met de naam van de afzender.
 - **Snelle zinnen**: "Iemand hout?" (per grondstof), "Goed gespeeld!", "Sorry!", "Pech!" en meer, met één tik — handig op mobiel.
 - **Tekstballonnen**: chatberichten van anderen verschijnen een paar seconden linksboven op het bord, zodat je ze ook ziet als de chat buiten beeld is.
@@ -72,6 +75,7 @@ npm run dev          # spelserver + Vite op http://localhost:5173 (/ws gaat via 
 | `src/components/SocialLayer.tsx` | Reacties, snelle zinnen, tekstballonnen en de banner voor grote momenten |
 | `src/online/call.ts`, `useCall.ts`, `src/components/CallPanel.tsx` | Spraak en video (WebRTC): verbindingen, camera, praat-indicator en het paneel |
 | `src/game/moments.ts`, `useMoments.ts`, `awards.ts` | Grote momenten en prijzen, afgeleid uit de events |
+| `src/game/recap.ts`, `src/components/TurnRecap.tsx` | Beurtoverzicht ("Sinds jouw vorige beurt") en de live-regel op het bord |
 | `src/components/StatsPanel.tsx`, `InfoTabs.tsx` | Statistieken en tabbladen (logboek / statistieken / dobbelstenen) |
 | `src/components/HouseRules.tsx`, `MobileBar.tsx`, `TurnClock.tsx` | Huisregels, mobiele actiebalk, aftelklok |
 | `src/game/stats.ts`, `sound.ts`, `useGameFeedback.ts` | Statistieken uit events, Web Audio-geluiden en wanneer ze klinken |

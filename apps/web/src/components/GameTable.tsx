@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { GameEvent } from '@catan-online/engine';
 import { describeEvent, PLAYER_COLORS } from '../game/labels';
 import { computeAwards } from '../game/awards';
+import { buildRecaps, recapsSince } from '../game/recap';
 import { computeStats } from '../game/stats';
 import { useMoments } from '../game/useMoments';
 import { useGameFeedback } from '../game/useGameFeedback';
@@ -18,6 +19,7 @@ import { PlayerDock } from './PlayerDock';
 import { TurnClock } from './TurnClock';
 import { BankInfo, has, Log, PlayerDot, PlayerList } from './Panels';
 import { MomentBanner, SocialLayer, type SocialProps } from './SocialLayer';
+import { RecapTicker, TurnRecapPanel } from './TurnRecap';
 import { Awards, FinalSummary, StatsPanel } from './StatsPanel';
 
 export interface GameTableProps {
@@ -104,6 +106,14 @@ export function GameTable(props: GameTableProps) {
   const attention = props.attentionKey !== undefined ? props.attentionKey : myMove ? 'mine' : null;
   const { soundOn, toggleSound } = useGameFeedback(props.events, me, attention);
   const moment = useMoments(props.events, view, names);
+
+  // Wat de anderen deden sinds jouw vorige beurt: overzicht, live-regel en oplichtende stukken.
+  const recaps = useMemo(() => recapsSince(buildRecaps(props.events, names, me, view.board), me), [props.events, names, me, view.board]);
+  const ongoingOther = recaps.at(-1)?.ongoing && recaps.at(-1)!.player !== me ? recaps.at(-1)! : null;
+  const recent = useMemo(
+    () => ({ vertices: new Set(recaps.flatMap((r) => r.vertices)), edges: new Set(recaps.flatMap((r) => r.edges)) }),
+    [recaps],
+  );
   const awards = useMemo(() => (view.phase === 'gameOver' ? computeAwards(stats) : []), [view.phase, stats]);
   const { social } = props;
 
@@ -158,6 +168,7 @@ export function GameTable(props: GameTableProps) {
             <Board
               state={view}
               highlights={highlights}
+              recent={recent}
               flash={flash}
               onVertex={(vertex) => act(mode === 'city' ? { type: 'buildCity', vertex } : { type: 'placeSettlement', vertex })}
               onEdge={(edge) => act({ type: 'placeRoad', edge })}
@@ -172,6 +183,7 @@ export function GameTable(props: GameTableProps) {
               </div>
             )}
             <MomentBanner moment={moment} />
+            {!mode && <RecapTicker recap={ongoingOther} names={names} />}
             {social && <SocialLayer {...social} me={me} names={names} />}
             {(view.dice || view.phase === 'roll') && (
               <DiceTray
@@ -216,6 +228,7 @@ export function GameTable(props: GameTableProps) {
               <p className="hint">Je kijkt mee als toeschouwer.</p>
             </section>
           )}
+          {view.phase !== 'gameOver' && <TurnRecapPanel recaps={recaps} names={names} me={me} />}
           <PlayerList
             view={view}
             names={names}

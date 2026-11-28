@@ -85,6 +85,8 @@ export class Room {
   segment = '';
   timedOutSegment: string | null = null;
   lastChange = 0;
+  /** Soort van de laatste zet (voor de bedenktijd van bots). */
+  lastActionType: Action['type'] | null = null;
   paused = false;
   autopilotKey = '';
 
@@ -113,7 +115,7 @@ export interface RoomManagerOptions {
   lobbySeatGraceMs?: number;
   /** Na zoveel ms zonder verbinding neemt de bot het over tijdens een spel. */
   autopilotGraceMs?: number;
-  /** Bedenktijd van bots, zodat mensen kunnen volgen wat er gebeurt (ms). */
+  /** Basis-bedenktijd van bots, zodat mensen kunnen volgen wat er gebeurt (ms). Wordt per soort zet en tempo geschaald. */
   botDelayMs?: number;
   /** Hoe lang een bot op (menselijke) reacties op zijn ruilvoorstel wacht (ms). */
   offerPatienceMs?: number;
@@ -161,7 +163,7 @@ export class RoomManager {
       idleGameMs: 3 * 24 * 60 * 60_000,
       lobbySeatGraceMs: 2 * 60_000,
       autopilotGraceMs: 30_000,
-      botDelayMs: 900,
+      botDelayMs: 1000,
       offerPatienceMs: 15_000,
       iceServers: [],
       store: new MemoryStore(),
@@ -286,7 +288,7 @@ export class RoomManager {
       }
 
       this.refreshAutopilot(room, now);
-      if (now - room.lastChange >= this.opts.botDelayMs && this.botStep(room, now)) continue;
+      if (now - room.lastChange >= this.botDelay(room) && this.botStep(room, now)) continue;
       if (room.deadline !== null && now >= room.deadline) this.timeout(room);
     }
   }
@@ -503,6 +505,7 @@ export class RoomManager {
     room.game = result.state;
     room.events.push(...result.events);
     room.lastChange = now;
+    room.lastActionType = action.type;
     room.lastActivity = now;
     const key = segmentKey(room.game);
     if (key !== room.segment) {
@@ -537,6 +540,17 @@ export class RoomManager {
       }
     }
     return false;
+  }
+
+  /**
+   * Bedenktijd voor de volgende botzet: langer na het gooien (dobbelstenen en
+   * opbrengst bekijken) en aan het begin van een beurt, zodat je kunt volgen wat er gebeurt.
+   */
+  private botDelay(room: Room): number {
+    const speed = { fast: 0.5, normal: 1, slow: 1.8 }[room.settings.botSpeed] ?? 1;
+    const after = room.lastActionType;
+    const factor = after === 'rollDice' ? 1.8 : after === 'endTurn' ? 1.3 : after === 'moveRobber' || after === 'steal' ? 1.4 : 1.2;
+    return this.opts.botDelayMs * factor * speed;
   }
 
   /** De beurttijd is verstreken: standaardactie voor wie er nog aan zet is. */

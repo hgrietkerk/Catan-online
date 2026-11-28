@@ -31,6 +31,8 @@ interface BoardProps {
   /** Tegels die zojuist iets opbrachten (zwevende "+"); `id` wisselt per worp. */
   flash?: { id: number; hexes: number[] };
   highlights: Highlights;
+  /** Wat anderen sinds jouw vorige beurt bouwden: licht even op. */
+  recent?: { vertices: Set<number>; edges: Set<number> };
   onVertex: (vertex: number) => void;
   onEdge: (edge: number) => void;
   onHex: (hex: number) => void;
@@ -58,7 +60,7 @@ function portLabel(type: PortType) {
   return type === 'generic' ? { ratio: '3:1', icon: '?' } : { ratio: '2:1', icon: RESOURCE_ICON[type] };
 }
 
-export const Board = memo(function Board({ state, highlights, onVertex, onEdge, onHex, flash }: BoardProps) {
+export const Board = memo(function Board({ state, highlights, recent, onVertex, onEdge, onHex, flash }: BoardProps) {
   const robber = graph.hexes[state.robber]!.center;
   return (
     <svg
@@ -177,6 +179,14 @@ export const Board = memo(function Board({ state, highlights, onVertex, onEdge, 
       </g>
 
       {/* Wegen */}
+      {/* Nieuw sinds je vorige beurt: gloed onder wegen */}
+      {recent &&
+        [...recent.edges].map((e) => {
+          if (state.edges[e] === null || state.edges[e] === undefined) return null;
+          const [a, b] = graph.edges[e]!.vertices.map(pos) as [{ x: number; y: number }, { x: number; y: number }];
+          return <line key={`re${e}`} x1={a.x * S} y1={a.y * S} x2={b.x * S} y2={b.y * S} className="recent-road" />;
+        })}
+
       {state.edges.map((owner, e) => {
         if (owner === null) return null;
         const [a, b] = graph.edges[e]!.vertices.map(pos) as [{ x: number; y: number }, { x: number; y: number }];
@@ -242,6 +252,18 @@ export const Board = memo(function Board({ state, highlights, onVertex, onEdge, 
           </g>
         );
       })}
+
+      {/* Nieuw sinds je vorige beurt: ring om dorpen en steden */}
+      {recent &&
+        [...recent.vertices].map((v) => {
+          if (!state.vertices[v]) return null;
+          const { x, y } = pos(v);
+          return (
+            <circle key={`rv${v}`} cx={x * S} cy={y * S} r={S * 0.36} className="recent-ring">
+              <title>Nieuw sinds je vorige beurt</title>
+            </circle>
+          );
+        })}
 
       {/* Mogelijke bouwplekken */}
       {[...highlights.vertices].map((v) => {

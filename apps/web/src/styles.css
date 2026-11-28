@@ -2260,3 +2260,128 @@ label.check {
   align-items: center;
   gap: 0.5rem;
 }
+
+/* ---------- Beurtoverzicht ---------- */
+
+.recap h3 {
+  margin: 0 0 0.4rem;
+}
+
+.recap > ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.recap > ol > li {
+  padding: 0.4rem 0.55rem;
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+.recap > ol > li.ongoing {
+  outline: 2px dashed var(--border);
+}
+
+.recap-who {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.recap ul {
+  list-style: none;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.recap p {
+  margin: 0.2rem 0 0;
+}
+
+.ticker {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: calc(100% - 24px);
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
+  font-size: 0.92rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transform: translateX(-50%);
+  animation: ticker-life 4.5s ease-out both;
+  pointer-events: none;
+}
+
+@keyframes ticker-life {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+  6% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Wat anderen sinds je vorige beurt bouwden. */
+.recent-road {
+  stroke: #fff6c8;
+  stroke-width: 20;
+  stroke-linecap: round;
+  opacity: 0.65;
+  pointer-events: none;
+  animation: recent-pulse 1.6s ease-in-out 3;
+}
+
+.recent-ring {
+  fill: none;
+  stroke: #fff6c8;
+  stroke-width: 5;
+  opacity: 0.9;
+  pointer-events: none;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: recent-pulse 1.6s ease-in-out 3;
+}
+
+@keyframes recent-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticker,
+  .recent-road,
+  .recent-ring {
+    animation: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .ticker {
+    font-size: 0.82rem;
+  }
+}

@@ -224,3 +224,36 @@ describe('spraak en video', () => {
     expect(kijker.last('error')!.code).toBe('SPECTATOR');
   });
 });
+
+describe('tempo van de bots', () => {
+  function botGame(botSpeed: 'fast' | 'normal' | 'slow') {
+    const time = { now: 1_000_000 };
+    const manager = new RoomManager({ now: () => time.now, botDelayMs: 1000 });
+    const anna = new FakeConn();
+    manager.handle(anna, { type: 'create', name: 'Anna' });
+    manager.handle(anna, { type: 'addBot' });
+    manager.handle(anna, { type: 'settings', settings: { botSpeed, turnSeconds: null } });
+    manager.handle(anna, { type: 'start' });
+    const room = manager.rooms.get(anna.last('welcome')!.code)!;
+    // Zorg dat de bot begint.
+    const bot = room.members.find((m) => m.bot)!;
+    room.game!.currentPlayer = bot.id;
+    room.game!.setupOrder = room.game!.setupOrder.map((_, i) => (i === 0 || i === 3 ? bot.id : 1 - bot.id));
+    room.lastChange = time.now;
+    return { manager, room, time };
+  }
+  const actionsAfter = (ms: number, speed: 'fast' | 'normal' | 'slow') => {
+    const { manager, room, time } = botGame(speed);
+    time.now += ms;
+    manager.tick();
+    return room.events.length;
+  };
+
+  it('normaal: na ±1,2 s de eerste zet; snel en rustig schalen mee', () => {
+    expect(actionsAfter(1100, 'normal')).toBe(0);
+    expect(actionsAfter(1300, 'normal')).toBeGreaterThan(0);
+    expect(actionsAfter(700, 'fast')).toBeGreaterThan(0);
+    expect(actionsAfter(2000, 'slow')).toBe(0);
+    expect(actionsAfter(2300, 'slow')).toBeGreaterThan(0);
+  });
+});
