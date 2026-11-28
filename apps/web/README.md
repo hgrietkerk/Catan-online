@@ -41,6 +41,9 @@ npm run dev          # spelserver + Vite op http://localhost:5173 (/ws gaat via 
 
 ## Samen spelen (sociaal)
 
+- **Wat deden de anderen?** Tijdens de beurt van een bot of andere speler staat bovenaan het bord steeds wat die net deed ("Bot Ada 🔨 bouwde een weg"). In de zijbalk staat "Sinds jouw vorige beurt": per speler een korte samenvatting (gooide, kreeg, bouwde, ruilde, rover, stelen, kaarten, langste route…), met "jij"/"jou" waar het jou betreft. Wat zij sinds jouw vorige beurt bouwden, licht even op het bord op. Ook bij hot seat (`src/game/recap.ts`).
+- **Tempo van de bots** (lobby): snel, normaal of rustig. Bots wachten langer na het gooien en aan het begin van hun beurt, zodat je de dobbelstenen en de opbrengst kunt volgen.
+
 - **Reacties** (online): de 😊-knop linksonder op het bord opent emoji (👍 😂 😮 😡 😭 👏 🤝 🙏) die bij iedereen even omhoog zweven, met de naam van de afzender.
 - **Snelle zinnen**: "Iemand hout?" (per grondstof), "Goed gespeeld!", "Sorry!", "Pech!" en meer, met één tik — handig op mobiel.
 - **Tekstballonnen**: chatberichten van anderen verschijnen een paar seconden linksboven op het bord, zodat je ze ook ziet als de chat buiten beeld is.
@@ -50,6 +53,7 @@ npm run dev          # spelserver + Vite op http://localhost:5173 (/ws gaat via 
 - **Porren**: denkt iemand al 15 seconden na, dan kun je hem/haar met "👉 Por" (bij de spelers) een seintje geven — met geluid en een opvallende ballon. Maximaal één keer per 30 seconden per speler.
 - **Dempen**: 🔈 bij een speler verbergt diens chat, reacties en ballonnen (alleen voor jou; blijft bewaard zolang het tabblad open is).
 - **Scheldwoordfilter**: staat standaard aan; de host kan hem in de lobby uitzetten. De host kan in de lobby ook spelers verwijderen.
+- **Rondom het bord** (online): de andere spelers zitten aan de kanten van het bord, in beurtvolgorde vanaf jouw plek onderaan (de volgende links van je, dan tegenover, dan rechts; met drie spelers schuin tegenover). Elke plek toont het camerabeeld (of een avatar, 🤖 voor bots), naam, punten, kaarten, of iemand meepraat, een groene ring als iemand praat en "aan zet" bij wie aan de beurt is. Je eigen camerabeeld staat in de spelersbalk. Op mobiel staan de anderen als strook boven het bord.
 - **Spraak en video** (online, in lobby én spel): "Start spraakgesprek" vraagt pas dan om je microfoon. Daarna: microfoon aan/uit, camera aan/uit (klein beeld, 320×240), ophangen en een volumeschuif per speler. Wie praat, krijgt een groene ring bij zijn kleur; gedempte spelers hoor je niet. Het gesprek loopt door als het spel begint. Werkt alleen via https (of localhost). Achter strenge netwerken is een TURN-server nodig (zie [deploy-railway.md](../../docs/deploy-railway.md#spraak-en-video-wanneer-heb-je-een-turn-server-nodig)).
 
 ## Structuur
@@ -72,6 +76,8 @@ npm run dev          # spelserver + Vite op http://localhost:5173 (/ws gaat via 
 | `src/components/SocialLayer.tsx` | Reacties, snelle zinnen, tekstballonnen en de banner voor grote momenten |
 | `src/online/call.ts`, `useCall.ts`, `src/components/CallPanel.tsx` | Spraak en video (WebRTC): verbindingen, camera, praat-indicator en het paneel |
 | `src/game/moments.ts`, `useMoments.ts`, `awards.ts` | Grote momenten en prijzen, afgeleid uit de events |
+| `src/components/TableSeats.tsx` | De andere spelers rondom het bord (camera of avatar) |
+| `src/game/recap.ts`, `src/components/TurnRecap.tsx` | Beurtoverzicht ("Sinds jouw vorige beurt") en de live-regel op het bord |
 | `src/components/StatsPanel.tsx`, `InfoTabs.tsx` | Statistieken en tabbladen (logboek / statistieken / dobbelstenen) |
 | `src/components/HouseRules.tsx`, `MobileBar.tsx`, `TurnClock.tsx` | Huisregels, mobiele actiebalk, aftelklok |
 | `src/game/stats.ts`, `sound.ts`, `useGameFeedback.ts` | Statistieken uit events, Web Audio-geluiden en wanneer ze klinken |

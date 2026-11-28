@@ -2260,3 +2260,390 @@ label.check {
   align-items: center;
   gap: 0.5rem;
 }
+
+/* ---------- Beurtoverzicht ---------- */
+
+.recap h3 {
+  margin: 0 0 0.4rem;
+}
+
+.recap > ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.recap > ol > li {
+  padding: 0.4rem 0.55rem;
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+.recap > ol > li.ongoing {
+  outline: 2px dashed var(--border);
+}
+
+.recap-who {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.recap ul {
+  list-style: none;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.recap p {
+  margin: 0.2rem 0 0;
+}
+
+.ticker {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: calc(100% - 24px);
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
+  font-size: 0.92rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transform: translateX(-50%);
+  animation: ticker-life 4.5s ease-out both;
+  pointer-events: none;
+}
+
+@keyframes ticker-life {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+  6% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Wat anderen sinds je vorige beurt bouwden. */
+.recent-road {
+  stroke: #fff6c8;
+  stroke-width: 20;
+  stroke-linecap: round;
+  opacity: 0.65;
+  pointer-events: none;
+  animation: recent-pulse 1.6s ease-in-out 3;
+}
+
+.recent-ring {
+  fill: none;
+  stroke: #fff6c8;
+  stroke-width: 5;
+  opacity: 0.9;
+  pointer-events: none;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: recent-pulse 1.6s ease-in-out 3;
+}
+
+@keyframes recent-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticker,
+  .recent-road,
+  .recent-ring {
+    animation: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .ticker {
+    font-size: 0.82rem;
+  }
+}
+
+/* ---------- Rondom het bord: de andere spelers aan tafel ---------- */
+
+video.mirror {
+  transform: scaleX(-1);
+}
+
+.table.with-seats {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    '. top .'
+    'left board right';
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 6px;
+}
+
+.table.with-seats:not(.has-top) {
+  grid-template-areas: 'left board right';
+}
+
+.table.with-seats > .board-stage {
+  grid-area: board;
+  min-width: 0;
+}
+
+/* Met een speler tegenover je wordt het bord iets lager, zodat alles in beeld blijft. */
+.table.has-top .board {
+  max-height: calc(100vh - 430px);
+}
+
+.seat {
+  --player: var(--accent);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 168px;
+  padding: 6px;
+  background: var(--surface);
+  border: 2px solid transparent;
+  border-radius: 14px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.22);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.seat-left {
+  grid-area: left;
+}
+
+.seat-right {
+  grid-area: right;
+}
+
+.seat-top {
+  grid-area: top;
+  justify-self: center;
+}
+
+/* Met drie spelers zitten de anderen schuin tegenover je. */
+.table.with-seats:not(.has-top) .seat {
+  align-self: start;
+  margin-top: 10%;
+}
+
+.seat.active {
+  border-color: var(--player);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--player) 35%, transparent), 0 6px 18px rgb(0 0 0 / 0.22);
+}
+
+.seat.away {
+  opacity: 0.75;
+}
+
+.seat-media {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 70px;
+  border-radius: 10px;
+}
+
+.seat.has-video .seat-media {
+  height: auto;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: #111;
+}
+
+.seat-media video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.seat-avatar {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--player);
+  color: #fff;
+  font-size: 1.5rem;
+  font-weight: 800;
+  box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--player);
+  transition: box-shadow 0.15s;
+}
+
+.seat.speaking .seat-avatar {
+  box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px #2e9e5b;
+}
+
+.seat.speaking.has-video .seat-media {
+  box-shadow: 0 0 0 3px #2e9e5b;
+}
+
+.seat-turn {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: var(--player);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.seat-info {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.seat-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.seat-points {
+  flex: none;
+  font-weight: 800;
+}
+
+.seat-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.seat-badge {
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 0.7rem;
+}
+
+/* Jouw eigen camerabeeld in de spelersbalk. */
+.dock-self {
+  position: relative;
+  display: block;
+  width: 4.2rem;
+  aspect-ratio: 4 / 3;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #111;
+  box-shadow: 0 0 0 2px var(--player);
+}
+
+.dock-self video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.dock-self-points {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  min-width: 1.4rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--player);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.dock-me.speaking .dock-avatar,
+.dock-me.speaking .dock-self {
+  box-shadow: 0 0 0 3px #2e9e5b;
+}
+
+@media (max-width: 900px) {
+  /* Op een smal scherm: de anderen als strook boven het bord. */
+  .table.with-seats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .table.with-seats > .board-stage {
+    flex: 1 1 100%;
+    order: 1;
+  }
+
+  .table.has-top .board {
+    max-height: calc(100vh - 250px);
+  }
+
+  .seat,
+  .table.with-seats:not(.has-top) .seat {
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+    margin-top: 0;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px;
+  }
+
+  .seat-media {
+    flex: none;
+    width: 38px;
+    height: 38px;
+  }
+
+  .seat.has-video .seat-media {
+    width: 60px;
+    height: auto;
+  }
+
+  .seat-avatar {
+    width: 32px;
+    height: 32px;
+    font-size: 1rem;
+    box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--player);
+  }
+
+  .seat-info {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    font-size: 0.85rem;
+  }
+
+  .seat-meta,
+  .seat-turn {
+    display: none;
+  }
+}

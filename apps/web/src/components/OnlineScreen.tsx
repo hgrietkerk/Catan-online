@@ -1,10 +1,12 @@
 import type { Action, PlayerId, PlayerView } from '@catan-online/engine';
 import {
   BOT_LEVEL_OPTIONS,
+  BOT_SPEED_OPTIONS,
   MAX_PLAYERS,
   MIN_PLAYERS,
   TURN_SECONDS_OPTIONS,
   type BotLevelSetting,
+  type BotSpeedSetting,
   type RoomInfo,
 } from '@catan-online/protocol';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -19,6 +21,7 @@ import { HouseRules } from './HouseRules';
 import { GameTable } from './GameTable';
 import { PlayerDot } from './Panels';
 import type { SocialProps } from './SocialLayer';
+import type { SeatMedia } from './TableSeats';
 
 /** Na zoveel ms zonder zet mag je iemand porren (de server controleert dit ook). */
 const POKE_AFTER_MS = 15_000;
@@ -126,6 +129,12 @@ const BOT_LEVEL_LABEL: Record<BotLevelSetting, string> = {
   easy: 'Makkelijk',
   normal: 'Normaal',
   hard: 'Moeilijk',
+};
+
+const BOT_SPEED_LABEL: Record<BotSpeedSetting, string> = {
+  fast: 'Snel',
+  normal: 'Normaal',
+  slow: 'Rustig',
 };
 
 const BOT_LEVEL_HELP: Record<BotLevelSetting, string> = {
@@ -258,8 +267,31 @@ function Lobby({ snapshot, room, client, call, onLeave }: ScreenProps) {
               )}
             </label>
           )}
+          {(me?.isHost || room.players.some((p) => p.bot)) && (
+            <label className="field-inline">
+              Tempo van de bots
+              {me?.isHost ? (
+                <select
+                  aria-label="Tempo van de bots"
+                  value={room.settings.botSpeed}
+                  onChange={(e) => client.updateSettings({ botSpeed: e.target.value as BotSpeedSetting })}
+                >
+                  {BOT_SPEED_OPTIONS.map((sp) => (
+                    <option key={sp} value={sp}>
+                      {BOT_SPEED_LABEL[sp]}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <strong>{BOT_SPEED_LABEL[room.settings.botSpeed]}</strong>
+              )}
+            </label>
+          )}
           {room.players.some((p) => p.bot) && (
-            <p className="muted small">{BOT_LEVEL_HELP[room.settings.botLevel]}</p>
+            <p className="muted small">
+              {BOT_LEVEL_HELP[room.settings.botLevel]} Wat bots en andere spelers doen, zie je bovenaan het bord en onder
+              "Sinds jouw vorige beurt".
+            </p>
           )}
           <p className="muted small">Bij de start worden de beurtvolgorde en de kleuren geloot.</p>
         </div>
@@ -380,6 +412,23 @@ function OnlineGame({ snapshot, room, client, call, onLeave, onPause }: ScreenPr
     speaking: new Set(room.players.filter((p) => call.state.speaking.has(p.key) && !mutedNames.has(p.name)).map((p) => p.id)),
   };
 
+  // Rondom het bord: camera en spraak per speler.
+  const media: (SeatMedia | null)[] = [];
+  for (const p of room.players) {
+    media[p.id] = {
+      inCall: Boolean(p.call),
+      cam: Boolean(p.call?.cam),
+      mic: p.call?.mic ?? false,
+      speaking: call.state.speaking.has(p.key) && !mutedNames.has(p.name),
+      stream: p.id === me ? null : (call.state.peers.find((peer) => peer.key === p.key)?.stream ?? null),
+    };
+  }
+  const table = {
+    media,
+    self: me !== null ? (media[me] ?? null) : null,
+    selfStream: call.state.cam ? call.state.local : null,
+  };
+
   return (
     <GameTable
       view={view}
@@ -428,11 +477,12 @@ function OnlineGame({ snapshot, room, client, call, onLeave, onPause }: ScreenPr
       }
       sideExtra={
         <>
-          <CallPanel call={call} room={room} muted={mutedNames} />
+          <CallPanel call={call} room={room} muted={mutedNames} showVideos={false} />
           <Chat messages={snapshot.chat} onSend={(t) => client.sendChat(t)} muted={mutedNames} />
         </>
       }
       social={social}
+      table={table}
       gameOverActions={<Rematch room={room} client={client} onLeave={onLeave} />}
     />
   );

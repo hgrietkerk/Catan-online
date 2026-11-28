@@ -2,6 +2,7 @@ import type { RoomInfo } from '@catan-online/protocol';
 import { useEffect, useRef } from 'react';
 import type { CallControls } from '../online/useCall';
 import { PlayerDot } from './Panels';
+import { StreamVideo } from './StreamVideo';
 
 interface Props {
   call: CallControls;
@@ -10,6 +11,8 @@ interface Props {
   muted?: Set<string>;
   /** In de lobby hebben spelers nog geen kleur. */
   colors?: boolean;
+  /** Beeld in het paneel tonen (in het spel staat het beeld rondom het bord). */
+  showVideos?: boolean;
 }
 
 const STATE_LABEL: Partial<Record<RTCPeerConnectionState, string>> = {
@@ -20,7 +23,7 @@ const STATE_LABEL: Partial<Record<RTCPeerConnectionState, string>> = {
 };
 
 /** Spraak en video: meedoen, microfoon, camera, volume per speler en (als er camera's aan staan) beeld. */
-export function CallPanel({ call, room, muted, colors = true }: Props) {
+export function CallPanel({ call, room, muted, colors = true, showVideos = true }: Props) {
   const { state } = call;
   const me = room.players.find((p) => p.id === room.you);
   const others = room.players.filter((p) => p.id !== room.you && !p.bot);
@@ -63,11 +66,11 @@ export function CallPanel({ call, room, muted, colors = true }: Props) {
               Ophangen
             </button>
           </div>
-          {tiles.length > 0 && (
+          {showVideos && tiles.length > 0 && (
             <div className="video-grid">
               {tiles.map((t) => (
                 <figure key={t.key} className={`video-tile${state.speaking.has(t.key) ? ' speaking' : ''}${t.mine ? ' mine' : ''}`}>
-                  <Video stream={t.stream} />
+                  <StreamVideo stream={t.stream} mirror={t.mine} />
                   <figcaption>
                     {colors && <PlayerDot player={t.id} />} {t.name}
                   </figcaption>
@@ -115,14 +118,6 @@ export function CallPanel({ call, room, muted, colors = true }: Props) {
       )}
     </section>
   );
-}
-
-function Video({ stream }: { stream: MediaStream }) {
-  const ref = useRef<HTMLVideoElement>(null);
-  useEffect(() => {
-    if (ref.current && ref.current.srcObject !== stream) ref.current.srcObject = stream;
-  }, [stream]);
-  return <video ref={ref} autoPlay playsInline muted />;
 }
 
 function Audio({ stream, volume }: { stream: MediaStream; volume: number }) {

@@ -46,7 +46,7 @@ describe('lobby: instellingen en bots', () => {
   it('de host stelt de beurttijd in en voegt bots toe of verwijdert ze', () => {
     const { conns, send } = setup({ humans: 2, bots: 2, turnSeconds: 90 });
     const room = conns[1]!.last('room')!.room;
-    expect(room.settings).toEqual({ turnSeconds: 90, victoryPoints: 10, discardLimit: 7, friendlyRobber: false, botLevel: 'normal', chatFilter: true });
+    expect(room.settings).toEqual({ turnSeconds: 90, victoryPoints: 10, discardLimit: 7, friendlyRobber: false, botLevel: 'normal', botSpeed: 'normal', chatFilter: true });
     expect(room.players.map((p) => [p.name, p.bot])).toEqual([
       ['Anna', false],
       ['Bram', false],
@@ -62,7 +62,7 @@ describe('lobby: instellingen en bots', () => {
   it('huisregels gaan mee in het spel', () => {
     const { conns, send, room } = setup({ humans: 2 });
     send(conns[0]!, { type: 'settings', settings: { victoryPoints: 12, discardLimit: 9, friendlyRobber: true } });
-    expect(conns[1]!.last('room')!.room.settings).toEqual({ turnSeconds: 60, victoryPoints: 12, discardLimit: 9, friendlyRobber: true, botLevel: 'normal', chatFilter: true });
+    expect(conns[1]!.last('room')!.room.settings).toEqual({ turnSeconds: 60, victoryPoints: 12, discardLimit: 9, friendlyRobber: true, botLevel: 'normal', botSpeed: 'normal', chatFilter: true });
     send(conns[0]!, { type: 'start' });
     expect(room().game!.config).toMatchObject({ victoryPointsToWin: 12, discardLimit: 9, friendlyRobber: true });
     expect(conns[1]!.last('game')!.view.config).toMatchObject({ victoryPointsToWin: 12, friendlyRobber: true });

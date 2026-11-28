@@ -12,6 +12,7 @@ import { DEV_CARD_HELP, DEV_CARD_LABEL, formatResources, PLAYER_COLORS, RESOURCE
 import type { BuildMode } from './ActionPanel';
 import { DevCardIcon, PieceIcon, ResourceBadge } from './BoardIcons';
 import { has } from './Panels';
+import { StreamVideo } from './StreamVideo';
 
 interface Props {
   view: PlayerView;
@@ -21,6 +22,10 @@ interface Props {
   mode: BuildMode;
   setMode: (mode: BuildMode) => void;
   dispatch: (player: PlayerId, action: Action) => boolean;
+  /** Je eigen camerabeeld (online, als je camera aan staat). */
+  selfStream?: MediaStream | null;
+  /** Je praat nu (spraak). */
+  speaking?: boolean;
 }
 
 const DEV_ORDER: DevCardType[] = ['knight', 'roadBuilding', 'yearOfPlenty', 'monopoly', 'victoryPoint'];
@@ -38,7 +43,7 @@ const DEV_SHORT: Record<DevCardType, string> = {
  * Balk onder het bord met je eigen kaarten, je punten, de bouwknoppen (met
  * hoeveel stukken je nog hebt) en "Beurt beëindigen".
  */
-export function PlayerDock({ view, me, names, legal, mode, setMode, dispatch }: Props) {
+export function PlayerDock({ view, me, names, legal, mode, setMode, dispatch, selfStream, speaking }: Props) {
   const own = view.me;
   const pub = view.players[me];
   if (!own || !pub) return null;
@@ -64,11 +69,21 @@ export function PlayerDock({ view, me, names, legal, mode, setMode, dispatch }: 
 
   return (
     <section className="dock" aria-label={`Kaarten en bouwen van ${names[me]}`} style={{ ['--player' as string]: color }}>
-      <div className="dock-me" title="Jouw punten, inclusief verborgen overwinningspunten">
-        <span className="dock-avatar">
-          {own.totalPoints}
-          <span className="visually-hidden"> punten</span>
-        </span>
+      <div className={`dock-me${speaking ? ' speaking' : ''}`} title="Jouw punten, inclusief verborgen overwinningspunten">
+        {selfStream ? (
+          <span className="dock-self">
+            <StreamVideo stream={selfStream} mirror />
+            <span className="dock-self-points">
+              {own.totalPoints}
+              <span className="visually-hidden"> punten</span>
+            </span>
+          </span>
+        ) : (
+          <span className="dock-avatar">
+            {own.totalPoints}
+            <span className="visually-hidden"> punten</span>
+          </span>
+        )}
         <span className="dock-name">{names[me]}</span>
       </div>
 

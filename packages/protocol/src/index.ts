@@ -39,6 +39,9 @@ export const VICTORY_POINT_OPTIONS: readonly number[] = [8, 10, 12, 15];
 export const DISCARD_LIMIT_OPTIONS: readonly number[] = [7, 9];
 export type BotLevelSetting = 'easy' | 'normal' | 'hard';
 export const BOT_LEVEL_OPTIONS: readonly BotLevelSetting[] = ['easy', 'normal', 'hard'];
+/** Tempo van de bots (en de invaller voor een afwezige speler). */
+export type BotSpeedSetting = 'fast' | 'normal' | 'slow';
+export const BOT_SPEED_OPTIONS: readonly BotSpeedSetting[] = ['fast', 'normal', 'slow'];
 
 /** Instellingen van een kamer (gekozen door de host in de lobby). */
 export interface RoomSettings {
@@ -49,6 +52,8 @@ export interface RoomSettings {
   friendlyRobber: boolean;
   /** Speelsterkte van de bots in deze kamer. */
   botLevel: BotLevelSetting;
+  /** Hoe snel de bots spelen. */
+  botSpeed: BotSpeedSetting;
   /** Scheldwoorden in de chat vervangen door sterretjes. */
   chatFilter: boolean;
 }
@@ -59,6 +64,7 @@ export const DEFAULT_SETTINGS: RoomSettings = {
   discardLimit: 7,
   friendlyRobber: false,
   botLevel: 'normal',
+  botSpeed: 'normal',
   chatFilter: true,
 };
 
@@ -87,6 +93,10 @@ export function cleanSettings(value: unknown): Partial<RoomSettings> | null {
       case 'friendlyRobber':
         if (typeof v !== 'boolean') return null;
         result.friendlyRobber = v;
+        break;
+      case 'botSpeed':
+        if (!BOT_SPEED_OPTIONS.includes(v as BotSpeedSetting)) return null;
+        result.botSpeed = v as BotSpeedSetting;
         break;
       case 'chatFilter':
         if (typeof v !== 'boolean') return null;
