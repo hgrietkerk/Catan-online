@@ -4,18 +4,20 @@ import { STANDARD_GRAPH as graph, TERRAIN_RESOURCE, type GameState, type PortTyp
 export type BoardData = Pick<GameState, 'board' | 'robber' | 'vertices' | 'edges'>;
 import { memo } from 'react';
 import { PLAYER_COLORS, RESOURCE_ICON, RESOURCE_LABEL, TERRAIN_LABEL } from '../game/labels';
-import { patternId, TerrainDefs } from './TerrainPatterns';
+import { ResourceIcon, TerrainIcon } from './BoardIcons';
+import { patternId, TERRAIN_BASE, TerrainDefs } from './TerrainPatterns';
 
 /** Pixels per bordeenheid (straal van een zeshoek). */
 const S = 60;
 
-const TERRAIN_PATTERN: Record<Terrain, string> = {
-  forest: '🌲',
-  hills: '🧱',
-  pasture: '🐑',
-  fields: '🌾',
-  mountains: '⛰️',
-  desert: '🏜️',
+/** Donkere rand per terrein (afgeschuinde tegel). */
+const TERRAIN_EDGE: Record<Terrain, string> = {
+  forest: '#1d4a2a',
+  hills: '#8a3d1e',
+  pasture: '#5b8f3f',
+  fields: '#a8801c',
+  mountains: '#5a5f68',
+  desert: '#b5a06a',
 };
 
 export interface Highlights {
@@ -66,10 +68,13 @@ export const Board = memo(function Board({ state, highlights, onVertex, onEdge, 
       aria-label="Speelbord"
     >
       <TerrainDefs />
-      <rect x={bounds.x} y={bounds.y} width={bounds.w} height={bounds.h} className="sea" rx={S * 0.6} />
-      <rect x={bounds.x} y={bounds.y} width={bounds.w} height={bounds.h} fill="url(#sea-waves)" rx={S * 0.6} />
 
-      {/* Zandstrand rond het eiland */}
+      {/* Branding en zandstrand rond het eiland (de zee zelf is de achtergrond van de pagina) */}
+      <g className="foam" aria-hidden>
+        {hexPoints.map((points, i) => (
+          <polygon key={i} points={points} />
+        ))}
+      </g>
       <g className="coast" aria-hidden>
         {hexPoints.map((points, i) => (
           <polygon key={i} points={points} />
@@ -91,10 +96,15 @@ export const Board = memo(function Board({ state, highlights, onVertex, onEdge, 
             <title>{title}</title>
             <line x1={a.x * S} y1={a.y * S} x2={cx} y2={cy} className="pier" />
             <line x1={b.x * S} y1={b.y * S} x2={cx} y2={cy} className="pier" />
+            <circle cx={cx} cy={cy + 2} r={S * 0.36} className="port-shadow" />
             <circle cx={cx} cy={cy} r={S * 0.36} className="port-disc" />
-            <text x={cx} y={cy - S * 0.04} className="port-icon">
-              {icon}
-            </text>
+            {port.type === 'generic' ? (
+              <text x={cx} y={cy - S * 0.06} className="port-icon">
+                {icon}
+              </text>
+            ) : (
+              <ResourceIcon resource={port.type} x={cx} y={cy - S * 0.08} size={S * 0.36} />
+            )}
             <text x={cx} y={cy + S * 0.24} className="port-ratio">
               {ratio}
             </text>
@@ -121,23 +131,27 @@ export const Board = memo(function Board({ state, highlights, onVertex, onEdge, 
               {TERRAIN_LABEL[tile.terrain]}
               {tile.number ? ` (${tile.number})` : ''}
             </title>
-            <polygon points={points} fill={`url(#${patternId(tile.terrain)})`} className="hex-tile" />
-            <polygon points={points} className="hex-bevel" />
-            <text x={cx} y={cy - S * 0.5} className="terrain-icon">
-              {TERRAIN_PATTERN[tile.terrain]}
-            </text>
+            {/* Losse tegel: iets kleiner dan het rooster, zodat er zandvoegen ontstaan */}
+            <g transform={`translate(${cx} ${cy}) scale(0.93) translate(${-cx} ${-cy})`}>
+              <polygon points={points} fill={`url(#${patternId(tile.terrain)})`} className="hex-tile" />
+              <polygon points={points} fill={TERRAIN_BASE[tile.terrain]} className="hex-soften" />
+              <polygon points={points} className="hex-bevel" />
+              <polygon points={points} className="hex-edge" stroke={TERRAIN_EDGE[tile.terrain]} />
+            </g>
+            <TerrainIcon terrain={tile.terrain} x={cx} y={cy - S * 0.42} size={S * 0.42} />
             {tile.number !== null && (
               <g className="token">
-                <circle cx={cx} cy={cy + S * 0.08} r={S * 0.33} className="token-disc" />
-                <text x={cx} y={cy + S * 0.12} className={`token-number${red ? ' red' : ''}`}>
+                <rect x={cx - S * 0.27} y={cy - S * 0.12 + 2.5} width={S * 0.54} height={S * 0.5} rx={S * 0.1} className="token-shadow" />
+                <rect x={cx - S * 0.27} y={cy - S * 0.12} width={S * 0.54} height={S * 0.5} rx={S * 0.1} className="token-disc" />
+                <text x={cx} y={cy + S * 0.09} className={`token-number${red ? ' red' : ''}`}>
                   {tile.number}
                 </text>
                 {Array.from({ length: pips(tile.number) }, (_, i) => (
                   <circle
                     key={i}
-                    cx={cx + (i - (pips(tile.number!) - 1) / 2) * S * 0.075}
-                    cy={cy + S * 0.3}
-                    r={S * 0.025}
+                    cx={cx + (i - (pips(tile.number!) - 1) / 2) * S * 0.07}
+                    cy={cy + S * 0.28}
+                    r={S * 0.024}
                     className={`pip${red ? ' red' : ''}`}
                   />
                 ))}
@@ -203,14 +217,29 @@ export const Board = memo(function Board({ state, highlights, onVertex, onEdge, 
         const px = x * S;
         const py = y * S;
         const k = S * 0.2;
-        const d =
-          b.kind === 'settlement'
-            ? `M ${px - k} ${py + k * 0.8} V ${py - k * 0.2} L ${px} ${py - k} L ${px + k} ${py - k * 0.2} V ${py + k * 0.8} Z`
-            : `M ${px - k * 1.4} ${py + k} V ${py - k * 0.1} L ${px - k * 0.8} ${py - k * 0.7} L ${px - k * 0.2} ${py - k * 0.1} V ${py - k * 0.6} H ${px + k * 1.4} V ${py + k} Z`;
+        const color = PLAYER_COLORS[b.owner];
         return (
-          <path key={`${v}-${b.kind}-${b.owner}`} d={d} fill={PLAYER_COLORS[b.owner]} className="building">
+          <g key={`${v}-${b.kind}-${b.owner}`} className="building">
             <title>{b.kind === 'settlement' ? 'Dorp' : 'Stad'}</title>
-          </path>
+            <ellipse cx={px} cy={py + k * 0.95} rx={k * (b.kind === 'city' ? 1.6 : 1.1)} ry={k * 0.28} className="building-shadow" />
+            {b.kind === 'settlement' ? (
+              <>
+                <rect x={px - k * 0.85} y={py - k * 0.15} width={k * 1.7} height={k} fill={color} className="building-body" />
+                <polygon points={`${px - k * 1.1},${py - k * 0.1} ${px},${py - k * 1.05} ${px + k * 1.1},${py - k * 0.1}`} fill={color} className="building-roof" />
+                <polygon points={`${px},${py - k * 1.05} ${px + k * 1.1},${py - k * 0.1} ${px},${py - k * 0.1}`} className="building-shade" />
+                <rect x={px - k * 0.22} y={py + k * 0.3} width={k * 0.44} height={k * 0.55} rx={k * 0.08} className="building-door" />
+              </>
+            ) : (
+              <>
+                <rect x={px - k * 1.45} y={py - k * 0.25} width={k * 1.6} height={k * 1.15} fill={color} className="building-body" />
+                <polygon points={`${px - k * 1.65},${py - k * 0.2} ${px - k * 0.65},${py - k * 1.05} ${px + k * 0.35},${py - k * 0.2}`} fill={color} className="building-roof" />
+                <rect x={px + k * 0.05} y={py - k * 1.15} width={k * 1.3} height={k * 2.05} fill={color} className="building-body" />
+                <rect x={px + k * 0.05} y={py - k * 1.15} width={k * 0.55} height={k * 2.05} className="building-shade" />
+                <rect x={px - k * 1.0} y={py + k * 0.25} width={k * 0.42} height={k * 0.65} rx={k * 0.08} className="building-door" />
+                <rect x={px + k * 0.55} y={py - k * 0.75} width={k * 0.4} height={k * 0.4} rx={k * 0.06} className="building-window" />
+              </>
+            )}
+          </g>
         );
       })}
 
