@@ -5,6 +5,7 @@ import type { LogEntry } from '../game/useHotseatGame';
 import { ActionPanel, type BuildMode, type Responder } from './ActionPanel';
 import { Board, type Highlights } from './Board';
 import { DiceStats } from './DiceStats';
+import { TurnClock } from './TurnClock';
 import { BankInfo, Hand, Log, PlayerDot, PlayerList } from './Panels';
 
 export interface GameTableProps {
@@ -19,6 +20,11 @@ export interface GameTableProps {
   responders: Responder[];
   online?: boolean;
   connected?: boolean[];
+  bots?: boolean[];
+  autopilot?: boolean[];
+  /** Online: aftelklok (lokale tijd) en de totale beurttijd in seconden. */
+  timer?: { deadline: number; waitingFor: PlayerId[] } | null;
+  turnSeconds?: number | null;
   /** Vervangt actiepaneel en hand (bijv. "geef het apparaat door"). */
   cover?: ReactNode;
   /** Meldingen boven het actiepaneel (fouten, verbindingsstatus). */
@@ -78,6 +84,9 @@ export function GameTable(props: GameTableProps) {
 
         <aside className="side">
           {props.banner}
+          {props.timer && props.turnSeconds && view.phase !== 'gameOver' && (
+            <TurnClock timer={props.timer} names={names} me={me} total={props.turnSeconds} />
+          )}
           {cover}
           {!cover && me !== null && view.phase !== 'gameOver' && (
             <>
@@ -107,7 +116,14 @@ export function GameTable(props: GameTableProps) {
               <p className="hint">Je kijkt mee als toeschouwer.</p>
             </section>
           )}
-          <PlayerList view={view} names={names} connected={props.connected} you={props.online ? me : undefined} />
+          <PlayerList
+            view={view}
+            names={names}
+            connected={props.connected}
+            you={props.online ? me : undefined}
+            bots={props.bots}
+            autopilot={props.autopilot}
+          />
           {props.sideExtra}
           <DiceStats rolls={props.rolls} />
           <Log entries={props.log} />

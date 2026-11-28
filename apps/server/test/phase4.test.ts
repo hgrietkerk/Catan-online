@@ -1,0 +1,244 @@
+import { chooseBotAction, createRandom, mustDiscard, type GameState } from '@catan-online/engine';
+import type { ClientMessage, ServerMessage } from '@catan-online/protocol';
+import { describe, expect, it } from 'vitest';
+import { RoomManager, waitingFor, type Connection } from '../src/rooms.js';
+import { MemoryStore } from '../src/store.js';
+
+type Msg<T extends ServerMessage['type']> = Extract<ServerMessage, { type: T }>;
+
+let nextId = 1;
+class FakeConn implements Connection {
+  readonly id = nextId++;
+  messages: ServerMessage[] = [];
+  closed = false;
+  send(m: ServerMessage) {
+    this.messages.push(JSON.parse(JSON.stringify(m)));
+  }
+  close() {
+    this.closed = true;
+  }
+  last<T extends ServerMessage['type']>(type: T): Msg<T> | undefined {
+    return this.messages.filter((m): m is Msg<T> => m.type === type).at(-1);
+  }
+}
+
+/** Klok die we zelf vooruit zetten. */
+function clock(start = 1_000_000) {
+  const c = { now: start, advance: (ms: number) => (c.now += ms) };
+  return c;
+}
+
+function setup({ humans = 2, bots = 0, turnSeconds = 60 as number | null, store = new MemoryStore(), time = clock() } = {}) {
+  const manager = new RoomManager({ now: () => time.now, store, botDelayMs: 0, autopilotGraceMs: 30_000 });
+  const conns = Array.from({ length: humans }, () => new FakeConn());
+  const send = (c: FakeConn, m: ClientMessage) => manager.handle(c, m);
+  send(conns[0]!, { type: 'create', name: 'Anna' });
+  const code = conns[0]!.last('welcome')!.code;
+  conns.slice(1).forEach((c, i) => send(c, { type: 'join', code, name: ['Bram', 'Cem', 'Dewi'][i]! }));
+  for (let i = 0; i < bots; i++) send(conns[0]!, { type: 'addBot' });
+  send(conns[0]!, { type: 'settings', turnSeconds });
+  return { manager, conns, send, code, store, time, room: () => manager.rooms.get(code)! };
+}
+
+const connFor = (conns: FakeConn[], id: number) => conns.find((c) => c.last('room')!.room.you === id);
+
+describe('lobby: instellingen en bots', () => {
+  it('de host stelt de beurttijd in en voegt bots toe of verwijdert ze', () => {
+    const { conns, send } = setup({ humans: 2, bots: 2, turnSeconds: 90 });
+    const room = conns[1]!.last('room')!.room;
+    expect(room.settings).toEqual({ turnSeconds: 90 });
+    expect(room.players.map((p) => [p.name, p.bot])).toEqual([
+      ['Anna', false],
+      ['Bram', false],
+      ['Bot Ada', true],
+      ['Bot Bo', true],
+    ]);
+    send(conns[0]!, { type: 'addBot' });
+    expect(conns[0]!.last('error')!.code).toBe('ROOM_FULL');
+    send(conns[0]!, { type: 'removePlayer', player: 2 });
+    expect(conns[0]!.last('room')!.room.players.map((p) => p.name)).toEqual(['Anna', 'Bram', 'Bot Bo']);
+  });
+
+  it('alleen de host, en alleen in de lobby', () => {
+    const { conns, send } = setup({ humans: 2 });
+    send(conns[1]!, { type: 'addBot' });
+    expect(conns[1]!.last('error')!.code).toBe('NOT_HOST');
+    send(conns[0]!, { type: 'removePlayer', player: 0 });
+    expect(conns[0]!.last('error')!.code).toBe('INVALID_SETTINGS');
+    send(conns[0]!, { type: 'start' });
+    send(conns[0]!, { type: 'settings', turnSeconds: 180 });
+    expect(conns[0]!.last('error')!.code).toBe('ALREADY_STARTED');
+  });
+
+  it('een verwijderde speler krijgt bericht en is zijn plek kwijt', () => {
+    const { conns, send } = setup({ humans: 3 });
+    send(conns[0]!, { type: 'removePlayer', player: 2 });
+    expect(conns[2]!.last('error')!.code).toBe('REMOVED');
+    expect(conns[0]!.last('room')!.room.players).toHaveLength(2);
+  });
+
+  it('bots tellen mee voor het minimum, en de kamer verdwijnt als de laatste mens vertrekt', () => {
+    const { manager, conns, send, code } = setup({ humans: 1, bots: 1 });
+    send(conns[0]!, { type: 'leave' });
+    expect(manager.rooms.has(code)).toBe(false);
+  });
+});
+
+describe('beurttimer', () => {
+  it('na het verstrijken volgt een standaardactie; twee keer = automatische piloot', () => {
+    const { manager, conns, send, time, room } = setup({ humans: 2, turnSeconds: 60 });
+    send(conns[0]!, { type: 'start' });
+    const game = () => room().game!;
+    const first = game().currentPlayer;
+    const timer = connFor(conns, first)!.last('game')!.timer!;
+    expect(timer.deadline - timer.serverTime).toBe(60_000);
+    expect(timer.waitingFor).toEqual([first]);
+
+    time.advance(59_000);
+    manager.tick();
+    expect(game().phase).toBe('setupSettlement'); // nog niet verlopen
+
+    time.advance(2_000);
+    manager.tick(); // verlopen: de bot plaatst het dorp
+    expect(game().phase).toBe('setupRoad');
+    expect(room().members.find((m) => m.id === first)!.timeouts).toBe(1);
+
+    time.advance(61_000);
+    manager.tick(); // tweede keer: weg plaatsen + automatische piloot aan
+    const info = conns[0]!.last('room')!.room.players.find((p) => p.id === first)!;
+    expect(info.autopilot).toBe(true);
+
+    // "Ik speel zelf weer"
+    send(connFor(conns, first)!, { type: 'back' });
+    expect(conns[0]!.last('room')!.room.players.find((p) => p.id === first)!.autopilot).toBe(false);
+  });
+
+  it('in de hoofdfase: open aanbod intrekken en beurt beëindigen', () => {
+    const { manager, conns, send, time, room } = setup({ humans: 2, turnSeconds: 60 });
+    send(conns[0]!, { type: 'start' });
+    // Opbouw snel afronden met de bot als hulp.
+    const random = createRandom(1);
+    while (room().game!.phase.startsWith('setup')) {
+      const g = room().game!;
+      send(connFor(conns, g.currentPlayer)!, { type: 'action', seq: 1, action: chooseBotAction(g, g.currentPlayer, random)! });
+    }
+    const current = room().game!.currentPlayer;
+    send(connFor(conns, current)!, { type: 'action', seq: 2, action: { type: 'rollDice' } });
+    // Bij een 7 eerst de rover afhandelen tot we in de hoofdfase zijn.
+    while (room().game!.phase !== 'main') {
+      const g = room().game!;
+      const p = g.players.find((pl) => mustDiscard(g, pl.id) > 0)?.id ?? g.currentPlayer;
+      send(connFor(conns, p)!, { type: 'action', seq: 3, action: chooseBotAction(g, p, random)! });
+    }
+    time.advance(60_001);
+    manager.tick();
+    expect(room().game!.currentPlayer).not.toBe(current);
+    expect(room().game!.phase).toBe('roll');
+  });
+
+  it('zonder limiet is er geen timer', () => {
+    const { conns, send } = setup({ humans: 2, turnSeconds: null });
+    send(conns[0]!, { type: 'start' });
+    expect(conns[0]!.last('game')!.timer).toBeNull();
+  });
+});
+
+describe('automatische piloot', () => {
+  it('neemt het over van wie wegvalt (na de wachttijd) en geeft de controle terug', () => {
+    const { manager, conns, send, time, room } = setup({ humans: 2, turnSeconds: null });
+    send(conns[0]!, { type: 'start' });
+    const first = room().game!.currentPlayer;
+    const away = connFor(conns, first)!;
+    const token = away.last('welcome')!.token!;
+    manager.disconnect(away);
+
+    time.advance(10_000);
+    manager.tick();
+    expect(room().game!.phase).toBe('setupSettlement'); // nog binnen de wachttijd
+
+    time.advance(25_000);
+    manager.tick();
+    expect(room().game!.phase).toBe('setupRoad'); // de bot speelt
+    const other = conns.find((c) => c !== away)!;
+    expect(other.last('room')!.room.players.find((p) => p.id === first)!.autopilot).toBe(true);
+
+    const back = new FakeConn();
+    send(back, { type: 'resume', code: room().code, token });
+    manager.tick();
+    expect(back.last('room')!.room.players.find((p) => p.id === first)!.autopilot).toBe(false);
+  });
+
+  it('pauzeert als er geen mens meer verbonden is', () => {
+    const { manager, conns, send, time, room } = setup({ humans: 1, bots: 1, turnSeconds: 60 });
+    send(conns[0]!, { type: 'start' });
+    manager.disconnect(conns[0]!);
+    const version = room().game!.version;
+    for (let i = 0; i < 20; i++) {
+      time.advance(70_000);
+      manager.tick();
+    }
+    expect(room().game!.version).toBe(version);
+  });
+
+  it('één mens en drie bots spelen een heel spel uit', () => {
+    const { manager, conns, send, time, room } = setup({ humans: 1, bots: 3, turnSeconds: 120 });
+    send(conns[0]!, { type: 'start' });
+    const me = conns[0]!.last('room')!.room.you!;
+    const random = createRandom(7);
+    for (let step = 0; step < 20_000 && room().status === 'playing'; step++) {
+      const g = room().game!;
+      if (waitingFor(g).includes(me)) {
+        const action = chooseBotAction(g, me, random);
+        if (action) send(conns[0]!, { type: 'action', seq: step, action });
+      }
+      time.advance(1000);
+      manager.tick();
+    }
+    expect(room().status).toBe('finished');
+    expect(conns[0]!.last('game')!.view.winner).not.toBeNull();
+    expect(conns[0]!.messages.filter((m) => m.type === 'rejected')).toEqual([]);
+  });
+});
+
+describe('opslag en herstel', () => {
+  it('een nieuwe server herstelt kamers; spelers hervatten met hun token en spelen verder', () => {
+    const store = new MemoryStore();
+    const time = clock();
+    const first = setup({ humans: 2, store, time });
+    first.send(first.conns[0]!, { type: 'chat', text: 'hallo' });
+    first.send(first.conns[0]!, { type: 'start' });
+    const g = first.room().game!;
+    const actor = connFor(first.conns, g.currentPlayer)!;
+    const action = actor.last('game')!.legal[0]!;
+    first.send(actor, { type: 'action', seq: 1, action });
+    const tokens = first.conns.map((c) => c.last('welcome')!.token!);
+    const before = structuredClone(first.room().game!) as GameState;
+
+    // "Herstart": nieuwe manager met dezelfde opslag.
+    const second = new RoomManager({ now: () => time.now, store, botDelayMs: 0 });
+    return store.load().then((loaded) => {
+      expect(second.restore(loaded)).toBe(1);
+      const room = second.rooms.get(first.code)!;
+      expect(room.game).toEqual(before);
+      expect(room.events).toEqual(first.room().events);
+      expect(room.settings).toEqual({ turnSeconds: 60 });
+
+      const conn = new FakeConn();
+      second.handle(conn, { type: 'resume', code: first.code, token: tokens[0]! });
+      expect(conn.last('welcome')!.token).toBe(tokens[0]);
+      expect(conn.last('events')!.events.length).toBeGreaterThan(0);
+      expect(conn.last('chat')!.messages.map((m) => m.text)).toEqual(['hallo']);
+      expect(conn.last('game')!.view.vertices.filter(Boolean)).toHaveLength(1);
+
+      // Het actielog bevat de actie, zodat het spel opnieuw af te spelen is.
+      expect(store.actions(first.code)).toEqual([{ seq: 1, player: g.currentPlayer, action }]);
+    });
+  });
+
+  it('verwijderde kamers verdwijnen ook uit de opslag', async () => {
+    const store = new MemoryStore();
+    const { conns, send } = setup({ humans: 1, store });
+    send(conns[0]!, { type: 'leave' });
+    expect(await store.load()).toEqual([]);
+  });
+});

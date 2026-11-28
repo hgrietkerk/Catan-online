@@ -15,9 +15,12 @@ interface PlayerListProps {
   connected?: boolean[];
   /** Online: jouw eigen speler-id. */
   you?: PlayerId | null;
+  /** Online: computerspelers en spelers voor wie de bot tijdelijk speelt. */
+  bots?: boolean[];
+  autopilot?: boolean[];
 }
 
-export function PlayerList({ view, names, connected, you }: PlayerListProps) {
+export function PlayerList({ view, names, connected, you, bots, autopilot }: PlayerListProps) {
   return (
     <ul className="player-list">
       {view.players.map((p) => {
@@ -29,7 +32,9 @@ export function PlayerList({ view, names, connected, you }: PlayerListProps) {
               <PlayerDot player={p.id} />
               <strong>{names[p.id]}</strong>
               {you === p.id && <span className="muted small">(jij)</span>}
-              {offline && <span className="offline small">offline</span>}
+              {bots?.[p.id] && <span className="badge muted-badge">bot</span>}
+              {autopilot?.[p.id] && <span className="badge muted-badge" title="De bot speelt tijdelijk voor deze speler">bot speelt</span>}
+              {offline && !autopilot?.[p.id] && <span className="offline small">offline</span>}
               <span className="points" title="Zichtbare punten">
                 {p.publicPoints} ★
               </span>

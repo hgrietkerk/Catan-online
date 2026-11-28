@@ -8,7 +8,7 @@ Het hele spel draait als **één Railway-service**: een Node-server die de web-a
 | [`railway.json`](../railway.json) | Vertelt Railway de Dockerfile te gebruiken, het startcommando, de healthcheck op `/health` en herstart bij een crash. |
 | [`apps/web/railway.json`](../apps/web/railway.json) | Dezelfde configuratie. Railway herkent de repository als monorepo en maakt dan een service `@catan-online/web` die zijn configuratie in `apps/web/` zoekt; dit bestand zorgt dat die service tóch de Dockerfile met de spelserver bouwt. |
 
-Er zijn **geen omgevingsvariabelen nodig**: Railway geeft zelf `PORT` door en de server luistert daarop.
+Zonder extra instellingen werkt alles; Railway geeft zelf `PORT` door en de server luistert daarop. Voeg wel een **Postgres-database** toe (zie hieronder), anders gaan lopende spellen verloren bij elke nieuwe uitrol.
 
 ## Eenmalig instellen
 
@@ -20,10 +20,20 @@ Er zijn **geen omgevingsvariabelen nodig**: Railway geeft zelf `PORT` door en de
 
 Controle: `https://<jouw-domein>/health` geeft iets als `{"ok":true,"uptime":42,"rooms":1,"connections":3}`.
 
+## Postgres toevoegen (aanbevolen)
+
+Met een database overleven kamers en lopende spellen een herstart of nieuwe uitrol: de server slaat na elke zet de spelstatus, de events (voor het logboek) en het actielog op, en zet bij het opstarten alles terug. Spelers verbinden automatisch opnieuw en spelen verder.
+
+1. Klik in het project op **+ New** (of `Ctrl/Cmd + K`) en kies **Database → PostgreSQL**.
+2. Open de spelservice → **Variables** → **New Variable**: naam `DATABASE_URL`, waarde `${{Postgres.DATABASE_URL}}` (gebruik de naam van je database-service als die anders heet). Dit is een verwijzing; Railway vult de echte verbindingsgegevens in.
+3. Railway rolt de service opnieuw uit. In de deploy-logs staat dan `verbonden met Postgres`, en `/health` toont `"store":"postgres"`.
+
+De tabellen (`rooms`, `room_events`, `room_actions`) maakt de server zelf aan.
+
 ## Goed om te weten
 
-- **Eén instantie.** Kamers staan in het geheugen van de server. Zet het aantal replicas op 1 (de standaard). Meer replicas vraagt om gedeelde opslag (fase 4).
-- **Een nieuwe uitrol herstart de server.** Lopende spellen gaan dan (nog) verloren; spelers zien "Verbinding verbroken" en de client probeert automatisch opnieuw te verbinden. In fase 4 komen de acties per spel in Postgres, zodat spellen een herstart overleven. Rol tot die tijd liever niet uit terwijl er gespeeld wordt.
+- **Eén instantie.** Actieve kamers staan in het geheugen van de server (en, met Postgres, ook in de database). Houd het aantal replicas op 1 (de standaard).
+- **Een nieuwe uitrol herstart de server.** Spelers zien even "Verbinding verbroken" en de browser verbindt vanzelf opnieuw. Met Postgres gaat het spel daarna gewoon door; zonder database is het spel weg.
 - **Slaapstand.** Railway kan inactieve services laten slapen (instelling "Serverless" / app sleeping). Dat mag: de eerste bezoeker wekt de server, en zolang er verbindingen open zijn blijft hij wakker.
 - **Eigen domein.** Kan via **Settings → Networking → Custom Domain**. WebSockets werken daar ook zonder extra instellingen.
 - **Kosten.** Railway rekent naar gebruik (geheugen/CPU/netwerk). Deze server is klein (enkele tientallen MB geheugen); kijk voor actuele prijzen op de site van Railway.
@@ -33,6 +43,7 @@ Controle: `https://<jouw-domein>/health` geeft iets als `{"ok":true,"uptime":42,
 | Variabele | Standaard | Doel |
 |---|---|---|
 | `PORT` | `8080` | Wordt door Railway gezet. |
+| `DATABASE_URL` | leeg | Postgres-verbinding; zonder deze variabele staat alles alleen in het geheugen. |
 | `ALLOWED_ORIGINS` | leeg | Kommagescheiden lijst van extra websites die mogen verbinden, alleen nodig als je de web-app ergens anders host (bijv. Vercel). |
 | `WEB_DIST` | `apps/web/dist` | Andere map met de gebouwde web-app. |
 
@@ -63,4 +74,6 @@ docker build --build-arg NODE_IMAGE=mirror.gcr.io/library/node:22-alpine -t eila
 | "Application failed to respond" (502), service heet `@catan-online/web`, draait op een andere Node-versie dan 22 | Railway heeft de monorepo automatisch opgesplitst en negeert dan de `railway.json` in de root. `apps/web/railway.json` vangt dit op. Werkt het nog niet: zet bij de service onder **Settings** de **Railway Config File** op `/railway.json`, maak **Build Command**, **Start Command** en **Watch Paths** leeg, en rol opnieuw uit. |
 | Healthcheck faalt | Bekijk de deploy-logs; de server meldt `Eiland-server luistert op …`. Controleer dat er geen eigen `PORT` met een vaste waarde is ingesteld. |
 | Pagina laadt, maar "Verbinden met de server…" blijft staan | Een proxy of extensie blokkeert WebSockets, of je gebruikt een ander domein: zet dat domein in `ALLOWED_ORIGINS`. |
-| "Kamer bestaat niet (meer)" na een uitrol | Verwacht in deze fase: kamers staan in het geheugen. Maak een nieuwe kamer. |
+| "Kamer bestaat niet (meer)" na een uitrol | Er is geen database gekoppeld (`/health` toont `"store":"memory"`). Voeg Postgres toe zoals hierboven. |
+| `/health` geeft 503 met `"ok":false` | De database is niet bereikbaar. Controleer `DATABASE_URL` en of de Postgres-service draait. |
+| Healthcheck faalt direct na het toevoegen van Postgres | De server probeert de database 10 keer (oplopend wachten); bekijk de deploy-logs op `Postgres nog niet bereikbaar`. |

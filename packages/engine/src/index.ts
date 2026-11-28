@@ -8,3 +8,4 @@ export * from './game.js';
 export * from './legal.js';
 export * from './view.js';
 export * from './bots/random.js';
+export * from './bots/simple.js';

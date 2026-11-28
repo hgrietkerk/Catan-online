@@ -1,15 +1,19 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import {
   applyAction,
+  chooseBotAction,
   createGame,
+  createRandom,
   eventsFor,
   legalActions,
   viewFor,
+  type Action,
   type GameEvent,
   type GameState,
   type PlayerId,
 } from '@catan-online/engine';
 import {
+  DEFAULT_SETTINGS,
   MAX_NAME_LENGTH,
   MAX_PLAYERS,
   MIN_PLAYERS,
@@ -19,10 +23,13 @@ import {
   type ChatMessage,
   type ClientMessage,
   type RoomInfo,
+  type RoomSettings,
   type RoomStatus,
   type ServerErrorCode,
   type ServerMessage,
+  type TurnTimer,
 } from '@catan-online/protocol';
+import { MemoryStore, type Appended, type LoadedRoom, type RoomStore, type StoredRoom } from './store.js';
 
 /** Eén verbinding met een browser. Los van `ws`, zodat dit zonder netwerk te testen is. */
 export interface Connection {
@@ -37,6 +44,11 @@ interface Member {
   id: PlayerId;
   conn: Connection | null;
   lastSeen: number;
+  /** Computerspeler (toegevoegd in de lobby). */
+  bot: boolean;
+  /** Mens die herhaaldelijk de tijd liet verlopen: de bot speelt tot hij/zij terug is. */
+  away: boolean;
+  timeouts: number;
 }
 
 interface Spectator {
@@ -47,19 +59,34 @@ export class Room {
   status: RoomStatus = 'lobby';
   members: Member[] = [];
   hostToken = '';
+  settings: RoomSettings = { ...DEFAULT_SETTINGS };
   spectators = new Map<Connection, Spectator>();
   game: GameState | null = null;
+  initialGame: GameState | null = null;
   /** Alle events van het spel (ongefilterd); gefilterd per ontvanger bij het versturen. */
   events: GameEvent[] = [];
   chat: ChatMessage[] = [];
 
+  // Timer en automatische piloot
+  deadline: number | null = null;
+  segment = '';
+  timedOutSegment: string | null = null;
+  lastChange = 0;
+  paused = false;
+  autopilotKey = '';
+
   constructor(
     readonly code: string,
     public lastActivity: number,
+    public createdAt = lastActivity,
   ) {}
 
   get connectedCount(): number {
     return this.members.filter((m) => m.conn).length + this.spectators.size;
+  }
+
+  member(id: PlayerId): Member | undefined {
+    return this.members.find((m) => m.id === id);
   }
 }
 
@@ -71,34 +98,61 @@ export interface RoomManagerOptions {
   idleGameMs?: number;
   /** Lobbyspelers die zo lang weg zijn, verliezen hun plek (ms). */
   lobbySeatGraceMs?: number;
+  /** Na zoveel ms zonder verbinding neemt de bot het over tijdens een spel. */
+  autopilotGraceMs?: number;
+  /** Bedenktijd van bots, zodat mensen kunnen volgen wat er gebeurt (ms). */
+  botDelayMs?: number;
+  store?: RoomStore;
   now?: () => number;
+  log?: (message: string) => void;
 }
 
 const CHAT_HISTORY = 100;
+const BOT_NAMES = ['Bot Ada', 'Bot Bo', 'Bot Cas', 'Bot Dido', 'Bot Eef'];
+
+/** Wie moet er nu iets doen? */
+export function waitingFor(game: GameState): PlayerId[] {
+  if (game.phase === 'gameOver') return [];
+  if (game.phase === 'discard') return game.pendingDiscards.flatMap((n, p) => (n > 0 ? [p] : []));
+  const pending = game.tradeOffer?.responses.flatMap((r, p) => (r === 'pending' ? [p] : [])) ?? [];
+  return [game.currentPlayer, ...pending];
+}
 
 /**
  * Beheert alle kamers. De server is autoritatief: elke actie gaat door
  * `applyAction` van de engine, en iedere ontvanger krijgt alleen zijn eigen
  * gefilterde weergave (`viewFor`) en gefilterde events (`eventsFor`).
+ *
+ * `tick()` (enkele keren per seconde aangeroepen) laat bots spelen, handelt
+ * verlopen beurttimers af en zet de automatische piloot aan of uit.
  */
 export class RoomManager {
   readonly rooms = new Map<string, Room>();
   private readonly sessions = new Map<Connection, { room: Room; member: Member | null }>();
   private readonly opts: Required<RoomManagerOptions>;
+  private readonly random = createRandom(randomInt(2 ** 31));
 
   constructor(options: RoomManagerOptions = {}) {
     this.opts = {
       maxRooms: 2000,
       idleLobbyMs: 30 * 60_000,
-      idleGameMs: 6 * 60 * 60_000,
+      idleGameMs: 3 * 24 * 60 * 60_000,
       lobbySeatGraceMs: 2 * 60_000,
+      autopilotGraceMs: 30_000,
+      botDelayMs: 900,
+      store: new MemoryStore(),
       now: Date.now,
+      log: () => undefined,
       ...options,
     };
   }
 
+  get store(): RoomStore {
+    return this.opts.store;
+  }
+
   stats() {
-    return { rooms: this.rooms.size, connections: this.sessions.size };
+    return { rooms: this.rooms.size, connections: this.sessions.size, store: this.opts.store.kind };
   }
 
   handle(conn: Connection, msg: ClientMessage): void {
@@ -119,9 +173,38 @@ export class RoomManager {
       case 'start':
         return this.start(conn);
       case 'action':
-        return this.action(conn, msg.seq, msg.action);
+        return this.humanAction(conn, msg.seq, msg.action);
       case 'chat':
         return this.chat(conn, msg.text);
+      case 'settings':
+        return this.hostOnly(conn, (room) => {
+          room.settings = { ...room.settings, turnSeconds: msg.turnSeconds };
+        });
+      case 'addBot':
+        return this.hostOnly(conn, (room) => {
+          if (room.members.length >= MAX_PLAYERS) return this.error(conn, 'ROOM_FULL', 'Deze kamer is vol.');
+          const taken = new Set(room.members.map((m) => m.name));
+          const member = this.addMember(room, BOT_NAMES.find((n) => !taken.has(n)) ?? 'Bot');
+          member.bot = true;
+        });
+      case 'removePlayer':
+        return this.hostOnly(conn, (room, host) => {
+          const target = room.member(msg.player);
+          if (!target || target === host) return this.error(conn, 'INVALID_SETTINGS', 'Deze speler kun je niet verwijderen.');
+          if (target.conn) {
+            target.conn.send({ type: 'error', code: 'REMOVED', message: 'De host heeft je uit de kamer verwijderd.' });
+            this.sessions.delete(target.conn);
+          }
+          this.removeLobbyMember(room, target);
+        });
+      case 'back': {
+        const member = session?.member;
+        if (!session || !member) return;
+        member.away = false;
+        member.timeouts = 0;
+        this.broadcastRoom(session.room);
+        return;
+      }
     }
   }
 
@@ -141,27 +224,80 @@ export class RoomManager {
     this.broadcastRoom(room);
   }
 
+  /** Bots laten spelen, verlopen timers afhandelen, automatische piloot bijwerken. */
+  tick(): void {
+    const now = this.opts.now();
+    for (const room of this.rooms.values()) {
+      if (room.status !== 'playing' || !room.game) continue;
+
+      // Geen mens verbonden: spel pauzeren (geen bots, geen timer) tot iemand terugkomt.
+      const humansOnline = room.members.some((m) => !m.bot && m.conn);
+      if (!humansOnline) {
+        room.paused = true;
+        continue;
+      }
+      if (room.paused) {
+        room.paused = false;
+        room.lastChange = now;
+        room.deadline = this.newDeadline(room, now);
+        this.broadcastGame(room);
+      }
+
+      this.refreshAutopilot(room, now);
+      if (now - room.lastChange >= this.opts.botDelayMs && this.botStep(room, now)) continue;
+      if (room.deadline !== null && now >= room.deadline) this.timeout(room);
+    }
+  }
+
   /** Ruimt verlaten kamers en vertrokken lobbyspelers op. Geeft het aantal verwijderde kamers. */
   sweep(): number {
     const now = this.opts.now();
     let removed = 0;
     for (const room of this.rooms.values()) {
       if (room.status === 'lobby') {
-        const stale = room.members.filter((m) => !m.conn && now - m.lastSeen > this.opts.lobbySeatGraceMs);
-        if (stale.length > 0 && stale.length < room.members.length) {
+        const stale = room.members.filter((m) => !m.bot && !m.conn && now - m.lastSeen > this.opts.lobbySeatGraceMs);
+        const humans = room.members.filter((m) => !m.bot).length;
+        if (stale.length > 0 && stale.length < humans) {
           for (const m of stale) this.removeLobbyMember(room, m);
           this.broadcastRoom(room);
+          this.persist(room);
         }
       }
       const ttl = room.status === 'playing' ? this.opts.idleGameMs : this.opts.idleLobbyMs;
       if (room.connectedCount === 0 && now - room.lastActivity > ttl) {
-        this.rooms.delete(room.code);
+        this.deleteRoom(room);
         removed++;
       }
     }
     return removed;
   }
 
+  /** Kamers terugzetten uit de opslag (bij het opstarten). Spelers hervatten met hun token. */
+  restore(loaded: LoadedRoom[]): number {
+    const now = this.opts.now();
+    for (const { room: stored, events } of loaded) {
+      if (this.rooms.has(stored.code)) continue;
+      const room = new Room(stored.code, now, stored.createdAt);
+      room.status = stored.status;
+      room.hostToken = stored.hostToken;
+      room.settings = { ...DEFAULT_SETTINGS, ...stored.settings };
+      room.members = stored.members.map((m) => ({ ...m, conn: null, lastSeen: now, timeouts: 0 }));
+      room.chat = stored.chat;
+      room.game = stored.game;
+      room.initialGame = stored.initialGame;
+      room.events = events;
+      room.lastChange = now;
+      if (room.game) {
+        room.segment = segmentKey(room.game);
+        room.deadline = room.status === 'playing' ? this.newDeadline(room, now) : null;
+      }
+      this.rooms.set(room.code, room);
+    }
+    return loaded.length;
+  }
+
+  // -------------------------------------------------------------------------
+  // Lobby
   // -------------------------------------------------------------------------
 
   private create(conn: Connection, name: string) {
@@ -172,6 +308,8 @@ export class RoomManager {
     const member = this.addMember(room, name);
     room.hostToken = member.token;
     this.attach(conn, room, member);
+    this.persist(room);
+    this.opts.log(`kamer ${room.code} aangemaakt`);
   }
 
   private join(conn: Connection, code: string, name: string) {
@@ -181,6 +319,7 @@ export class RoomManager {
       if (room.members.length >= MAX_PLAYERS) return this.error(conn, 'ROOM_FULL', 'Deze kamer is vol.');
       this.detach(conn);
       this.attach(conn, room, this.addMember(room, name));
+      this.persist(room);
       return;
     }
     // Spel is al begonnen: meekijken als toeschouwer.
@@ -192,7 +331,7 @@ export class RoomManager {
   private resume(conn: Connection, code: string, token: string) {
     const room = this.rooms.get(code);
     if (!room) return this.error(conn, 'ROOM_NOT_FOUND', `Kamer ${code} bestaat niet (meer).`);
-    const member = room.members.find((m) => m.token === token);
+    const member = room.members.find((m) => m.token === token && !m.bot);
     if (!member) return this.error(conn, 'INVALID_SESSION', 'Je plek in deze kamer is niet meer geldig.');
     if (member.conn && member.conn !== conn) {
       const old = member.conn;
@@ -214,10 +353,11 @@ export class RoomManager {
       room.spectators.delete(conn);
     } else if (room.status === 'lobby') {
       this.removeLobbyMember(room, member);
-      if (room.members.length === 0) {
-        this.rooms.delete(room.code);
+      if (!room.members.some((m) => !m.bot)) {
+        this.deleteRoom(room);
         return;
       }
+      this.persist(room);
     } else {
       member.conn = null; // plek blijft; terugkomen kan met het token
     }
@@ -244,40 +384,157 @@ export class RoomManager {
     // Chatberichten uit de lobby verwijzen nog naar de oude volgorde (kleuren!): omzetten.
     const remap = new Map(room.members.map((m) => [lobbyIds.get(m)!, m.id]));
     room.chat = room.chat.map((c) => (c.player === null ? c : { ...c, player: remap.get(c.player) ?? null }));
+
+    const now = this.opts.now();
     room.game = createGame({ playerCount: room.members.length, seed: randomBytes(16).toString('hex') });
+    room.initialGame = structuredClone(room.game);
     room.status = 'playing';
     room.events = [];
+    room.lastChange = now;
+    room.segment = segmentKey(room.game);
+    room.deadline = this.newDeadline(room, now);
     this.broadcastRoom(room);
     this.broadcastGame(room);
     this.forEach(room, (c) => c.send({ type: 'chat', messages: room.chat, replay: true }));
+    this.persist(room, { fromSeq: 0, events: [] });
+    this.opts.log(`kamer ${room.code}: spel gestart met ${room.members.length} spelers`);
   }
 
-  private action(conn: Connection, seq: number, action: Parameters<typeof applyAction>[2]) {
+  private hostOnly(conn: Connection, change: (room: Room, host: Member) => void) {
+    const session = this.sessions.get(conn);
+    if (!session?.member) return this.error(conn, 'NOT_IN_ROOM', 'Je zit niet in een kamer.');
+    const { room, member } = session;
+    if (room.hostToken !== member.token) return this.error(conn, 'NOT_HOST', 'Alleen de host kan dit doen.');
+    if (room.status !== 'lobby') return this.error(conn, 'ALREADY_STARTED', 'Het spel is al begonnen.');
+    change(room, member);
+    this.broadcastRoom(room);
+    this.persist(room);
+  }
+
+  // -------------------------------------------------------------------------
+  // Spel
+  // -------------------------------------------------------------------------
+
+  private humanAction(conn: Connection, seq: number, action: Action) {
     const session = this.sessions.get(conn);
     if (!session) return this.error(conn, 'NOT_IN_ROOM', 'Je zit niet in een kamer.');
     const { room, member } = session;
     if (!member) return this.error(conn, 'SPECTATOR', 'Toeschouwers kunnen niet meespelen.');
     if (!room.game) return this.error(conn, 'GAME_NOT_STARTED', 'Het spel is nog niet begonnen.');
+    if (!this.apply(room, member, action, 'human', conn, seq)) return;
+    member.timeouts = 0;
+    if (member.away) {
+      member.away = false;
+      this.broadcastRoom(room);
+    }
+  }
 
+  /** Eén actie toepassen, iedereen bijwerken en opslaan. Geeft `true` als de actie geaccepteerd is. */
+  private apply(room: Room, member: Member, action: Action, source: 'human' | 'bot' | 'timeout', conn?: Connection, seq = 0): boolean {
+    const game = room.game!;
     let result: ReturnType<typeof applyAction>;
     try {
-      result = applyAction(room.game, member.id, action);
+      result = applyAction(game, member.id, action);
     } catch {
       // Onverwachte invoer die de engine niet netjes afving: behandelen als ongeldige actie.
       result = { ok: false, error: { code: 'INVALID_ACTION', message: 'Ongeldige actie.' } };
     }
     if (!result.ok) {
-      conn.send({ type: 'rejected', seq, error: result.error });
-      return;
+      if (conn) conn.send({ type: 'rejected', seq, error: result.error });
+      else this.opts.log(`kamer ${room.code}: ${source}-actie geweigerd (${result.error.code}) ${JSON.stringify(action)}`);
+      return false;
     }
+
+    const now = this.opts.now();
+    const fromSeq = room.events.length;
     room.game = result.state;
     room.events.push(...result.events);
+    room.lastChange = now;
+    room.lastActivity = now;
+    const key = segmentKey(room.game);
+    if (key !== room.segment) {
+      room.segment = key;
+      room.deadline = this.newDeadline(room, now);
+    }
+
     this.broadcastEvents(room, result.events);
     this.broadcastGame(room);
     if (room.game.phase === 'gameOver') {
       room.status = 'finished';
+      room.deadline = null;
+      this.broadcastRoom(room);
+      this.opts.log(`kamer ${room.code}: spel afgelopen`);
+    }
+    this.persist(room, { fromSeq, events: result.events, action: { seq: room.game.version, player: member.id, action } });
+    return true;
+  }
+
+  private botStep(room: Room, now: number): boolean {
+    const game = room.game!;
+    for (const p of waitingFor(game)) {
+      const member = room.member(p);
+      if (!member || !this.isAutopilot(room, member, now)) continue;
+      const action = chooseBotAction(game, p, this.random);
+      if (action && this.apply(room, member, action, 'bot')) return true;
+    }
+    return false;
+  }
+
+  /** De beurttijd is verstreken: standaardactie voor wie er nog aan zet is. */
+  private timeout(room: Room) {
+    const game = room.game!;
+    const firstTime = room.timedOutSegment !== room.segment;
+    room.timedOutSegment = room.segment;
+    let awayChanged = false;
+    const blame = (member: Member) => {
+      if (!firstTime || member.bot) return;
+      member.timeouts++;
+      if (member.timeouts >= 2 && !member.away) {
+        member.away = true;
+        awayChanged = true;
+      }
+    };
+
+    if (game.phase === 'discard') {
+      for (const p of waitingFor(game)) {
+        const member = room.member(p)!;
+        const action = chooseBotAction(room.game!, p, this.random);
+        if (action) this.apply(room, member, action, 'timeout');
+        blame(member);
+      }
+    } else {
+      const member = room.member(game.currentPlayer)!;
+      if (game.phase === 'main') {
+        if (game.tradeOffer) this.apply(room, member, { type: 'cancelTrade' }, 'timeout');
+        this.apply(room, member, { type: 'endTurn' }, 'timeout');
+      } else {
+        const action = chooseBotAction(game, game.currentPlayer, this.random);
+        if (action) this.apply(room, member, action, 'timeout');
+      }
+      blame(member);
+    }
+    if (awayChanged) {
+      this.broadcastRoom(room);
+      this.persist(room);
+    }
+  }
+
+  private isAutopilot(room: Room, m: Member, now: number): boolean {
+    if (m.bot || m.away) return true;
+    return room.status === 'playing' && !m.conn && now - m.lastSeen > this.opts.autopilotGraceMs;
+  }
+
+  private refreshAutopilot(room: Room, now: number) {
+    const key = room.members.map((m) => (this.isAutopilot(room, m, now) ? '1' : '0')).join('');
+    if (key !== room.autopilotKey) {
+      room.autopilotKey = key;
       this.broadcastRoom(room);
     }
+  }
+
+  private newDeadline(room: Room, now: number): number | null {
+    const seconds = room.settings.turnSeconds;
+    return seconds && room.game && room.game.phase !== 'gameOver' ? now + seconds * 1000 : null;
   }
 
   private chat(conn: Connection, text: string) {
@@ -293,8 +550,11 @@ export class RoomManager {
     room.chat.push(message);
     if (room.chat.length > CHAT_HISTORY) room.chat.splice(0, room.chat.length - CHAT_HISTORY);
     this.forEach(room, (c) => c.send({ type: 'chat', messages: [message] }));
+    this.persist(room);
   }
 
+  // -------------------------------------------------------------------------
+  // Hulpfuncties
   // -------------------------------------------------------------------------
 
   private attach(conn: Connection, room: Room, member: Member | null) {
@@ -309,7 +569,7 @@ export class RoomManager {
     if (room.game) {
       const viewer = member ? member.id : null;
       conn.send({ type: 'events', events: eventsFor(room.events, viewer), replay: true });
-      this.sendGame(conn, room.game, viewer);
+      this.sendGame(conn, room, viewer);
     }
     conn.send({ type: 'chat', messages: room.chat, replay: true });
     this.broadcastRoom(room);
@@ -333,6 +593,9 @@ export class RoomManager {
       id: room.members.length,
       conn: null,
       lastSeen: this.opts.now(),
+      bot: false,
+      away: false,
+      timeouts: 0,
     };
     room.members.push(member);
     return member;
@@ -341,8 +604,13 @@ export class RoomManager {
   private removeLobbyMember(room: Room, member: Member) {
     room.members = room.members.filter((m) => m !== member);
     room.members.forEach((m, i) => (m.id = i));
-    if (room.hostToken === member.token) room.hostToken = room.members[0]?.token ?? '';
+    if (room.hostToken === member.token) room.hostToken = room.members.find((m) => !m.bot)?.token ?? '';
     if (member.conn) this.sessions.delete(member.conn);
+  }
+
+  private deleteRoom(room: Room) {
+    this.rooms.delete(room.code);
+    this.opts.store.remove(room.code);
   }
 
   private newCode(): string {
@@ -354,18 +622,27 @@ export class RoomManager {
   }
 
   private roomInfo(room: Room, you: PlayerId | null): RoomInfo {
+    const now = this.opts.now();
     return {
       code: room.code,
       status: room.status,
       players: room.members.map((m) => ({
         id: m.id,
         name: m.name,
-        connected: m.conn !== null,
+        connected: m.bot || m.conn !== null,
         isHost: m.token === room.hostToken,
+        bot: m.bot,
+        autopilot: !m.bot && this.isAutopilot(room, m, now),
       })),
       spectators: room.spectators.size,
       you,
+      settings: room.settings,
     };
+  }
+
+  private timer(room: Room): TurnTimer | null {
+    if (room.deadline === null || !room.game || room.paused) return null;
+    return { deadline: room.deadline, serverTime: this.opts.now(), waitingFor: waitingFor(room.game) };
   }
 
   private forEach(room: Room, fn: (conn: Connection, viewer: PlayerId | null) => void) {
@@ -378,19 +655,45 @@ export class RoomManager {
   }
 
   private broadcastGame(room: Room) {
-    const game = room.game;
-    if (game) this.forEach(room, (conn, viewer) => this.sendGame(conn, game, viewer));
+    if (room.game) this.forEach(room, (conn, viewer) => this.sendGame(conn, room, viewer));
   }
 
   private broadcastEvents(room: Room, events: GameEvent[]) {
     this.forEach(room, (conn, viewer) => conn.send({ type: 'events', events: eventsFor(events, viewer) }));
   }
 
-  private sendGame(conn: Connection, game: GameState, viewer: PlayerId | null) {
-    conn.send({ type: 'game', view: viewFor(game, viewer), legal: viewer === null ? [] : legalActions(game, viewer) });
+  private sendGame(conn: Connection, room: Room, viewer: PlayerId | null) {
+    const game = room.game!;
+    conn.send({
+      type: 'game',
+      view: viewFor(game, viewer),
+      legal: viewer === null ? [] : legalActions(game, viewer),
+      timer: this.timer(room),
+    });
+  }
+
+  private persist(room: Room, appended?: Appended) {
+    const stored: StoredRoom = {
+      code: room.code,
+      status: room.status,
+      hostToken: room.hostToken,
+      settings: room.settings,
+      members: room.members.map(({ token, name, id, bot, away }) => ({ token, name, id, bot, away })),
+      chat: room.chat,
+      game: room.game,
+      initialGame: room.initialGame,
+      createdAt: room.createdAt,
+      updatedAt: this.opts.now(),
+    };
+    this.opts.store.save(stored, appended);
   }
 
   private error(conn: Connection, code: ServerErrorCode, message: string) {
     conn.send({ type: 'error', code, message });
   }
+}
+
+/** Een "beurtfase": de timer begint opnieuw zodra deze verandert. */
+function segmentKey(game: GameState): string {
+  return `${game.turn}|${game.phase}|${game.currentPlayer}`;
 }

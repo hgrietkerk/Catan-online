@@ -88,8 +88,13 @@ export interface SimulationStep {
   state: GameState;
 }
 
+/** Een bot-strategie: kies de actie van speler `p` (of `null` als er niets te doen is). */
+export type BotChooser = (s: GameState, p: PlayerId, random: Random) => Action | null;
+
 export interface SimulationOptions {
   maxSteps?: number;
+  /** Strategie per speler (standaard: willekeurig voor iedereen). */
+  bots?: BotChooser | BotChooser[];
   /** Wordt na elke geaccepteerde actie aangeroepen (handig voor invariant-tests). */
   onStep?: (step: SimulationStep) => void;
 }
@@ -105,7 +110,8 @@ export function simulateGame(initial: GameState, random: Random, options: Simula
 
   while (state.phase !== 'gameOver' && steps < maxSteps) {
     const player = nextActor(state, random);
-    const action = chooseRandomAction(state, player, random);
+    const chooser = Array.isArray(options.bots) ? options.bots[player] : options.bots;
+    const action = (chooser ?? chooseRandomAction)(state, player, random);
     if (!action) throw new Error(`Speler ${player} heeft geen actie in fase ${state.phase}`);
     const result = applyAction(state, player, action);
     if (!result.ok) {

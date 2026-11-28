@@ -1,5 +1,5 @@
 import type { Action, PlayerId } from '@catan-online/engine';
-import { MIN_PLAYERS, type RoomInfo } from '@catan-online/protocol';
+import { MAX_PLAYERS, MIN_PLAYERS, TURN_SECONDS_OPTIONS, type RoomInfo } from '@catan-online/protocol';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { describeEvent } from '../game/labels';
 import type { LogEntry } from '../game/useHotseatGame';
@@ -68,6 +68,11 @@ export function OnlineScreen({ intent, onExit }: Props) {
     return <Lobby snapshot={snapshot} room={snapshot.room} client={client} onLeave={leave} />;
   }
   return <OnlineGame snapshot={snapshot} room={snapshot.room} client={client} onLeave={leave} onPause={pause} />;
+}
+
+function formatSeconds(t: number | null): string {
+  if (t === null) return 'Geen limiet';
+  return t % 60 === 0 ? `${t / 60} min` : `${t} seconden`;
 }
 
 function Centered({ children }: { children: ReactNode }) {
@@ -147,11 +152,51 @@ function Lobby({ snapshot, room, client, onLeave }: ScreenProps) {
                 {p.name}
                 {p.id === room.you && <span className="muted small"> (jij)</span>}
                 {p.isHost && <span className="badge">host</span>}
+                {p.bot && <span className="badge muted-badge">bot</span>}
                 {!p.connected && <span className="offline small">offline</span>}
+                {me?.isHost && p.id !== room.you && (
+                  <button
+                    type="button"
+                    className="link-button"
+                    aria-label={`${p.name} verwijderen`}
+                    title="Verwijderen"
+                    onClick={() => client.removePlayer(p.id)}
+                  >
+                    ×
+                  </button>
+                )}
               </li>
             ))}
           </ul>
+          {me?.isHost && room.players.length < MAX_PLAYERS && (
+            <button type="button" onClick={() => client.addBot()}>
+              + Bot toevoegen
+            </button>
+          )}
           <p className="muted small">Bij de start worden de beurtvolgorde en de kleuren geloot.</p>
+        </div>
+
+        <div className="group">
+          <h3>Tijd per beurt</h3>
+          {me?.isHost ? (
+            <select
+              aria-label="Tijd per beurt"
+              value={room.settings.turnSeconds ?? ''}
+              onChange={(e) => client.setTurnSeconds(e.target.value === '' ? null : Number(e.target.value))}
+            >
+              {TURN_SECONDS_OPTIONS.map((t) => (
+                <option key={t ?? 'geen'} value={t ?? ''}>
+                  {formatSeconds(t)}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <p>{formatSeconds(room.settings.turnSeconds)}</p>
+          )}
+          <p className="muted small">
+            Is de tijd op, dan doet de server een standaardzet (bijv. beurt beëindigen). Wie twee keer de tijd laat
+            verlopen of de verbinding verliest, wordt tijdelijk door een bot vervangen.
+          </p>
         </div>
 
         {me?.isHost ? (
@@ -184,6 +229,13 @@ function OnlineGame({ snapshot, room, client, onLeave, onPause }: ScreenProps) {
     for (const p of room.players) list[p.id] = p.connected;
     return list;
   }, [room.players]);
+  const bots = useMemo(() => room.players.map((p) => p.bot), [room.players]);
+  const autopilot = useMemo(() => {
+    const list: boolean[] = [];
+    for (const p of room.players) list[p.id] = p.autopilot;
+    return list;
+  }, [room.players]);
+  const onAutopilot = me !== null && autopilot[me] === true && view.phase !== 'gameOver';
 
   const log = useMemo<LogEntry[]>(() => {
     const entries: LogEntry[] = [{ id: 0, turn: 0, text: `Spel gestart met ${names.join(', ')}.` }];
@@ -221,6 +273,10 @@ function OnlineGame({ snapshot, room, client, onLeave, onPause }: ScreenProps) {
       responders={responders}
       online
       connected={connected}
+      bots={bots}
+      autopilot={autopilot}
+      timer={snapshot.timer}
+      turnSeconds={room.settings.turnSeconds}
       subtitle={
         <>
           Kamer <strong className="code">{room.code}</strong> · {view.turn === 0 ? 'opbouwronde' : `beurt ${view.turn}`}
@@ -238,7 +294,19 @@ function OnlineGame({ snapshot, room, client, onLeave, onPause }: ScreenProps) {
           Verlaten
         </button>
       }
-      banner={<ConnectionBanner snapshot={snapshot} client={client} />}
+      banner={
+        <>
+          <ConnectionBanner snapshot={snapshot} client={client} />
+          {onAutopilot && (
+            <div className="warning" role="status">
+              <p>De bot speelt voor jou omdat de tijd een paar keer verliep.</p>
+              <button type="button" className="primary" onClick={() => client.back()}>
+                Zelf verder spelen
+              </button>
+            </div>
+          )}
+        </>
+      }
       sideExtra={<Chat messages={snapshot.chat} onSend={(t) => client.sendChat(t)} />}
       gameOverActions={
         <button type="button" className="primary" onClick={onLeave}>

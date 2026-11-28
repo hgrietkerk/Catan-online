@@ -8,6 +8,8 @@ export interface AppOptions extends SocketOptions {
   webDist: string;
   rooms?: RoomManagerOptions;
   sweepMs?: number;
+  /** Hoe vaak bots en timers bijgewerkt worden (ms). */
+  tickMs?: number;
 }
 
 const SECURITY_HEADERS: Record<string, string> = {
@@ -35,8 +37,10 @@ export function createApp(options: AppOptions): { server: Server; manager: RoomM
 
     const path = (req.url ?? '/').split('?')[0];
     if (path === '/health') {
-      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-      res.end(JSON.stringify({ ok: true, uptime: Math.round((Date.now() - startedAt) / 1000), ...manager.stats() }));
+      void manager.store.check().then((db) => {
+        res.writeHead(db ? 200 : 503, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+        res.end(JSON.stringify({ ok: db, uptime: Math.round((Date.now() - startedAt) / 1000), ...manager.stats() }));
+      });
       return;
     }
     if (serveStatic(req, res)) return;
@@ -47,6 +51,8 @@ export function createApp(options: AppOptions): { server: Server; manager: RoomM
   const sockets = attachSockets(server, manager, options);
   const sweeper = setInterval(() => manager.sweep(), options.sweepMs ?? 60_000);
   sweeper.unref();
+  const ticker = setInterval(() => manager.tick(), options.tickMs ?? 250);
+  ticker.unref();
 
   return {
     server,
@@ -54,6 +60,7 @@ export function createApp(options: AppOptions): { server: Server; manager: RoomM
     close: () =>
       new Promise<void>((resolve) => {
         clearInterval(sweeper);
+        clearInterval(ticker);
         sockets.close();
         server.close(() => resolve());
         server.closeAllConnections?.();

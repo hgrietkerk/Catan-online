@@ -27,6 +27,15 @@ export const ROOM_CODE_LENGTH = 5;
 // Client → server
 // ---------------------------------------------------------------------------
 
+/** Keuzes voor de beurttijd in seconden; `null` = geen limiet. */
+export const TURN_SECONDS_OPTIONS: readonly (number | null)[] = [null, 60, 90, 120, 180];
+
+export interface RoomSettings {
+  turnSeconds: number | null;
+}
+
+export const DEFAULT_SETTINGS: RoomSettings = { turnSeconds: 120 };
+
 export type ClientMessage =
   | { type: 'create'; name: string }
   | { type: 'join'; code: string; name: string }
@@ -34,7 +43,14 @@ export type ClientMessage =
   | { type: 'leave' }
   | { type: 'start' }
   | { type: 'action'; seq: number; action: Action }
-  | { type: 'chat'; text: string };
+  | { type: 'chat'; text: string }
+  /** Host, in de lobby: instellingen wijzigen. */
+  | { type: 'settings'; turnSeconds: number | null }
+  /** Host, in de lobby: een bot toevoegen of een speler/bot verwijderen. */
+  | { type: 'addBot' }
+  | { type: 'removePlayer'; player: PlayerId }
+  /** "Ik speel zelf weer": de automatische piloot uitzetten. */
+  | { type: 'back' };
 
 // ---------------------------------------------------------------------------
 // Server → client
@@ -48,6 +64,10 @@ export interface RoomPlayer {
   name: string;
   connected: boolean;
   isHost: boolean;
+  /** Een computerspeler. */
+  bot: boolean;
+  /** Een mens voor wie de bot tijdelijk speelt (weg of meermaals de tijd laten verlopen). */
+  autopilot: boolean;
 }
 
 export interface RoomInfo {
@@ -57,6 +77,14 @@ export interface RoomInfo {
   spectators: number;
   /** Jouw speler-id, of `null` als je toeschouwer bent. */
   you: PlayerId | null;
+  settings: RoomSettings;
+}
+
+/** Aftelklok: wie moet er handelen en tot wanneer (servertijd, ms). */
+export interface TurnTimer {
+  deadline: number;
+  serverTime: number;
+  waitingFor: PlayerId[];
 }
 
 export interface ChatMessage {
@@ -80,14 +108,16 @@ export type ServerErrorCode =
   | 'GAME_NOT_STARTED'
   | 'ALREADY_STARTED'
   | 'SPECTATOR'
-  | 'SERVER_FULL';
+  | 'SERVER_FULL'
+  | 'INVALID_SETTINGS'
+  | 'REMOVED';
 
 export type ServerMessage =
   /** `token` is `null` voor toeschouwers (die kunnen niet hervatten als speler). */
   | { type: 'welcome'; code: string; token: string | null; protocol: number }
   | { type: 'room'; room: RoomInfo }
   /** Gefilterde spelstatus voor deze ontvanger, plus de legale acties die hij/zij nu heeft. */
-  | { type: 'game'; view: PlayerView; legal: Action[] }
+  | { type: 'game'; view: PlayerView; legal: Action[]; timer: TurnTimer | null }
   /** Nieuwe events (al gefilterd). `replay: true` = volledige geschiedenis na (her)verbinden. */
   | { type: 'events'; events: GameEvent[]; replay?: boolean }
   | { type: 'rejected'; seq: number; error: RuleError }
@@ -145,7 +175,17 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     }
     case 'leave':
     case 'start':
+    case 'addBot':
+    case 'back':
       return { type: data.type };
+    case 'settings': {
+      const t = data.turnSeconds;
+      return TURN_SECONDS_OPTIONS.includes(t as number | null) ? { type: 'settings', turnSeconds: t as number | null } : null;
+    }
+    case 'removePlayer':
+      return Number.isInteger(data.player) && (data.player as number) >= 0 && (data.player as number) < MAX_PLAYERS
+        ? { type: 'removePlayer', player: data.player as number }
+        : null;
     case 'action': {
       const seq = data.seq;
       const action = data.action;

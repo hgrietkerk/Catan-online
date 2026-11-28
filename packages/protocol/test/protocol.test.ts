@@ -9,6 +9,11 @@ describe('parseClientMessage', () => {
     expect(parse({ type: 'join', code: 'abc23', name: 'Bram' })).toEqual({ type: 'join', code: 'ABC23', name: 'Bram' });
     expect(parse({ type: 'resume', code: 'ABC23', token: 'a'.repeat(32) })).toMatchObject({ type: 'resume' });
     expect(parse({ type: 'start' })).toEqual({ type: 'start' });
+    expect(parse({ type: 'addBot' })).toEqual({ type: 'addBot' });
+    expect(parse({ type: 'back' })).toEqual({ type: 'back' });
+    expect(parse({ type: 'settings', turnSeconds: 90 })).toEqual({ type: 'settings', turnSeconds: 90 });
+    expect(parse({ type: 'settings', turnSeconds: null })).toEqual({ type: 'settings', turnSeconds: null });
+    expect(parse({ type: 'removePlayer', player: 2 })).toEqual({ type: 'removePlayer', player: 2 });
     expect(parse({ type: 'action', seq: 3, action: { type: 'rollDice' } })).toEqual({
       type: 'action',
       seq: 3,
@@ -28,6 +33,10 @@ describe('parseClientMessage', () => {
     expect(parse({ type: 'action', seq: 1.5, action: { type: 'rollDice' } })).toBeNull();
     expect(parse({ type: 'action', seq: 1, action: 'rollDice' })).toBeNull();
     expect(parse({ type: 'chat', text: '   ' })).toBeNull();
+    expect(parse({ type: 'settings', turnSeconds: 5 })).toBeNull();
+    expect(parse({ type: 'settings' })).toBeNull();
+    expect(parse({ type: 'removePlayer', player: 9 })).toBeNull();
+    expect(parse({ type: 'removePlayer', player: '1' })).toBeNull();
     expect(parseClientMessage('x'.repeat(10_000))).toBeNull();
   });
 

@@ -1,5 +1,6 @@
 import type { Action, GameEvent, PlayerView } from '@catan-online/engine';
 import { WS_PATH, type ChatMessage, type ClientMessage, type RoomInfo, type ServerMessage } from '@catan-online/protocol';
+import type { PlayerId } from '@catan-online/engine';
 import { saveSession } from './session';
 
 /** Hoe deze client de kamer binnenkomt. */
@@ -16,6 +17,8 @@ export interface OnlineSnapshot {
   room: RoomInfo | null;
   view: PlayerView | null;
   legal: Action[];
+  /** Aftelklok in lokale tijd (gecorrigeerd voor het verschil met de serverklok). */
+  timer: { deadline: number; waitingFor: PlayerId[] } | null;
   /** Alle (voor mij gefilterde) events van het spel, voor logboek en statistiek. */
   events: GameEvent[];
   chat: ChatMessage[];
@@ -31,6 +34,7 @@ const INITIAL: OnlineSnapshot = {
   room: null,
   view: null,
   legal: [],
+  timer: null,
   events: [],
   chat: [],
   notice: null,
@@ -82,6 +86,23 @@ export class OnlineClient {
 
   start() {
     this.send({ type: 'start' });
+  }
+
+  setTurnSeconds(turnSeconds: number | null) {
+    this.send({ type: 'settings', turnSeconds });
+  }
+
+  addBot() {
+    this.send({ type: 'addBot' });
+  }
+
+  removePlayer(player: PlayerId) {
+    this.send({ type: 'removePlayer', player });
+  }
+
+  /** De automatische piloot uitzetten: zelf weer spelen. */
+  back() {
+    this.send({ type: 'back' });
   }
 
   /** Kamer verlaten en de verbinding sluiten. */
@@ -143,9 +164,13 @@ export class OnlineClient {
       case 'room':
         this.update({ room: msg.room });
         return;
-      case 'game':
-        this.update({ view: msg.view, legal: msg.legal });
+      case 'game': {
+        const timer = msg.timer
+          ? { deadline: Date.now() + (msg.timer.deadline - msg.timer.serverTime), waitingFor: msg.timer.waitingFor }
+          : null;
+        this.update({ view: msg.view, legal: msg.legal, timer });
         return;
+      }
       case 'events':
         this.update({ events: msg.replay ? msg.events : [...this.snapshot.events, ...msg.events] });
         return;
@@ -156,7 +181,7 @@ export class OnlineClient {
         this.update({ notice: msg.error.message });
         return;
       case 'error':
-        if (msg.code === 'ROOM_NOT_FOUND' || msg.code === 'INVALID_SESSION' || msg.code === 'ROOM_FULL') {
+        if (msg.code === 'ROOM_NOT_FOUND' || msg.code === 'INVALID_SESSION' || msg.code === 'ROOM_FULL' || msg.code === 'REMOVED') {
           saveSession(null);
           this.update({ fatal: msg.message });
           this.dispose();

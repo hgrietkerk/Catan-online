@@ -915,3 +915,82 @@ details.group summary h3 {
 .player-dot.neutral {
   background: var(--text-muted);
 }
+
+/* ---------- Fase 4: klok, bots ---------- */
+
+.turn-clock {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.6rem 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.turn-clock.mine {
+  border-color: var(--actor);
+}
+
+.turn-clock p {
+  margin: 0;
+}
+
+.turn-clock-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.turn-clock-time {
+  font-variant-numeric: tabular-nums;
+  font-size: 1.1rem;
+}
+
+.turn-clock.urgent .turn-clock-time {
+  color: var(--danger-text);
+}
+
+.turn-clock-bar {
+  height: 4px;
+  background: var(--surface-2);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.turn-clock-bar > div {
+  height: 100%;
+  background: var(--actor);
+  border-radius: 999px;
+  transition: width 0.25s linear;
+}
+
+.turn-clock.urgent .turn-clock-bar > div {
+  background: var(--danger-text);
+}
+
+.badge.muted-badge {
+  background: var(--surface-2);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+}
+
+.link-button {
+  margin-left: auto;
+  min-height: 0;
+  padding: 0 0.5rem;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 1.1rem;
+  line-height: 1.4;
+}
+
+.link-button:hover:not(:disabled) {
+  color: var(--danger-text);
+}
+
+.warning p {
+  margin: 0 0 0.5rem;
+}
