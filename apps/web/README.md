@@ -20,6 +20,8 @@ npm run dev          # spelserver + Vite op http://localhost:5173 (/ws gaat via 
 
 ## Wat er in zit
 
+- **Startscherm** met de titel "Eiland — voor supermannen" boven een groot, schuin eiland op zee (het echte bord, met een paar dorpen, steden en wegen; `src/components/StartBackdrop.tsx`). Dezelfde achtergrond staat achter de lobby.
+
 - **SVG-bord** dat als eiland op de zee-achtergrond van de app ligt: losse, afgeschuinde tegels met eigen getekende terreinpatronen en vector-iconen (boom, schaap, aar, bakstenen, rotsen, cactus), zandstrand met branding, havens als badges, nummerfiches met kansstipjes (6 en 8 in rood), havens, rover, wegen, dorpen en steden. Legale plekken lichten op en zijn klikbaar (berekend met `legalActions`).
 - **Spelersbalk onder het bord:** je kaarten als stapeltjes per soort (grondstoffen en ontwikkelingskaarten, met aantal; net gekochte kaarten gestippeld), je punten (inclusief verborgen overwinningspunten), bouwknoppen voor weg, dorp, stad en ontwikkelingskaart met de kosten en hoeveel stukken je nog over hebt, en "Beurt beëindigen". Escape of "Annuleren" zet de bouwmodus uit.
 - **Grote dobbelstenen** rechtsonder op het bord (op mobiel eronder): ze rollen even met wisselende vlakken en tuimelen op hun plek; als jij moet gooien gloeien ze op en kun je erop klikken.

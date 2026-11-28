@@ -18,6 +18,7 @@ import { CallPanel } from './CallPanel';
 import type { Responder } from './ActionPanel';
 import { Chat } from './Chat';
 import { HouseRules } from './HouseRules';
+import { StartBackdrop } from './StartBackdrop';
 import { GameTable } from './GameTable';
 import { PlayerDot } from './Panels';
 import type { SocialProps } from './SocialLayer';
@@ -151,6 +152,7 @@ function formatSeconds(t: number | null): string {
 function Centered({ children }: { children: ReactNode }) {
   return (
     <div className="start">
+      <StartBackdrop />
       <div className="dialog">{children}</div>
     </div>
   );
@@ -193,6 +195,7 @@ function Lobby({ snapshot, room, client, call, onLeave }: ScreenProps) {
 
   return (
     <div className="start">
+      <StartBackdrop />
       <div className="dialog lobby">
         <h1>Kamer {room.code}</h1>
         <ConnectionBanner snapshot={snapshot} client={client} />

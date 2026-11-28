@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { PLAYER_COLORS } from '../game/labels';
 import type { HotseatGame, HouseRules as HouseRulesOptions } from '../game/useHotseatGame';
 import { DEFAULT_RULES, HouseRules, type HouseRulesValue } from './HouseRules';
+import { StartBackdrop } from './StartBackdrop';
 import type { Intent } from '../online/client';
 import { loadName, saveName, type StoredSession } from '../online/session';
 
@@ -21,9 +22,13 @@ const DEFAULT_NAMES = ['Anna', 'Bram', 'Cem', 'Dewi'];
 export function StartScreen(props: Props) {
   const [tab, setTab] = useState<'online' | 'hotseat'>(props.savedHotseat && !props.initialCode ? 'hotseat' : 'online');
   return (
-    <div className="start">
+    <div className="start start-home">
+      <StartBackdrop />
+      <header className="hero">
+        <h1 className="hero-title">Eiland</h1>
+        <p className="hero-tagline">voor supermannen</p>
+      </header>
       <div className="dialog">
-        <h1>Eiland</h1>
         <p className="muted">Bouw, ruil en koloniseer — met 2 tot 4 spelers.</p>
         {props.message && <p className="hint">{props.message}</p>}
         <div className="tabs" role="tablist">
