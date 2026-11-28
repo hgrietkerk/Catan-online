@@ -1,5 +1,8 @@
 :root {
-  --bg: #f4f1ea;
+  --bg: #2f6aa6;
+  --bg-wave: rgb(255 255 255 / 0.09);
+  --on-bg: #ffffff;
+  --on-bg-muted: rgb(255 255 255 / 0.78);
   --surface: #ffffff;
   --surface-2: #f8f6f1;
   --border: #ddd6c8;
@@ -11,7 +14,6 @@
   --danger-text: #8c1d18;
   --sea: #4f8fc0;
   --sea-edge: #3d7aa9;
-  --sea-wave: #8dbde0;
   --token: #f5ecd7;
   --token-text: #2a2a2a;
   --token-red: #b3261e;
@@ -25,7 +27,10 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #15171b;
+    --bg: #13294a;
+    --bg-wave: rgb(255 255 255 / 0.06);
+    --on-bg: #e8eef7;
+    --on-bg-muted: rgb(232 238 247 / 0.7);
     --surface: #1f2228;
     --surface-2: #262a31;
     --border: #3a3f48;
@@ -37,7 +42,6 @@
     --danger-text: #ffd9d6;
     --sea: #23476a;
     --sea-edge: #1b3955;
-    --sea-wave: #3d6a93;
     --bar: #6b9bf2;
     --expected: #e8e6e3;
     color-scheme: dark;
@@ -50,7 +54,11 @@
 
 body {
   margin: 0;
-  background: var(--bg);
+  position: relative;
+  background-color: var(--bg);
+  background-image: radial-gradient(ellipse at 50% 35%, rgb(255 255 255 / 0.12), transparent 60%);
+  background-attachment: fixed;
+  min-height: 100vh;
   color: var(--text);
   font: 15px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
@@ -554,54 +562,61 @@ details.group summary h3 {
   touch-action: manipulation;
 }
 
-.board .sea {
-  fill: var(--sea);
-  stroke: var(--sea-edge);
-  stroke-width: 4;
-}
-
 .hex-tile {
-  stroke: #2b2418;
-  stroke-opacity: 0.45;
-  stroke-width: 2;
+  stroke: none;
 }
 
+/* Zachtere textuur: een laag van de basiskleur over het patroon. */
+.hex-soften {
+  opacity: 0.32;
+  pointer-events: none;
+}
+
+/* Afgeschuinde rand: lichte binnenrand en donkere buitenrand per terrein. */
 .hex-bevel {
   fill: none;
   stroke: #ffffff;
-  stroke-opacity: 0.22;
-  stroke-width: 5;
+  stroke-opacity: 0.35;
+  stroke-width: 7;
   stroke-linejoin: round;
   pointer-events: none;
+}
+
+.hex-edge {
+  fill: none;
+  stroke-width: 3;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.foam polygon {
+  fill: #d7ecf7;
+  stroke: #d7ecf7;
+  stroke-width: 34;
+  stroke-linejoin: round;
+  opacity: 0.55;
 }
 
 .coast polygon {
-  fill: #e6d4a3;
-  stroke: #e6d4a3;
-  stroke-width: 18;
+  fill: #e9d7a6;
+  stroke: #e9d7a6;
+  stroke-width: 20;
   stroke-linejoin: round;
 }
 
-.board .wave {
-  fill: none;
-  stroke: var(--sea-wave);
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  opacity: 0.7;
-}
-
-.terrain-icon {
-  font-size: 18px;
-  text-anchor: middle;
-  dominant-baseline: central;
+.board-icon {
   pointer-events: none;
-  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.45));
+  filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.35));
 }
 
 .token-disc {
-  fill: var(--token);
-  stroke: #00000033;
+  fill: #fbf6e9;
+  stroke: #c9b98f;
   stroke-width: 1.5;
+}
+
+.token-shadow {
+  fill: rgb(0 0 0 / 0.28);
 }
 
 .token-number {
@@ -651,14 +666,19 @@ details.group summary h3 {
 
 .port .pier {
   stroke: #8b6a43;
-  stroke-width: 5;
+  stroke-width: 6;
   stroke-linecap: round;
+  stroke-dasharray: 3 2.5;
 }
 
 .port-disc {
-  fill: #f6efe0;
+  fill: #fbf6e9;
   stroke: #8b6a43;
-  stroke-width: 2;
+  stroke-width: 2.5;
+}
+
+.port-shadow {
+  fill: rgb(0 0 0 / 0.25);
 }
 
 .port-icon {
@@ -686,9 +706,39 @@ details.group summary h3 {
 }
 
 .building {
-  stroke: #1b1b1b;
-  stroke-width: 2;
   stroke-linejoin: round;
+}
+
+.building-body,
+.building-roof {
+  stroke: #1b1b1b;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+.building-shade {
+  fill: rgb(0 0 0 / 0.25);
+  pointer-events: none;
+}
+
+.building-door {
+  fill: rgb(0 0 0 / 0.45);
+}
+
+.building-window {
+  fill: rgb(255 248 200 / 0.9);
+  stroke: #1b1b1b;
+  stroke-width: 1;
+}
+
+.building-shadow {
+  fill: rgb(0 0 0 / 0.3);
+}
+
+/* Tekst die direct op de zee-achtergrond staat. */
+.bank > .muted {
+  color: var(--on-bg-muted);
+  font-weight: 600;
 }
 
 .edge-target,

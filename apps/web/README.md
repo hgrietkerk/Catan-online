@@ -20,7 +20,7 @@ npm run dev          # spelserver + Vite op http://localhost:5173 (/ws gaat via 
 
 ## Wat er in zit
 
-- **SVG-bord** met eigen getekende terreinpatronen (bomen, grasland met schapen, akkers, kleiheuvels, rotspieken, duinen), golfjes op zee en een zandstrand, nummerfiches met kansstipjes (6 en 8 in rood), havens, rover, wegen, dorpen en steden. Legale plekken lichten op en zijn klikbaar (berekend met `legalActions`).
+- **SVG-bord** dat als eiland op de zee-achtergrond van de app ligt: losse, afgeschuinde tegels met eigen getekende terreinpatronen en vector-iconen (boom, schaap, aar, bakstenen, rotsen, cactus), zandstrand met branding, havens als badges, nummerfiches met kansstipjes (6 en 8 in rood), havens, rover, wegen, dorpen en steden. Legale plekken lichten op en zijn klikbaar (berekend met `legalActions`).
 - **Actiepaneel per fase:** opbouw, dobbelen, afleggen bij een 7 (per speler), rover verplaatsen en stelen, bouwen, ontwikkelingskaarten kopen en spelen (ridder, stratenbouw, monopolie, uitvinding), bankhandel met je beste ratio en spelershandel (aanbod → accepteren/weigeren per speler → bevestigen).
 - **Handen afschermen:** na de opbouw wordt het paneel afgedekt tot de volgende speler bevestigt dat hij/zij het apparaat heeft.
 - Spelersoverzicht (zichtbare punten, kaarten, ridders, langste route/riddermacht), bankvoorraad, **dobbelstatistiek** (gegooid vs. verwacht) en een Nederlandstalig **logboek**.

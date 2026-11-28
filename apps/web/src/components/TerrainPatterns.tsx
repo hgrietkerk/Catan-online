@@ -200,16 +200,6 @@ function Desert() {
   );
 }
 
-/** Golfjes voor de zee (kleur via CSS, zodat ze in donkere modus meekleuren). */
-function Waves() {
-  return (
-    <pattern id="sea-waves" width={84} height={52} patternUnits="userSpaceOnUse">
-      <path d="M 6 14 q 4 -4 8 0 q 4 4 8 0" className="wave" />
-      <path d="M 50 40 q 4 -4 8 0 q 4 4 8 0" className="wave" />
-    </pattern>
-  );
-}
-
 /** Alle patronen; één keer opnemen in de `<svg>` van het bord. */
 export function TerrainDefs() {
   return (
@@ -220,7 +210,6 @@ export function TerrainDefs() {
       <Hills />
       <Mountains />
       <Desert />
-      <Waves />
     </defs>
   );
 }
