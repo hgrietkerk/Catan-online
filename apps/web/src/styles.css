@@ -11,6 +11,7 @@
   --danger-text: #8c1d18;
   --sea: #4f8fc0;
   --sea-edge: #3d7aa9;
+  --sea-wave: #8dbde0;
   --token: #f5ecd7;
   --token-text: #2a2a2a;
   --token-red: #b3261e;
@@ -36,6 +37,7 @@
     --danger-text: #ffd9d6;
     --sea: #23476a;
     --sea-edge: #1b3955;
+    --sea-wave: #3d6a93;
     --bar: #6b9bf2;
     --expected: #e8e6e3;
     color-scheme: dark;
@@ -490,7 +492,7 @@ details.group summary h3 {
   stroke: var(--expected);
   stroke-width: 2;
   stroke-linecap: round;
-  opacity: 0.7;
+  opacity: 0.5;
 }
 
 .dice-stats .axis {
@@ -560,16 +562,40 @@ details.group summary h3 {
 
 .hex-tile {
   stroke: #2b2418;
-  stroke-opacity: 0.35;
+  stroke-opacity: 0.45;
   stroke-width: 2;
+}
+
+.hex-bevel {
+  fill: none;
+  stroke: #ffffff;
+  stroke-opacity: 0.22;
+  stroke-width: 5;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.coast polygon {
+  fill: #e6d4a3;
+  stroke: #e6d4a3;
+  stroke-width: 18;
+  stroke-linejoin: round;
+}
+
+.board .wave {
+  fill: none;
+  stroke: var(--sea-wave);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  opacity: 0.7;
 }
 
 .terrain-icon {
   font-size: 18px;
   text-anchor: middle;
   dominant-baseline: central;
-  opacity: 0.8;
   pointer-events: none;
+  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.45));
 }
 
 .token-disc {
