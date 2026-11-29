@@ -271,7 +271,8 @@ export const Board = memo(function Board({ state, highlights, recent, onVertex, 
         return (
           <g key={`hv${v}`} className="vertex-target" onClick={() => onVertex(v)} data-vertex={v}>
             <circle cx={x * S} cy={y * S} r={S * 0.4} className="vertex-hit" />
-            <circle cx={x * S} cy={y * S} r={S * 0.12} className="vertex-mark" />
+            <circle cx={x * S} cy={y * S} r={S * 0.22} className="vertex-glow" />
+            <circle cx={x * S} cy={y * S} r={S * 0.13} className="vertex-mark" />
           </g>
         );
       })}

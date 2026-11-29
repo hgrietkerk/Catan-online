@@ -18,6 +18,8 @@
   --token-text: #2a2a2a;
   --token-red: #b3261e;
   --highlight: #ffffff;
+  /* Plekken waar je kunt bouwen. */
+  --target: #ffd23f;
   --bar: #2f66d0;
   --expected: #1f2328;
   --actor: var(--accent);
@@ -720,7 +722,7 @@ details.group summary h3 {
 }
 
 .edge-mark {
-  stroke: var(--highlight);
+  stroke: var(--target);
   stroke-width: 7;
   stroke-linecap: round;
   stroke-dasharray: 2 9;
@@ -737,10 +739,30 @@ details.group summary h3 {
 }
 
 .vertex-mark {
-  fill: var(--highlight);
-  stroke: #1b1b1b;
-  stroke-width: 2;
-  animation: pulse 1.4s ease-in-out infinite;
+  fill: var(--target);
+  stroke: #6b4a00;
+  stroke-width: 2.5;
+}
+
+/* Gele gloed om plekken waar je kunt bouwen. */
+.vertex-glow {
+  fill: var(--target);
+  pointer-events: none;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: target-glow 1.2s ease-in-out infinite;
+}
+
+@keyframes target-glow {
+  0%,
+  100% {
+    transform: scale(0.75);
+    opacity: 0.7;
+  }
+  50% {
+    transform: scale(1.4);
+    opacity: 0.15;
+  }
 }
 
 .vertex-target:hover .vertex-mark {
@@ -756,7 +778,8 @@ details.group summary h3 {
 @media (prefers-reduced-motion: reduce) {
   .hex-highlight,
   .edge-mark,
-  .vertex-mark {
+  .vertex-mark,
+  .vertex-glow {
     animation: none;
   }
 }
