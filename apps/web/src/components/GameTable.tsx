@@ -54,8 +54,11 @@ export interface GameTableProps {
   sideExtra?: ReactNode;
   /** Online: reacties, tekstballonnen, porren en dempen. */
   social?: SocialProps;
-  /** Online: de anderen rondom het bord (met camera als die aan staat) en je eigen camerabeeld. */
-  table?: { media: (SeatMedia | null)[]; self: SeatMedia | null; selfStream: MediaStream | null };
+  /**
+   * Online: de anderen rondom het bord (met camera als die aan staat) en je eigen camerabeeld.
+   * Met `around: false` staan ze alleen in de zijbalk en krijgt het bord alle ruimte.
+   */
+  table?: { around?: boolean; media: (SeatMedia | null)[]; self: SeatMedia | null; selfStream: MediaStream | null };
   gameOverActions: ReactNode;
 }
 
@@ -121,7 +124,7 @@ export function GameTable(props: GameTableProps) {
   const { social } = props;
   // Online: de anderen rondom het bord, in beurtvolgorde (de volgende links van je).
   const seats = useMemo(() => {
-    if (!props.table || me === null) return [];
+    if (!props.table || props.table.around === false || me === null) return [];
     const positions = seatPositions(view.players.length);
     return seatOrder(view.players.length, me).map((player, i) => ({ player, pos: positions[i]! }));
   }, [props.table, me, view.players.length]);

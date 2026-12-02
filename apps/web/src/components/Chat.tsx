@@ -7,9 +7,11 @@ interface Props {
   onSend: (text: string) => void;
   /** Namen van gedempte spelers: hun berichten worden verborgen. */
   muted?: Set<string>;
+  /** Volwassenenversie: grove woorden worden niet weggesterd. */
+  adult?: boolean;
 }
 
-export function Chat({ messages: all, onSend, muted }: Props) {
+export function Chat({ messages: all, onSend, muted, adult }: Props) {
   const [text, setText] = useState('');
   const messages = muted && muted.size > 0 ? all.filter((m) => m.player === null || !muted.has(m.from)) : all;
   const hidden = all.length - messages.length;
@@ -21,7 +23,14 @@ export function Chat({ messages: all, onSend, muted }: Props) {
 
   return (
     <section className="chat" aria-label="Chat">
-      <h3>Chat</h3>
+      <h3>
+        Chat{' '}
+        {adult && (
+          <span className="badge muted-badge" title="Volwassenenversie: grove woorden worden niet weggesterd">
+            18+
+          </span>
+        )}
+      </h3>
       <ol ref={listRef}>
         {messages.length === 0 && <li className="muted small">Nog geen berichten.</li>}
         {hidden > 0 && (

@@ -11,7 +11,7 @@ import {
 } from '@catan-online/protocol';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Intent, OnlineClient, OnlineSnapshot } from '../online/client';
-import { inviteLink, setRoomInUrl } from '../online/session';
+import { inviteLink, loadSeatsAround, saveSeatsAround, setRoomInUrl } from '../online/session';
 import { useOnlineGame } from '../online/useOnlineGame';
 import { useCall, type CallControls } from '../online/useCall';
 import { CallPanel } from './CallPanel';
@@ -335,23 +335,41 @@ function Lobby({ snapshot, room, client, call, onLeave }: ScreenProps) {
           </p>
         </div>
 
-        <div className="group">
-          <h3>Huisregels</h3>
-          <HouseRules value={room.settings} onChange={me?.isHost ? (change) => client.updateSettings(change) : undefined} />
+        <div className="group" role="radiogroup" aria-labelledby="chat-mode-title">
+          <h3 id="chat-mode-title">Chat</h3>
+          <label className="check">
+            <input
+              type="radio"
+              name="chat-mode"
+              checked={room.settings.chatFilter}
+              disabled={!me?.isHost}
+              onChange={() => client.updateSettings({ chatFilter: true })}
+            />
+            <span>
+              <strong>Netjes</strong>: grove woorden worden vervangen door sterretjes
+            </span>
+          </label>
+          <label className="check">
+            <input
+              type="radio"
+              name="chat-mode"
+              checked={!room.settings.chatFilter}
+              disabled={!me?.isHost}
+              onChange={() => client.updateSettings({ chatFilter: false })}
+            />
+            <span>
+              <strong>Volwassenenversie (18+)</strong>: niets wordt weggesterd
+            </span>
+          </label>
+          <p className="muted small">
+            {me?.isHost ? 'Jij als host kiest dit voor de hele kamer. ' : 'De host kiest dit voor de hele kamer. '}
+            Iedereen kan in het spel ook een speler dempen (🔈 bij de spelers).
+          </p>
         </div>
 
         <div className="group">
-          <h3>Scheldwoordfilter</h3>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={room.settings.chatFilter}
-              disabled={!me?.isHost}
-              onChange={(e) => client.updateSettings({ chatFilter: e.target.checked })}
-            />
-            Grove woorden in de chat vervangen door sterretjes
-          </label>
-          <p className="muted small">Iedereen kan in het spel ook een speler dempen (🔈 bij de spelers).</p>
+          <h3>Huisregels</h3>
+          <HouseRules value={room.settings} onChange={me?.isHost ? (change) => client.updateSettings(change) : undefined} />
         </div>
 
         {me?.isHost ? (
@@ -363,7 +381,7 @@ function Lobby({ snapshot, room, client, call, onLeave }: ScreenProps) {
         )}
 
         <CallPanel call={call} room={room} colors={false} />
-        <Chat messages={snapshot.chat} onSend={(t) => client.sendChat(t)} />
+        <Chat messages={snapshot.chat} onSend={(t) => client.sendChat(t)} adult={!room.settings.chatFilter} />
         <button type="button" onClick={onLeave}>
           Kamer verlaten
         </button>
@@ -393,6 +411,12 @@ function OnlineGame({ snapshot, room, client, call, onLeave, onPause }: ScreenPr
     return list;
   }, [room.players]);
   const onAutopilot = me !== null && autopilot[me] === true && view.phase !== 'gameOver';
+  // De anderen rondom het bord, of (uit) alles in de zijbalk zodat het bord groter wordt.
+  const [around, setAround] = useState(loadSeatsAround);
+  const toggleAround = () => {
+    setAround(!around);
+    saveSeatsAround(!around);
+  };
 
   const responders = useMemo<Responder[]>(() => {
     const offer = view.tradeOffer;
@@ -440,9 +464,11 @@ function OnlineGame({ snapshot, room, client, call, onLeave, onPause }: ScreenPr
     };
   }
   const table = {
+    around,
     media,
     self: me !== null ? (media[me] ?? null) : null,
-    selfStream: call.state.cam ? call.state.local : null,
+    // Zonder plekken rond het bord staat je eigen beeld bij de andere in de zijbalk.
+    selfStream: around && call.state.cam ? call.state.local : null,
   };
 
   return (
@@ -468,6 +494,21 @@ function OnlineGame({ snapshot, room, client, call, onLeave, onPause }: ScreenPr
         </>
       }
       headerActions={
+        <>
+        <button
+          type="button"
+          className="around-toggle"
+          aria-pressed={around}
+          aria-label="Spelers rond het bord"
+          title={
+            around
+              ? 'Spelers en camera\'s staan rondom het bord. Klik om ze naar de zijbalk te verplaatsen (groter bord).'
+              : 'Spelers en camera\'s staan in de zijbalk. Klik om ze rondom het bord te zetten, zoals aan een echte tafel.'
+          }
+          onClick={toggleAround}
+        >
+          <span aria-hidden>🪑</span> <span className="around-label">Rond het bord</span>
+        </button>
         <button
           type="button"
           onClick={() => {
@@ -477,6 +518,7 @@ function OnlineGame({ snapshot, room, client, call, onLeave, onPause }: ScreenPr
         >
           Verlaten
         </button>
+        </>
       }
       banner={
         <>
@@ -493,8 +535,8 @@ function OnlineGame({ snapshot, room, client, call, onLeave, onPause }: ScreenPr
       }
       sideExtra={
         <>
-          <CallPanel call={call} room={room} muted={mutedNames} showVideos={false} />
-          <Chat messages={snapshot.chat} onSend={(t) => client.sendChat(t)} muted={mutedNames} />
+          <CallPanel call={call} room={room} muted={mutedNames} showVideos={!around} />
+          <Chat messages={snapshot.chat} onSend={(t) => client.sendChat(t)} muted={mutedNames} adult={!room.settings.chatFilter} />
         </>
       }
       social={social}

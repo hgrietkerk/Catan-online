@@ -35,6 +35,11 @@ export const saveSession = (s: StoredSession | null) => write(SESSION_KEY, s);
 export const loadName = () => read<string>(NAME_KEY) ?? '';
 export const saveName = (name: string) => write(NAME_KEY, name);
 
+const SEATS_KEY = 'eiland.seatsAroundBoard';
+/** De andere spelers (en hun camera) rondom het bord tonen; staat standaard aan. */
+export const loadSeatsAround = () => read<boolean>(SEATS_KEY) !== false;
+export const saveSeatsAround = (on: boolean) => write(SEATS_KEY, on);
+
 /** Kamercode uit de URL (`?kamer=ABCDE`). */
 export function roomFromUrl(): string | null {
   const code = new URLSearchParams(location.search).get('kamer');
