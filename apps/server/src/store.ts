@@ -1,5 +1,5 @@
 import type { Action, GameEvent, GameState, PlayerId } from '@catan-online/engine';
-import type { ChatMessage, RoomSettings, RoomStatus } from '@catan-online/protocol';
+import type { ChatMessage, PushSubscriptionData, RoomSettings, RoomStatus } from '@catan-online/protocol';
 import pg from 'pg';
 
 /** Alles wat nodig is om een kamer na een herstart te herstellen. */
@@ -8,7 +8,16 @@ export interface StoredRoom {
   status: RoomStatus;
   hostToken: string;
   settings: RoomSettings;
-  members: { token: string; name: string; id: PlayerId; bot: boolean; away: boolean }[];
+  members: {
+    token: string;
+    name: string;
+    id: PlayerId;
+    bot: boolean;
+    away: boolean;
+    /** Pushabonnement (op je gemak spelen) en de laatste melding die al verstuurd is. */
+    push?: PushSubscriptionData | null;
+    notified?: string;
+  }[];
   chat: ChatMessage[];
   /** Huidige spelstatus (inclusief geheime delen zoals de RNG; blijft op de server). */
   game: GameState | null;
@@ -16,6 +25,9 @@ export interface StoredRoom {
   initialGame: GameState | null;
   createdAt: number;
   updatedAt: number;
+  /** Deadline van de beurttimer en de beurtfase waar die bij hoort (zodat een lange beurttijd een herstart overleeft). */
+  deadline?: number | null;
+  segment?: string;
 }
 
 export interface Appended {
@@ -43,6 +55,9 @@ export interface RoomStore {
   flush(): Promise<void>;
   check(): Promise<boolean>;
   close(): Promise<void>;
+  /** Kleine serverinstellingen die een herstart moeten overleven (zoals de sleutels voor pushmeldingen). */
+  getConfig(key: string): Promise<unknown>;
+  setConfig(key: string, value: unknown): Promise<void>;
 }
 
 /** In het geheugen: standaard zonder database, en handig in tests (overleeft een nieuwe RoomManager). */
@@ -78,6 +93,14 @@ export class MemoryStore implements RoomStore {
     return true;
   }
   async close() {}
+
+  private readonly config = new Map<string, unknown>();
+  async getConfig(key: string) {
+    return structuredClone(this.config.get(key) ?? null);
+  }
+  async setConfig(key: string, value: unknown) {
+    this.config.set(key, structuredClone(value));
+  }
 }
 
 const SCHEMA = `
@@ -105,6 +128,10 @@ CREATE TABLE IF NOT EXISTS room_actions (
   PRIMARY KEY (code, seq)
 );
 CREATE INDEX IF NOT EXISTS rooms_updated_at ON rooms (updated_at);
+CREATE TABLE IF NOT EXISTS app_config (
+  key   text PRIMARY KEY,
+  value jsonb NOT NULL
+);
 `;
 
 /**
@@ -130,8 +157,8 @@ export class PostgresStore implements RoomStore {
     await this.pool.query(SCHEMA);
   }
 
-  /** Kamers die nog lopen, of recent zijn bijgewerkt. */
-  async load(maxAgeHours = 72): Promise<LoadedRoom[]> {
+  /** Kamers die recent zijn bijgewerkt (spellen op je gemak kunnen weken duren; oude kamers ruimt `sweep` op). */
+  async load(maxAgeHours = 30 * 24): Promise<LoadedRoom[]> {
     const { rows } = await this.pool.query(
       `SELECT code, status, data, game, initial_game, created_at, updated_at FROM rooms
        WHERE updated_at > now() - make_interval(hours => $1) ORDER BY updated_at`,
@@ -215,6 +242,18 @@ export class PostgresStore implements RoomStore {
   async close(): Promise<void> {
     await this.flush();
     await this.pool.end();
+  }
+
+  async getConfig(key: string): Promise<unknown> {
+    const { rows } = await this.pool.query('SELECT value FROM app_config WHERE key = $1', [key]);
+    return rows[0]?.value ?? null;
+  }
+
+  async setConfig(key: string, value: unknown): Promise<void> {
+    await this.pool.query(
+      'INSERT INTO app_config (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value',
+      [key, JSON.stringify(value)],
+    );
   }
 
   /** Schrijfacties op volgorde, elk in een eigen transactie; fouten worden gelogd, niet doorgegooid. */

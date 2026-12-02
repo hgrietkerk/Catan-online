@@ -1,11 +1,16 @@
 /** Kleine helpers rond `localStorage`; alles is optioneel (privévenster, geblokkeerde opslag). */
 
 const SESSION_KEY = 'eiland.online.session';
+const SESSIONS_KEY = 'eiland.online.sessions';
 const NAME_KEY = 'eiland.name';
+/** Zoveel kamers onthouden (op je gemak speel je er misschien een paar tegelijk). */
+const MAX_SESSIONS = 8;
 
 export interface StoredSession {
   code: string;
   token: string;
+  /** Laatst gebruikt (ms), om de lijst te sorteren. */
+  at?: number;
 }
 
 function read<T>(key: string): T | null {
@@ -26,11 +31,35 @@ function write(key: string, value: unknown) {
   }
 }
 
-export const loadSession = () => {
-  const s = read<StoredSession>(SESSION_KEY);
-  return s && typeof s.code === 'string' && typeof s.token === 'string' ? s : null;
-};
-export const saveSession = (s: StoredSession | null) => write(SESSION_KEY, s);
+const valid = (s: unknown): s is StoredSession =>
+  typeof s === 'object' && s !== null && typeof (s as StoredSession).code === 'string' && typeof (s as StoredSession).token === 'string';
+
+/** Alle kamers waar je in zit, de laatst gebruikte eerst. */
+export function loadSessions(): StoredSession[] {
+  const list = (read<unknown[]>(SESSIONS_KEY) ?? []).filter(valid);
+  // Oude opslag (één kamer) meenemen.
+  const legacy = read<unknown>(SESSION_KEY);
+  if (valid(legacy) && !list.some((s) => s.code === legacy.code)) list.push({ ...legacy, at: 0 });
+  return list.sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
+}
+
+/** De laatst gebruikte kamer. */
+export const loadSession = (): StoredSession | null => loadSessions()[0] ?? null;
+
+/** Je plek in deze kamer (om te hervatten via een link of een seintje). */
+export const sessionFor = (code: string): StoredSession | null => loadSessions().find((s) => s.code === code) ?? null;
+
+export function saveSession(s: StoredSession) {
+  const others = loadSessions().filter((x) => x.code !== s.code);
+  write(SESSIONS_KEY, [{ code: s.code, token: s.token, at: Date.now() }, ...others].slice(0, MAX_SESSIONS));
+  write(SESSION_KEY, null);
+}
+
+export function forgetSession(code: string | null) {
+  if (!code) return;
+  write(SESSIONS_KEY, loadSessions().filter((s) => s.code !== code));
+  write(SESSION_KEY, null);
+}
 
 export const loadName = () => read<string>(NAME_KEY) ?? '';
 export const saveName = (name: string) => write(NAME_KEY, name);

@@ -43,7 +43,7 @@ describe.skipIf(!DATABASE_URL)('PostgresStore (echte database)', () => {
   beforeAll(async () => {
     const client = new pg.Client({ connectionString: DATABASE_URL });
     await client.connect();
-    await client.query('DROP TABLE IF EXISTS room_actions, room_events, rooms');
+    await client.query('DROP TABLE IF EXISTS room_actions, room_events, rooms, app_config');
     await client.end();
     store = new PostgresStore(DATABASE_URL!, () => undefined);
     await store.init();
@@ -51,6 +51,22 @@ describe.skipIf(!DATABASE_URL)('PostgresStore (echte database)', () => {
   });
 
   afterAll(() => store?.close());
+
+  it('bewaart serverinstellingen (sleutels voor pushmeldingen) en de beurtdeadline', async () => {
+    expect(await store.getConfig('vapid')).toBeNull();
+    await store.setConfig('vapid', { publicKey: 'pub', privateKey: 'priv' });
+    await store.setConfig('vapid', { publicKey: 'pub2', privateKey: 'priv2' });
+    expect(await store.getConfig('vapid')).toEqual({ publicKey: 'pub2', privateKey: 'priv2' });
+
+    const push = { endpoint: 'https://push.example.com/x', keys: { p256dh: 'p', auth: 'a' } };
+    const stored = room('DDDDD', { status: 'playing', updatedAt: Date.now(), deadline: 123_456, segment: '0|setupSettlement|1|' });
+    stored.members = [{ token: 't'.repeat(20), name: 'Anna', id: 0, bot: false, away: false, push, notified: '0|0|0|beurt' }];
+    store.save(stored);
+    await store.flush();
+    const loaded = (await store.load()).find((r) => r.room.code === 'DDDDD')!;
+    expect(loaded.room).toMatchObject({ deadline: 123_456, segment: '0|setupSettlement|1|' });
+    expect(loaded.room.members[0]).toMatchObject({ push, notified: '0|0|0|beurt' });
+  });
 
   it('slaat kamers, events en acties op en laadt ze terug', async () => {
     store.save(room('BBBBB'));

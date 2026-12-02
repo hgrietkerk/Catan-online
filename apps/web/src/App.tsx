@@ -4,7 +4,7 @@ import { OnlineScreen } from './components/OnlineScreen';
 import { StartScreen } from './components/StartScreen';
 import { clearSavedGame, loadSavedGame, newHotseatGame, type HotseatGame } from './game/useHotseatGame';
 import type { Intent } from './online/client';
-import { loadSession, roomFromUrl } from './online/session';
+import { loadSessions, roomFromUrl, sessionFor } from './online/session';
 
 type Screen =
   | { kind: 'start'; message?: string }
@@ -14,8 +14,8 @@ type Screen =
 /** Bij een link met `?kamer=CODE` en een bewaarde sessie voor die kamer: direct hervatten. */
 function initialScreen(): Screen {
   const code = roomFromUrl();
-  const session = loadSession();
-  if (code && session?.code === code) return { kind: 'online', intent: { kind: 'resume', ...session } };
+  const session = code ? sessionFor(code) : null;
+  if (session) return { kind: 'online', intent: { kind: 'resume', code: session.code, token: session.token } };
   return { kind: 'start' };
 }
 
@@ -35,7 +35,7 @@ export function App() {
           key={key}
           message={screen.message}
           savedHotseat={loadSavedGame()}
-          savedSession={loadSession()}
+          savedSessions={loadSessions()}
           initialCode={roomFromUrl()}
           onHotseat={(names, seed, rules) => go({ kind: 'hotseat', game: newHotseatGame(names, seed, rules) })}
           onResumeHotseat={() => {

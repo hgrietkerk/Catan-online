@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import type { IceServerConfig } from '@catan-online/protocol';
 import { createApp } from './app.js';
+import { createPushNotifier } from './push.js';
 import { MemoryStore, PostgresStore, type RoomStore } from './store.js';
 
 const port = Number(process.env.PORT ?? 8080);
@@ -70,11 +71,12 @@ async function openStore(): Promise<RoomStore> {
 }
 
 const store = await openStore();
+const push = await createPushNotifier(store, process.env, log);
 const app = createApp({
   webDist,
   allowedOrigins,
-  rooms: { store, log, iceServers },
-  health: { databaseConfig, turn: turnUrls.length > 0 },
+  rooms: { store, log, iceServers, notify: push?.notify ?? null, pushKey: push?.publicKey ?? null },
+  health: { databaseConfig, turn: turnUrls.length > 0, push: push !== null },
 });
 const restored = app.manager.restore(await store.load());
 if (restored > 0) log(`${restored} kamer(s) hersteld uit de opslag`);
