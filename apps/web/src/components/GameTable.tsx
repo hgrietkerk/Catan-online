@@ -1,4 +1,4 @@
-import { STANDARD_GRAPH, type Action, type PlayerId, type PlayerView } from '@catan-online/engine';
+import { graphForBoard, type Action, type PlayerId, type PlayerView } from '@catan-online/engine';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { GameEvent } from '@catan-online/engine';
 import { describeEvent, PLAYER_COLORS } from '../game/labels';
@@ -96,7 +96,7 @@ export function GameTable(props: GameTableProps) {
     if (last === undefined || last === 7) return undefined;
     const hexes = view.board.hexes.flatMap((tile, h) => {
       if (tile.number !== last || h === view.robber) return [];
-      const built = STANDARD_GRAPH.hexes[h]!.vertices.some((v) => view.vertices[v] !== null);
+      const built = graphForBoard(view.board).hexes[h]!.vertices.some((v) => view.vertices[v] !== null);
       return built ? [h] : [];
     });
     return { id: stats.rolls.length, hexes };
@@ -135,6 +135,19 @@ export function GameTable(props: GameTableProps) {
     return ok;
   };
   const actor = me ?? view.currentPlayer;
+  const renderSeat = ({ player, pos }: { player: PlayerId; pos: 'left' | 'top' | 'right' }) => (
+    <Seat
+      key={player}
+      player={player}
+      pos={pos}
+      name={names[player] ?? ''}
+      view={view}
+      media={props.table?.media[player] ?? null}
+      bot={props.bots?.[player] ?? false}
+      autopilot={props.autopilot?.[player] ?? false}
+      connected={props.connected?.[player] ?? true}
+    />
+  );
   const playing = !cover && me !== null && view.phase !== 'gameOver';
   const canRoll = playing && has(legal, 'rollDice');
 
@@ -174,19 +187,11 @@ export function GameTable(props: GameTableProps) {
       <main className="layout">
         <div className="board-wrap">
           <div className={`table${seats.length > 0 ? ' with-seats' : ''}${seats.some((s) => s.pos === 'top') ? ' has-top' : ''}`}>
-          {seats.map(({ player, pos }) => (
-            <Seat
-              key={player}
-              player={player}
-              pos={pos}
-              name={names[player] ?? ''}
-              view={view}
-              media={props.table?.media[player] ?? null}
-              bot={props.bots?.[player] ?? false}
-              autopilot={props.autopilot?.[player] ?? false}
-              connected={props.connected?.[player] ?? true}
-            />
-          ))}
+          {seats.filter((s) => s.pos === 'left').map(renderSeat)}
+          {seats.some((s) => s.pos === 'top') && (
+            <div className="seats-top">{seats.filter((s) => s.pos === 'top').map(renderSeat)}</div>
+          )}
+          {seats.filter((s) => s.pos === 'right').map(renderSeat)}
           <div className="board-stage">
             <Board
               state={view}

@@ -49,6 +49,8 @@ export function PlayerDock({ view, me, names, legal, mode, setMode, dispatch, se
   if (!own || !pub) return null;
   const color = PLAYER_COLORS[me]!;
   const myTurn = view.currentPlayer === me;
+  // In de bouwronde (5–6 spelers) mag je ook buiten je eigen beurt bouwen.
+  const builderTurn = view.phase === 'specialBuild' && view.buildQueue[0] === me;
 
   const dev = new Map<DevCardType, { total: number; fresh: number }>();
   for (const c of own.devCards) {
@@ -65,7 +67,7 @@ export function PlayerDock({ view, me, names, legal, mode, setMode, dispatch, se
     { key: 'settlement', label: 'Dorp', left: pub.pieces.settlements, type: 'placeSettlement' },
     { key: 'city', label: 'Stad', left: pub.pieces.cities, type: 'buildCity' },
   ];
-  const canBuild = view.phase === 'main' && myTurn;
+  const canBuild = (view.phase === 'main' && myTurn) || builderTurn;
 
   return (
     <section className="dock" aria-label={`Kaarten en bouwen van ${names[me]}`} style={{ ['--player' as string]: color }}>
@@ -161,10 +163,10 @@ export function PlayerDock({ view, me, names, legal, mode, setMode, dispatch, se
       <button
         type="button"
         className="primary dock-end"
-        disabled={!(myTurn && view.phase === 'main')}
+        disabled={!((myTurn && view.phase === 'main') || builderTurn)}
         onClick={() => dispatch(me, { type: 'endTurn' })}
       >
-        Beurt beëindigen
+        {builderTurn ? 'Klaar met bouwen' : 'Beurt beëindigen'}
       </button>
     </section>
   );

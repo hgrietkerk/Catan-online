@@ -135,6 +135,7 @@ export function simulateGame(initial: GameState, random: Random, options: Simula
 /** Wie moet er nu handelen? Afleggers eerst, dan open ruilreacties, dan de actieve speler. */
 function nextActor(s: GameState, random: Random): PlayerId {
   if (s.phase === 'discard') return s.pendingDiscards.findIndex((n) => n > 0);
+  if (s.phase === 'specialBuild') return s.buildQueue![0]!;
   const offer = s.tradeOffer;
   if (s.phase === 'main' && offer) {
     const pending = offer.responses.flatMap((r, p) => (r === 'pending' ? [p] : []));

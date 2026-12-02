@@ -30,6 +30,7 @@ const POKE_AFTER_MS = 15_000;
 /** Wie moet er nu iets doen (zelfde regel als de server)? */
 function waitingFor(view: PlayerView): PlayerId[] {
   if (view.phase === 'gameOver') return [];
+  if (view.phase === 'specialBuild') return view.buildQueue.slice(0, 1);
   if (view.phase === 'discard') return view.pendingDiscards.flatMap((n, p) => (n > 0 ? [p] : []));
   const pending = view.tradeOffer?.responses.flatMap((r, p) => (r === 'pending' ? [p] : [])) ?? [];
   return [view.currentPlayer, ...pending];
@@ -224,7 +225,16 @@ function Lobby({ snapshot, room, client, call, onLeave }: ScreenProps) {
         </div>
 
         <div className="group">
-          <h3>Spelers ({room.players.length}/4)</h3>
+          <h3>
+            Spelers ({room.players.length}/{MAX_PLAYERS})
+          </h3>
+          {room.players.length >= 5 && (
+            <p className="hint small">
+              Met {room.players.length} spelers: een groter eiland (30 tegels, 2 woestijnen, 11 havens), meer kaarten en
+              na elke beurt een <strong>bouwronde</strong> waarin de anderen mogen bouwen.
+              {room.settings.discardLimit === 7 && ' Tip: zet "Afleggen bij een 7" op 10 kaarten; je krijgt tussen je beurten meer kaarten.'}
+            </p>
+          )}
           <ul className="lobby-players">
             {room.players.map((p) => (
               <li key={p.id}>

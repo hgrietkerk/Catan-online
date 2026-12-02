@@ -1,5 +1,5 @@
 import { generateBoard } from './board/generate.js';
-import { STANDARD_GRAPH } from './board/graph.js';
+import { LARGE_GRAPH, STANDARD_GRAPH } from './board/graph.js';
 import { randomInt, rollDie, seedRng, shuffle } from './rng.js';
 import {
   addResources,
@@ -21,6 +21,7 @@ import {
   canPlayDevCard,
   computeProduction,
   getGraph,
+  hasOwnRoadAt,
   handSize,
   isEdgeId,
   isHexId,
@@ -64,6 +65,18 @@ export const DEV_CARD_DECK: DevCardType[] = [
   ...Array<DevCardType>(2).fill('monopoly'),
 ];
 
+/** Stapel voor 5–6 spelers: 34 kaarten (meer ridders, één monopolie minder in verhouding). */
+export const LARGE_DEV_CARD_DECK: DevCardType[] = [
+  ...Array<DevCardType>(20).fill('knight'),
+  ...Array<DevCardType>(6).fill('victoryPoint'),
+  ...Array<DevCardType>(3).fill('roadBuilding'),
+  ...Array<DevCardType>(3).fill('yearOfPlenty'),
+  ...Array<DevCardType>(2).fill('monopoly'),
+];
+
+/** Kaarten per grondstof in de bank bij 5–6 spelers. */
+export const LARGE_CARDS_PER_RESOURCE = 24;
+
 export const PIECES_PER_PLAYER = { roads: 15, settlements: 5, cities: 4 } as const;
 
 export interface CreateGameOptions {
@@ -75,22 +88,29 @@ export interface CreateGameOptions {
   friendlyRobber?: boolean;
   /** Vast bord in plaats van een gegenereerd bord (bijv. voor tests of scenario's). */
   board?: BoardLayout;
+  /** Bouwronde na elke beurt; standaard aan bij 5–6 spelers. */
+  buildPhase?: boolean;
 }
 
 export function createGame(options: CreateGameOptions): GameState {
   const { playerCount } = options;
-  if (!Number.isInteger(playerCount) || playerCount < 2 || playerCount > 4) {
-    throw new RangeError('Het basisspel ondersteunt 2 tot 4 spelers (officieel 3-4).');
+  if (!Number.isInteger(playerCount) || playerCount < 2 || playerCount > 6) {
+    throw new RangeError('Het spel ondersteunt 2 tot 6 spelers (5–6 op een groter bord).');
   }
+  // Vanaf 5 spelers: groter bord, meer kaarten en een bouwronde na elke beurt.
+  const large = playerCount >= 5;
+  const cardsPerResource = large ? LARGE_CARDS_PER_RESOURCE : CARDS_PER_RESOURCE;
   const config: GameConfig = {
     playerCount,
     victoryPointsToWin: options.victoryPointsToWin ?? 10,
     discardLimit: options.discardLimit ?? 7,
     friendlyRobber: options.friendlyRobber ?? false,
+    buildPhase: options.buildPhase ?? large,
+    cardsPerResource,
   };
   const rng = seedRng(options.seed);
-  const board = options.board ?? generateBoard(rng);
-  const graph = STANDARD_GRAPH;
+  const board = options.board ?? generateBoard(rng, large ? LARGE_GRAPH : STANDARD_GRAPH);
+  const graph = getGraph({ board });
   if (board.hexes.length !== graph.hexes.length) throw new Error('Bord past niet op de graaf');
 
   const desert = board.hexes.findIndex((h) => h.terrain === 'desert');
@@ -109,8 +129,8 @@ export function createGame(options: CreateGameOptions): GameState {
       playedDevCards: [],
       pieces: { ...PIECES_PER_PLAYER },
     })),
-    bank: resources(Object.fromEntries(RESOURCES.map((r) => [r, CARDS_PER_RESOURCE]))),
-    devDeck: shuffle(rng, [...DEV_CARD_DECK]),
+    bank: resources(Object.fromEntries(RESOURCES.map((r) => [r, cardsPerResource]))),
+    devDeck: shuffle(rng, [...(large ? LARGE_DEV_CARD_DECK : DEV_CARD_DECK)]),
     phase: 'setupSettlement',
     currentPlayer: 0,
     turn: 0,
@@ -125,6 +145,7 @@ export function createGame(options: CreateGameOptions): GameState {
     tradeOffer: null,
     nextTradeOfferId: 1,
     tradeOffersThisTurn: 0,
+    buildQueue: [],
     longestRoadHolder: null,
     largestArmyHolder: null,
     winner: null,
@@ -193,9 +214,9 @@ type Handlers = { [K in Action['type']]: (ctx: Ctx, action: Extract<Action, { ty
 const HANDLERS: Handlers = {
   placeSettlement({ s, p, events }, { vertex }) {
     check(isVertexId(s, vertex), 'INVALID_LOCATION', 'Onbekend hoekpunt.');
-    requireTurn(s, p);
     const setup = s.phase === 'setupSettlement';
-    if (!setup) requirePhase(s, 'main');
+    if (setup) requireTurn(s, p);
+    else requireBuildTurn(s, p);
     check(s.vertices[vertex] === null, 'OCCUPIED', 'Hier staat al een gebouw.');
     check(satisfiesDistanceRule(s, vertex), 'DISTANCE_RULE', 'Te dicht bij een ander gebouw.');
     const me = s.players[p]!;
@@ -227,9 +248,10 @@ const HANDLERS: Handlers = {
 
   placeRoad({ s, p, events }, { edge }) {
     check(isEdgeId(s, edge), 'INVALID_LOCATION', 'Onbekende rand.');
-    requireTurn(s, p);
+    if (s.phase === 'specialBuild') requireBuildTurn(s, p);
+    else requireTurn(s, p);
     check(
-      s.phase === 'setupRoad' || s.phase === 'main' || s.phase === 'roadBuilding',
+      s.phase === 'setupRoad' || s.phase === 'main' || s.phase === 'roadBuilding' || s.phase === 'specialBuild',
       'WRONG_PHASE',
       'Je kunt nu geen weg bouwen.',
     );
@@ -246,7 +268,7 @@ const HANDLERS: Handlers = {
     }
 
     check(canPlaceRoad(s, p, edge), 'NOT_CONNECTED', 'De weg moet aansluiten op je eigen wegen of gebouwen.');
-    if (s.phase === 'main') {
+    if (s.phase === 'main' || s.phase === 'specialBuild') {
       pay(s, p, COSTS.road);
       place();
       return;
@@ -268,8 +290,7 @@ const HANDLERS: Handlers = {
 
   buildCity({ s, p, events }, { vertex }) {
     check(isVertexId(s, vertex), 'INVALID_LOCATION', 'Onbekend hoekpunt.');
-    requireTurn(s, p);
-    requirePhase(s, 'main');
+    requireBuildTurn(s, p);
     const b = s.vertices[vertex];
     check(b?.owner === p && b.kind === 'settlement', 'INVALID_LOCATION', 'Je kunt alleen een eigen dorp opwaarderen.');
     const me = s.players[p]!;
@@ -346,8 +367,7 @@ const HANDLERS: Handlers = {
   },
 
   buyDevCard({ s, p, events }) {
-    requireTurn(s, p);
-    requirePhase(s, 'main');
+    requireBuildTurn(s, p);
     check(s.devDeck.length > 0, 'NO_DEV_CARD', 'De stapel ontwikkelingskaarten is op.');
     pay(s, p, COSTS.devCard);
     const card = s.devDeck.pop()!;
@@ -510,18 +530,29 @@ const HANDLERS: Handlers = {
   },
 
   endTurn({ s, p, events }) {
+    // In de bouwronde betekent "klaar": de volgende mag bouwen (of de beurt gaat door).
+    if (s.phase === 'specialBuild') {
+      requireBuildTurn(s, p);
+      s.buildQueue = (s.buildQueue ?? []).slice(1);
+      skipIdleBuilders(s);
+      if (s.buildQueue.length === 0) finishTurn(s, events);
+      return;
+    }
     requireTurn(s, p);
     requirePhase(s, 'main');
     cancelOffer(s, events);
-    const next = (p + 1) % s.config.playerCount;
-    events.push({ type: 'turnEnded', player: p, next });
-    s.currentPlayer = next;
-    s.turn++;
-    s.phase = 'roll';
-    s.hasRolled = false;
-    s.dice = null;
-    s.devCardPlayedThisTurn = false;
-    s.tradeOffersThisTurn = 0;
+    if (s.config.buildPhase) {
+      // De anderen mogen om de beurt bouwen, te beginnen bij de volgende speler.
+      const n = s.config.playerCount;
+      // Alleen wie nu iets kan bouwen (in de bouwronde verandert niemands hand, behalve door eigen bouwen).
+      s.buildQueue = Array.from({ length: n - 1 }, (_, i) => (p + 1 + i) % n).filter((b) => canBuildSomething(s, b));
+      if (s.buildQueue.length > 0) {
+        s.phase = 'specialBuild';
+        events.push({ type: 'buildPhase', player: p, builders: [...s.buildQueue] });
+        return;
+      }
+    }
+    finishTurn(s, events);
   },
 };
 
@@ -531,6 +562,50 @@ const HANDLERS: Handlers = {
 
 function requireTurn(s: GameState, p: PlayerId) {
   check(s.currentPlayer === p, 'NOT_YOUR_TURN', 'Je bent niet aan de beurt.');
+}
+
+/** Bouwen mag in je eigen beurt (hoofdfase) of als je in de bouwronde aan de beurt bent. */
+function requireBuildTurn(s: GameState, p: PlayerId) {
+  if (s.phase === 'specialBuild') {
+    check(s.buildQueue?.[0] === p, 'NOT_YOUR_TURN', 'Je bent in de bouwronde nog niet aan de beurt.');
+    return;
+  }
+  requireTurn(s, p);
+  requirePhase(s, 'main');
+}
+
+/** De beurt echt doorgeven aan de volgende speler. */
+function finishTurn(s: GameState, events: GameEvent[]) {
+  const p = s.currentPlayer;
+  const next = (p + 1) % s.config.playerCount;
+  events.push({ type: 'turnEnded', player: p, next });
+  s.currentPlayer = next;
+  s.turn++;
+  s.phase = 'roll';
+  s.hasRolled = false;
+  s.dice = null;
+  s.devCardPlayedThisTurn = false;
+  s.tradeOffersThisTurn = 0;
+  s.buildQueue = [];
+}
+
+/** Sla in de bouwronde wie toch niets kan bouwen over (dan hoeft niemand op "klaar" te wachten). */
+function skipIdleBuilders(s: GameState) {
+  const queue = s.buildQueue ?? [];
+  while (queue.length > 0 && !canBuildSomething(s, queue[0]!)) queue.shift();
+  s.buildQueue = queue;
+}
+
+function canBuildSomething(s: GameState, p: PlayerId): boolean {
+  const me = s.players[p]!;
+  const hand = me.hand;
+  if (me.pieces.cities > 0 && hasResources(hand, COSTS.city) && s.vertices.some((b) => b?.owner === p && b.kind === 'settlement')) return true;
+  if (s.devDeck.length > 0 && hasResources(hand, COSTS.devCard)) return true;
+  if (me.pieces.roads > 0 && hasResources(hand, COSTS.road) && legalRoadEdges(s, p).length > 0) return true;
+  if (me.pieces.settlements > 0 && hasResources(hand, COSTS.settlement)) {
+    return s.vertices.some((b, v) => b === null && satisfiesDistanceRule(s, v) && hasOwnRoadAt(s, p, v));
+  }
+  return false;
 }
 
 function requirePhase(s: GameState, phase: GameState['phase']) {

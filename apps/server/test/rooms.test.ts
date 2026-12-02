@@ -33,7 +33,7 @@ function setup(players = 3, options = {}) {
   const send = (c: FakeConn, m: ClientMessage) => manager.handle(c, m);
   send(conns[0]!, { type: 'create', name: 'Anna' });
   const code = conns[0]!.last('welcome')!.code;
-  conns.slice(1).forEach((c, i) => send(c, { type: 'join', code, name: ['Bram', 'Cem', 'Dewi', 'Eva'][i]! }));
+  conns.slice(1).forEach((c, i) => send(c, { type: 'join', code, name: ['Bram', 'Cem', 'Dewi', 'Eva', 'Fenna'][i]! }));
   return { manager, conns, send, code, room: () => manager.rooms.get(code)! };
 }
 
@@ -61,8 +61,8 @@ describe('lobby', () => {
     expect(conns[0]!.last('room')!.room.players.map((p) => p.name)).toEqual(['Anna', 'anna 2']);
   });
 
-  it('onbekende kamer en volle kamer', () => {
-    const { send, code } = setup(4);
+  it('onbekende kamer en volle kamer (6 plekken)', () => {
+    const { send, code } = setup(6);
     const c = new FakeConn();
     send(c, { type: 'join', code: 'ZZZZZ', name: 'X' });
     expect(c.last('error')!.code).toBe('ROOM_NOT_FOUND');
@@ -245,7 +245,7 @@ describe('opruimen', () => {
 });
 
 describe('volledig spel via de server', () => {
-  it.each([3, 4])('%i bots spelen een heel spel; geheime info lekt nooit', (players) => {
+  it.each([3, 4, 5, 6])('%i bots spelen een heel spel; geheime info lekt nooit', (players) => {
     const { conns, send, room, code } = setup(players);
     const spectator = new FakeConn();
     send(conns[0]!, { type: 'start' });
@@ -260,6 +260,7 @@ describe('volledig spel via de server', () => {
       let actor = game.currentPlayer;
       const discarding = game.players.find((p) => mustDiscard(game, p.id) > 0);
       if (discarding) actor = discarding.id;
+      else if (game.phase === 'specialBuild') actor = game.buildQueue![0]!;
       else if (game.tradeOffer) {
         const pending = game.tradeOffer.responses.findIndex((r) => r === 'pending');
         if (pending >= 0) actor = pending;

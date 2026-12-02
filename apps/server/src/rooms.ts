@@ -127,6 +127,8 @@ export interface RoomManagerOptions {
 }
 
 const CHAT_HISTORY = 100;
+/** Bedenktijd per speler in de bouwronde (als er een beurttimer is). */
+const BUILD_PHASE_SECONDS = 30;
 /** Minimale tijd tussen twee emoji-reacties van dezelfde speler. */
 const REACTION_COOLDOWN_MS = 800;
 /** Porren mag pas als de ander zo lang niets gedaan heeft, en hooguit zo vaak per speler. */
@@ -137,6 +139,7 @@ const BOT_NAMES = ['Bot Ada', 'Bot Bo', 'Bot Cas', 'Bot Dido', 'Bot Eef'];
 /** Wie moet er nu iets doen? */
 export function waitingFor(game: GameState): PlayerId[] {
   if (game.phase === 'gameOver') return [];
+  if (game.phase === 'specialBuild') return game.buildQueue?.slice(0, 1) ?? [];
   if (game.phase === 'discard') return game.pendingDiscards.flatMap((n, p) => (n > 0 ? [p] : []));
   const pending = game.tradeOffer?.responses.flatMap((r, p) => (r === 'pending' ? [p] : [])) ?? [];
   return [game.currentPlayer, ...pending];
@@ -568,6 +571,13 @@ export class RoomManager {
       }
     };
 
+    if (game.phase === 'specialBuild') {
+      // Niet gebouwd binnen de tijd: "klaar" (geen strafpunt, bouwen is vrijwillig).
+      const builder = game.buildQueue?.[0];
+      const member = builder === undefined ? undefined : room.member(builder);
+      if (member) this.apply(room, member, { type: 'endTurn' }, 'timeout');
+      return;
+    }
     if (game.phase === 'discard') {
       for (const p of waitingFor(game)) {
         const member = room.member(p)!;
@@ -607,7 +617,10 @@ export class RoomManager {
 
   private newDeadline(room: Room, now: number): number | null {
     const seconds = room.settings.turnSeconds;
-    return seconds && room.game && room.game.phase !== 'gameOver' ? now + seconds * 1000 : null;
+    if (!seconds || !room.game || room.game.phase === 'gameOver') return null;
+    // De bouwronde is kort: hooguit 30 seconden per speler.
+    const limit = room.game.phase === 'specialBuild' ? Math.min(seconds, BUILD_PHASE_SECONDS) : seconds;
+    return now + limit * 1000;
   }
 
   private chat(conn: Connection, text: string) {
@@ -856,7 +869,7 @@ function newKey(): string {
   return randomBytes(8).toString('hex');
 }
 
-/** Een "beurtfase": de timer begint opnieuw zodra deze verandert. */
+/** Een "beurtfase": de timer begint opnieuw zodra deze verandert (in de bouwronde per bouwer). */
 function segmentKey(game: GameState): string {
-  return `${game.turn}|${game.phase}|${game.currentPlayer}`;
+  return `${game.turn}|${game.phase}|${game.currentPlayer}|${game.buildQueue?.[0] ?? ''}`;
 }

@@ -21,7 +21,8 @@ export type SeatPosition = 'left' | 'top' | 'right';
 export function seatPositions(playerCount: number): SeatPosition[] {
   if (playerCount <= 2) return ['top'];
   if (playerCount === 3) return ['left', 'right'];
-  return ['left', 'top', 'right'];
+  // 4–6 spelers: één links, één rechts, de rest tegenover je (van links naar rechts).
+  return ['left', ...Array<SeatPosition>(playerCount - 3).fill('top'), 'right'];
 }
 
 /** De anderen in beurtvolgorde vanaf `me` (de volgende eerst). */
@@ -43,7 +44,8 @@ interface SeatProps {
 /** Een plek aan tafel: camerabeeld (of een avatar), naam, punten en kaarten. */
 export function Seat({ player, pos, name, view, media, bot, autopilot, connected }: SeatProps) {
   const p = view.players[player]!;
-  const active = view.currentPlayer === player && view.phase !== 'gameOver';
+  const building = view.phase === 'specialBuild' && view.buildQueue[0] === player;
+  const active = (view.currentPlayer === player && view.phase !== 'gameOver' && view.phase !== 'specialBuild') || building;
   const video = media?.cam && media.stream ? media.stream : null;
   const classes = ['seat', `seat-${pos}`, active && 'active', media?.speaking && 'speaking', video && 'has-video', !connected && 'away']
     .filter(Boolean)
@@ -58,7 +60,7 @@ export function Seat({ player, pos, name, view, media, bot, autopilot, connected
             {bot ? '🤖' : name.slice(0, 1).toUpperCase()}
           </span>
         )}
-        {active && <span className="seat-turn">aan zet</span>}
+        {active && <span className="seat-turn">{building ? 'bouwt' : 'aan zet'}</span>}
       </div>
       <div className="seat-info">
         <strong className="seat-name">{name}</strong>

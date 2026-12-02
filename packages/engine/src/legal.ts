@@ -24,6 +24,15 @@ export function mustDiscard(s: GameState, p: PlayerId): number {
 export function legalActions(s: GameState, p: PlayerId): Action[] {
   if (s.phase === 'gameOver' || s.phase === 'discard') return [];
 
+  // Bouwronde: alleen wie nu aan de beurt is om te bouwen (bouwen, kaart kopen of "klaar").
+  if (s.phase === 'specialBuild') {
+    if (s.buildQueue?.[0] !== p) return [];
+    const actions: Action[] = [];
+    pushBuildActions(s, p, actions);
+    actions.push({ type: 'endTurn' });
+    return actions;
+  }
+
   // Buiten de eigen beurt: alleen reageren op een ruilaanbod.
   if (s.currentPlayer !== p) {
     const offer = s.tradeOffer;
@@ -67,18 +76,7 @@ export function legalActions(s: GameState, p: PlayerId): Action[] {
       return actions;
 
     case 'main': {
-      if (me.pieces.settlements > 0 && hasResources(me.hand, COSTS.settlement)) {
-        for (const vertex of legalSettlementVertices(s, p, false)) actions.push({ type: 'placeSettlement', vertex });
-      }
-      if (me.pieces.cities > 0 && hasResources(me.hand, COSTS.city)) {
-        s.vertices.forEach((b, vertex) => {
-          if (b?.owner === p && b.kind === 'settlement') actions.push({ type: 'buildCity', vertex });
-        });
-      }
-      if (me.pieces.roads > 0 && hasResources(me.hand, COSTS.road)) {
-        for (const edge of legalRoadEdges(s, p)) actions.push({ type: 'placeRoad', edge });
-      }
-      if (s.devDeck.length > 0 && hasResources(me.hand, COSTS.devCard)) actions.push({ type: 'buyDevCard' });
+      pushBuildActions(s, p, actions);
       pushDevCardActions(s, p, actions);
 
       for (const give of RESOURCES) {
@@ -105,6 +103,23 @@ export function legalActions(s: GameState, p: PlayerId): Action[] {
       return actions;
     }
   }
+}
+
+/** Dorp, stad, weg en ontwikkelingskaart: wat speler `p` nu kan betalen en kwijt kan. */
+function pushBuildActions(s: GameState, p: PlayerId, actions: Action[]) {
+  const me = s.players[p]!;
+  if (me.pieces.settlements > 0 && hasResources(me.hand, COSTS.settlement)) {
+    for (const vertex of legalSettlementVertices(s, p, false)) actions.push({ type: 'placeSettlement', vertex });
+  }
+  if (me.pieces.cities > 0 && hasResources(me.hand, COSTS.city)) {
+    s.vertices.forEach((b, vertex) => {
+      if (b?.owner === p && b.kind === 'settlement') actions.push({ type: 'buildCity', vertex });
+    });
+  }
+  if (me.pieces.roads > 0 && hasResources(me.hand, COSTS.road)) {
+    for (const edge of legalRoadEdges(s, p)) actions.push({ type: 'placeRoad', edge });
+  }
+  if (s.devDeck.length > 0 && hasResources(me.hand, COSTS.devCard)) actions.push({ type: 'buyDevCard' });
 }
 
 function pushDevCardActions(s: GameState, p: PlayerId, actions: Action[]) {

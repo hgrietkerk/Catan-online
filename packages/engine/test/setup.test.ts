@@ -23,7 +23,7 @@ describe('nieuw spel', () => {
   });
 
   it('weigert een ongeldig aantal spelers', () => {
-    expect(() => createGame({ playerCount: 5, seed: 1 })).toThrow();
+    expect(() => createGame({ playerCount: 7, seed: 1 })).toThrow();
     expect(() => createGame({ playerCount: 1, seed: 1 })).toThrow();
   });
 });

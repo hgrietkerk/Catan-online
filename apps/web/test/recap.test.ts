@@ -70,6 +70,28 @@ describe('buildRecaps', () => {
     expect(recapsSince(recaps, null)).toHaveLength(2);
   });
 
+  it('bouwronde: wat anderen na jouw beurt bouwden, staat er apart bij', () => {
+    const evs: GameEvent[] = [
+      { type: 'diceRolled', player: 1, dice: [3, 3] },
+      { type: 'resourcesProduced', roll: 6, gains: [none, none, none] },
+      { type: 'buildPhase', player: 1, builders: [2, 0] },
+      { type: 'roadPlaced', player: 2, edge: 5 },
+      { type: 'cityBuilt', player: 0, vertex: 7 },
+      { type: 'turnEnded', player: 1, next: 2 },
+    ];
+    const [r] = buildRecaps(evs, names, 0, board);
+    expect(r!.items.map((i) => i.text)).toEqual([
+      'gooide 6',
+      'niemand kreeg grondstoffen',
+      'bouwronde: Cem bouwde een weg',
+      'bouwronde: jij bouwde een stad',
+      'deed verder niets',
+    ]);
+    // Wat jij zelf bouwde, licht niet op.
+    expect(r!.edges).toEqual([5]);
+    expect(r!.vertices).toEqual([]);
+  });
+
   it('werkt op een volledig (gesimuleerd) spel', () => {
     const all: GameEvent[] = [];
     simulateGame(createGame({ playerCount: 3, seed: 'recap-sim' }), createRandom(9), {

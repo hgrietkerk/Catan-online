@@ -54,7 +54,12 @@ describe('lobby: instellingen en bots', () => {
       ['Bot Bo', true],
     ]);
     send(conns[0]!, { type: 'addBot' });
+    send(conns[0]!, { type: 'addBot' }); // 6 plekken
+    expect(conns[0]!.last('error')).toBeUndefined();
+    send(conns[0]!, { type: 'addBot' });
     expect(conns[0]!.last('error')!.code).toBe('ROOM_FULL');
+    send(conns[0]!, { type: 'removePlayer', player: 5 });
+    send(conns[0]!, { type: 'removePlayer', player: 4 });
     send(conns[0]!, { type: 'removePlayer', player: 2 });
     expect(conns[0]!.last('room')!.room.players.map((p) => p.name)).toEqual(['Anna', 'Bram', 'Bot Bo']);
   });

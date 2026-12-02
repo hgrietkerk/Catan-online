@@ -8,6 +8,9 @@ describe('plekken aan tafel', () => {
     expect(seatPositions(4)).toEqual(['left', 'top', 'right']);
     expect(seatPositions(3)).toEqual(['left', 'right']);
     expect(seatPositions(2)).toEqual(['top']);
+    expect(seatPositions(5)).toEqual(['left', 'top', 'top', 'right']);
+    expect(seatPositions(6)).toEqual(['left', 'top', 'top', 'top', 'right']);
+    expect(seatOrder(6, 4)).toEqual([5, 0, 1, 2, 3]);
     expect(seatOrder(4, 2)).toEqual([3, 0, 1]);
     expect(seatOrder(3, 0)).toEqual([1, 2]);
   });

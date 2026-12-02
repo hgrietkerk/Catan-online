@@ -76,6 +76,24 @@ describe('PlayerDock', () => {
   });
 });
 
+describe('PlayerDock in de bouwronde (5–6 spelers)', () => {
+  it('wie aan de beurt is om te bouwen, kan bouwen en "Klaar met bouwen" klikken', () => {
+    const s = createGame({ playerCount: 5, seed: 'bouw' });
+    Object.assign(s, { phase: 'specialBuild', turn: 4, currentPlayer: 0, hasRolled: true, buildQueue: [2, 3] });
+    s.players[2]!.hand = { wood: 0, brick: 0, wool: 1, grain: 1, ore: 1 };
+    const builder = renderToStaticMarkup(
+      <PlayerDock view={viewFor(s, 2)} me={2} names={['A', 'B', 'C', 'D', 'E']} legal={legalActions(s, 2)} mode={null} setMode={() => {}} dispatch={() => true} />,
+    );
+    expect(builder).toMatch(/<button type="button" class="build-btn" aria-label="Ontwikkelingskaart kopen/);
+    expect(builder).toContain('Klaar met bouwen');
+    expect(builder).toMatch(/<button type="button" class="primary dock-end">/);
+    const waiting = renderToStaticMarkup(
+      <PlayerDock view={viewFor(s, 3)} me={3} names={['A', 'B', 'C', 'D', 'E']} legal={legalActions(s, 3)} mode={null} setMode={() => {}} dispatch={() => true} />,
+    );
+    expect(waiting).toMatch(/<button type="button" class="primary dock-end" disabled="">Beurt beëindigen/);
+  });
+});
+
 describe('DiceTray', () => {
   it('is alleen klikbaar als je mag gooien en toont de som', () => {
     const idle = renderToStaticMarkup(<DiceTray dice={[3, 4]} rollId={2} canRoll={false} onRoll={() => {}} stale={false} />);

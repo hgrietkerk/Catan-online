@@ -54,6 +54,7 @@ import type { Random } from './random.js';
 import {
   bankTradeFor,
   best,
+  buildPhaseAction,
   isSpot,
   knightWinsArmy,
   missingFor,
@@ -98,6 +99,7 @@ export function chooseUltraAction(s: GameState, p: PlayerId, random: Random): Ac
   const legal = legalActions(s, p);
   if (legal.length === 0) return null;
   const of = <T extends Action['type']>(type: T) => legal.filter((a): a is Extract<Action, { type: T }> => a.type === type);
+  if (s.phase === 'specialBuild') return buildPhaseAction(s, p, legal, random, 'ultra');
 
   if (s.currentPlayer !== p) return respond(s, p, legal);
 

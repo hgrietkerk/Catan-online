@@ -1,4 +1,4 @@
-import { STANDARD_GRAPH as graph, TERRAIN_RESOURCE, type GameState, type PortType, type Terrain } from '@catan-online/engine';
+import { graphForBoard, TERRAIN_RESOURCE, type BoardGraph, type GameState, type PortType, type Terrain } from '@catan-online/engine';
 
 /** Wat het bord nodig heeft; zowel `GameState` als `PlayerView` voldoen hieraan. */
 export type BoardData = Pick<GameState, 'board' | 'robber' | 'vertices' | 'edges'>;
@@ -38,29 +38,46 @@ interface BoardProps {
   onHex: (hex: number) => void;
 }
 
-const pos = (v: number) => graph.vertices[v]!.position;
+/** Vaste maten per bordvorm (basisbord of groot bord), één keer berekend. */
+interface Layout {
+  graph: BoardGraph;
+  pos: (v: number) => { x: number; y: number };
+  bounds: { x: number; y: number; w: number; h: number };
+  hexPoints: string[];
+}
 
-const bounds = (() => {
+const layouts = new Map<BoardGraph, Layout>();
+
+function layoutFor(graph: BoardGraph): Layout {
+  let layout = layouts.get(graph);
+  if (layout) return layout;
+  const pos = (v: number) => graph.vertices[v]!.position;
   const xs = graph.vertices.map((v) => v.position.x);
   const ys = graph.vertices.map((v) => v.position.y);
   const margin = 1.3;
-  return {
-    x: (Math.min(...xs) - margin) * S,
-    y: (Math.min(...ys) - margin) * S,
-    w: (Math.max(...xs) - Math.min(...xs) + 2 * margin) * S,
-    h: (Math.max(...ys) - Math.min(...ys) + 2 * margin) * S,
+  layout = {
+    graph,
+    pos,
+    bounds: {
+      x: (Math.min(...xs) - margin) * S,
+      y: (Math.min(...ys) - margin) * S,
+      w: (Math.max(...xs) - Math.min(...xs) + 2 * margin) * S,
+      h: (Math.max(...ys) - Math.min(...ys) + 2 * margin) * S,
+    },
+    hexPoints: graph.hexes.map((hex) => hex.vertices.map((v) => `${pos(v).x * S},${pos(v).y * S}`).join(' ')),
   };
-})();
+  layouts.set(graph, layout);
+  return layout;
+}
 
 const pips = (n: number) => 6 - Math.abs(7 - n);
-
-const hexPoints = graph.hexes.map((hex) => hex.vertices.map((v) => `${pos(v).x * S},${pos(v).y * S}`).join(' '));
 
 function portLabel(type: PortType) {
   return type === 'generic' ? { ratio: '3:1', icon: '?' } : { ratio: '2:1', icon: RESOURCE_ICON[type] };
 }
 
 export const Board = memo(function Board({ state, highlights, recent, onVertex, onEdge, onHex, flash }: BoardProps) {
+  const { graph, pos, bounds, hexPoints } = layoutFor(graphForBoard(state.board));
   const robber = graph.hexes[state.robber]!.center;
   return (
     <svg

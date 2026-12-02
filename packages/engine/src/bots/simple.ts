@@ -50,6 +50,7 @@ export function chooseBotAction(s: GameState, p: PlayerId, random: Random, level
   const legal = legalActions(s, p);
   if (legal.length === 0) return null;
   const of = <T extends Action['type']>(type: T) => legal.filter((a): a is Extract<Action, { type: T }> => a.type === type);
+  if (s.phase === 'specialBuild') return buildPhaseAction(s, p, legal, random, level);
 
   // Buiten de eigen beurt: alleen reageren op een ruilaanbod.
   if (s.currentPlayer !== p) return respondToTrade(s, p, legal, level);
@@ -79,6 +80,25 @@ export function chooseBotAction(s: GameState, p: PlayerId, random: Random, level
     default:
       return legal[0]!;
   }
+}
+
+/**
+ * Bouwronde (5–6 spelers): een stad of dorp als het kan; met te veel kaarten
+ * voor een 7 ook een ontwikkelingskaart of nuttige weg; anders klaar.
+ */
+export function buildPhaseAction(s: GameState, p: PlayerId, legal: Action[], random: Random, level: BotLevel): Action | null {
+  if (legal.length === 0) return null;
+  const of = <T extends Action['type']>(type: T) => legal.filter((a): a is Extract<Action, { type: T }> => a.type === type);
+  const city = best(of('buildCity'), (a) => vertexValue(s, a.vertex, p, 'hard'), random);
+  if (city) return city;
+  const settlement = best(of('placeSettlement'), (a) => vertexValue(s, a.vertex, p, 'hard'), random);
+  if (settlement) return settlement;
+  if (level !== 'easy' && totalCards(s, p) > s.config.discardLimit) {
+    if (of('buyDevCard').length) return { type: 'buyDevCard' };
+    const roads = of('placeRoad').filter((a) => roadValue(s, a.edge, p, level === 'ultra' ? 'hard' : level) > 0);
+    if (roads.length > 0) return best(roads, (a) => roadValue(s, a.edge, p, level === 'ultra' ? 'hard' : level), random);
+  }
+  return { type: 'endTurn' };
 }
 
 // ---------------------------------------------------------------------------
