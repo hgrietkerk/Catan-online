@@ -17,7 +17,7 @@ interface Props {
   onOnline: (intent: Intent) => void;
 }
 
-const DEFAULT_NAMES = ['Anna', 'Bram', 'Cem', 'Dewi'];
+const DEFAULT_NAMES = ['Anna', 'Bram', 'Cem', 'Dewi', 'Eva', 'Fenna'];
 
 export function StartScreen(props: Props) {
   const [tab, setTab] = useState<'online' | 'hotseat'>(props.savedHotseat && !props.initialCode ? 'hotseat' : 'online');
@@ -29,7 +29,7 @@ export function StartScreen(props: Props) {
         <p className="hero-tagline">voor supermannen</p>
       </header>
       <div className="dialog">
-        <p className="muted">Bouw, ruil en koloniseer — met 2 tot 4 spelers.</p>
+        <p className="muted">Bouw, ruil en koloniseer — met 2 tot 6 spelers.</p>
         {props.message && <p className="hint">{props.message}</p>}
         <div className="tabs" role="tablist">
           <button type="button" role="tab" aria-selected={tab === 'online'} onClick={() => setTab('online')}>
@@ -148,11 +148,14 @@ function HotseatStart({ savedHotseat, onHotseat, onResumeHotseat }: Props) {
       >
         <fieldset className="group">
           <legend>Aantal spelers</legend>
-          {[3, 4].map((n) => (
+          {[3, 4, 5, 6].map((n) => (
             <label key={n} className="radio">
               <input type="radio" name="count" checked={count === n} onChange={() => setCount(n)} /> {n}
             </label>
           ))}
+          {count >= 5 && (
+            <p className="muted small">Met 5 of 6 spelers: groter eiland, meer kaarten en een bouwronde na elke beurt.</p>
+          )}
         </fieldset>
         <fieldset className="group">
           <legend>Namen (in beurtvolgorde)</legend>

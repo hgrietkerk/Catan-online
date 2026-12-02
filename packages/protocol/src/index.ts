@@ -16,7 +16,8 @@ export const PROTOCOL_VERSION = 1;
 export const WS_PATH = '/ws';
 
 export const MIN_PLAYERS = 2;
-export const MAX_PLAYERS = 4;
+/** Vanaf 5 spelers: groter bord en een bouwronde na elke beurt. */
+export const MAX_PLAYERS = 6;
 export const MAX_NAME_LENGTH = 16;
 export const MAX_CHAT_LENGTH = 300;
 /** Ruim genoeg voor een WebRTC-beschrijving (SDP) met audio en video. */

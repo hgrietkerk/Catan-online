@@ -28,6 +28,7 @@ describe('describeEvent', () => {
       'Anna stal 1 wol van Cem.',
     );
     expect(describeEvent({ type: 'tradeCancelled', offerId: 1 }, names)).toBeNull();
+    expect(describeEvent({ type: 'buildPhase', player: 0, builders: [2, 3] }, names)).toBe('Bouwronde: Cem, Dewi mogen nog bouwen.');
   });
 
   it('heeft een tekst voor elk event dat in een heel spel voorkomt', () => {

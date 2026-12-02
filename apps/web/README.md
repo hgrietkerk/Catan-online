@@ -3,7 +3,8 @@
 Browserversie met twee speelwijzen:
 
 - **Online spelen** (fase 3): kamer maken, uitnodigingslink delen, lobby met chat, en spelen tegen elkaar via de [spelserver](../server). Na herladen of een weggevallen verbinding ga je automatisch verder. Het tabblad toont "● Jij bent aan zet" als je iets moet doen.
-- **Aan één scherm** (hot seat, fase 2): 3 of 4 spelers om de beurt op hetzelfde apparaat.
+- **Aan één scherm** (hot seat, fase 2): 3 tot 6 spelers om de beurt op hetzelfde apparaat.
+- **5–6 spelers** (online en hot seat): groter eiland (30 tegels), zes spelerskleuren, en na elke beurt een **bouwronde**: wie iets kan bouwen, krijgt de bouwknoppen en "Klaar met bouwen". Rond het bord zitten de anderen links, tegenover (meerdere) en rechts; op mobiel als strook over twee rijen.
 
 Alle spelregels komen uit [`@catan-online/engine`](../../packages/engine); de app voegt geen eigen regels toe. Beide speelwijzen gebruiken dezelfde schermen (`GameTable`), die werken op de gefilterde `PlayerView` plus de legale acties van de speler achter het scherm.
 

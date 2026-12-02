@@ -2,7 +2,7 @@
  * Pure hulpfuncties voor regelcontroles. Ze worden gedeeld door `applyAction`
  * (validatie) en `legalActions` (opties tonen), zodat beide altijd overeenkomen.
  */
-import { otherVertex, STANDARD_GRAPH, type BoardGraph } from './board/graph.js';
+import { graphForBoard, otherVertex, STANDARD_GRAPH, type BoardGraph } from './board/graph.js';
 import { emptyResources } from './resources.js';
 import {
   RESOURCES,
@@ -22,8 +22,8 @@ export const LARGEST_ARMY_MINIMUM = 3;
 export const SPECIAL_CARD_POINTS = 2;
 
 /** Alle spellen gebruiken nu het basisbord; later kan dit afhangen van de configuratie. */
-export function getGraph(_state?: GameState): BoardGraph {
-  return STANDARD_GRAPH;
+export function getGraph(state?: Pick<GameState, 'board'>): BoardGraph {
+  return state ? graphForBoard(state.board) : STANDARD_GRAPH;
 }
 
 export const isVertexId = (s: GameState, v: unknown): v is VertexId =>

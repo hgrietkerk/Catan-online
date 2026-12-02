@@ -2462,9 +2462,11 @@ video.mirror {
   grid-area: right;
 }
 
-.seat-top {
+.seats-top {
   grid-area: top;
   justify-self: center;
+  display: flex;
+  gap: 10px;
 }
 
 /* Met drie spelers zitten de anderen schuin tegenover je. */
@@ -2624,13 +2626,19 @@ video.mirror {
     order: 1;
   }
 
+  /* De plekken tegenover je gewoon in de strook. */
+  .seats-top {
+    display: contents;
+  }
+
   .table.has-top .board {
     max-height: calc(100vh - 250px);
   }
 
   .seat,
   .table.with-seats:not(.has-top) .seat {
-    flex: 1 1 0;
+    /* Bij 5–6 spelers over twee rijen (3 + 2), zodat de namen leesbaar blijven. */
+    flex: 1 1 110px;
     min-width: 0;
     width: auto;
     margin-top: 0;

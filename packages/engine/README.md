@@ -1,6 +1,6 @@
 # @catan-online/engine
 
-Pure, deterministische regelengine voor het basisspel (3–4 spelers; 2 spelers technisch mogelijk). Fase 1 uit de [studie](../../docs/studie-catan-online.md#18-stappenplan).
+Pure, deterministische regelengine voor 3–6 spelers (2 technisch mogelijk; 5–6 op een groter bord met een bouwronde). Fase 1 uit de [studie](../../docs/studie-catan-online.md#18-stappenplan).
 
 - **Geen I/O, geen klok, geen `Math.random()`** — dezelfde status + dezelfde actie geeft altijd hetzelfde resultaat.
 - Draait zowel op de server (autoritatieve validatie) als in de browser (legale opties tonen).
@@ -38,6 +38,22 @@ legalActions(state, state.currentPlayer); // alle legale acties met eindige para
 | `chooseBotAction(state, player, random, level)` | Heuristische bot met vier niveaus (`BotLevel`): **easy** maakt bewust foutjes en is mild bij ruilen, **normal** is de standaardbot, **hard** kiest het dichtstbijzijnde doel (rekening houdend met bankruil), houdt zijn hand onder de limiet, jaagt op de koploper en doet zelf één 1-op-1-ruilvoorstel per beurt (wacht op reacties: `null`), **ultra** speelt om te winnen (zie hieronder). Gemeten over 700 spellen tegen drie normale bots: easy wint ±1%, normal 25% (eerlijk), hard ±38%. Algemeen: bouwt op goede plekken, spaart voor steden, handelt met de bank, zet de rover bij de leider, reageert verstandig op ruilaanbiedingen. Gebruikt alleen informatie die een speler ook heeft. Vier bots spelen een spel in ±80 beurten en verslaan willekeurige spelers in vrijwel elk spel. |
 | `chooseRandomAction`, `simulateGame` | Random-bot en simulator (`bots`-optie per speler) voor tests. |
 
+## 5–6 spelers
+
+Vanaf 5 spelers maakt `createGame` automatisch een groter spel. De verhoudingen komen uit een simulatieonderzoek met 4–12 spelers: ±5 landtegels per speler, de bank en de stapel ontwikkelingskaarten groeien mee, en de bouwronde houdt de wachttijd beperkt.
+
+| | 3–4 spelers | 5–6 spelers |
+|---|---|---|
+| Bord | 19 tegels (rijen 3-4-5-4-3), `STANDARD_GRAPH` | 30 tegels (rijen 3-4-5-6-5-4-3), `LARGE_GRAPH` |
+| Terreinen | 4 bos, 4 weide, 4 akker, 3 heuvels, 3 gebergte, 1 woestijn | 6 / 6 / 6 / 5 / 5, 2 woestijnen |
+| Getalfiches | 18 | 28 (`LARGE_NUMBERS`; 6 en 8 nooit naast elkaar) |
+| Havens | 9 | 11 (5× 3:1 en 6× 2:1, gelijk verdeeld langs de kust) |
+| Kaarten per grondstof | 19 | 24 |
+| Ontwikkelingskaarten | 25 | 34 (20 ridders, 6 punten, 3 stratenbouw, 3 uitvinding, 2 monopolie) |
+| Bouwronde | nee | ja (`config.buildPhase`) |
+
+**Bouwronde** (fase `specialBuild`): na `endTurn` mogen de anderen, te beginnen bij de volgende speler, om de beurt bouwen (weg, dorp, stad of ontwikkelingskaart; niet ruilen of kaarten spelen). `endTurn` betekent daar "klaar". Wie op dat moment niets kan betalen, wordt overgeslagen (`buildQueue`), dus niemand hoeft op een "pas" te wachten. Wie in de bouwronde het puntendoel haalt, wint pas aan het begin van de eigen beurt. De bord-graaf hoort bij het bord: gebruik `getGraph(state)` of `graphForBoard(board)`.
+
 ## Ultra-bot
 
 `level: 'ultra'` (`src/bots/ultra.ts`) volgt de strategie die Claude zelf gebruikte en is per onderdeel gemeten (elk onderdeel aan/uit, alleen wat hielp bleef):
@@ -61,11 +77,11 @@ Met dobbelstenen wint niemand altijd; tegen drie moeilijke bots wint ultra ruim 
 
 ## Acties
 
-`placeSettlement`, `placeRoad`, `buildCity`, `rollDice`, `discard`, `moveRobber`, `steal`, `buyDevCard`, `playKnight`, `playRoadBuilding`, `playYearOfPlenty`, `playMonopoly`, `bankTrade`, `offerTrade`, `respondTrade`, `counterTrade`, `confirmTrade`, `cancelTrade`, `endTurn` — zie `src/types.ts`.
+`placeSettlement`, `placeRoad`, `buildCity`, `rollDice`, `discard`, `moveRobber`, `steal`, `buyDevCard`, `playKnight`, `playRoadBuilding`, `playYearOfPlenty`, `playMonopoly`, `bankTrade`, `offerTrade`, `respondTrade`, `counterTrade`, `confirmTrade`, `cancelTrade`, `endTurn` (in de bouwronde: "klaar") — zie `src/types.ts`.
 
 ## Fasen
 
-`setupSettlement` → `setupRoad` (slangvolgorde) → `roll` → (`discard` → `moveRobber` → `steal`) → `main` (↔ `roadBuilding`) → `roll` … → `gameOver`.
+`setupSettlement` → `setupRoad` (slangvolgorde) → `roll` → (`discard` → `moveRobber` → `steal`) → `main` (↔ `roadBuilding`) → (`specialBuild` bij 5–6 spelers) → `roll` … → `gameOver`.
 
 ## Geïmplementeerde regels
 
@@ -85,7 +101,7 @@ Met dobbelstenen wint niemand altijd; tegen drie moeilijke bots wint ultra ruim 
 ## Tests
 
 ```bash
-npm test          # 98 tests, waaronder 120 volledige bot-spellen met invariant-controles
+npm test          # 109 tests, waaronder 120 volledige bot-spellen met invariant-controles
 npm run typecheck
 npm run build
 ```

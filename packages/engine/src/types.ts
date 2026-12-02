@@ -87,6 +87,8 @@ export type Phase =
   | 'steal'
   | 'main'
   | 'roadBuilding'
+  /** Bouwronde (5–6 spelers): na een beurt mogen de anderen om de beurt bouwen. */
+  | 'specialBuild'
   | 'gameOver';
 
 export type TradeResponse = 'pending' | 'accepted' | 'rejected' | 'countered';
@@ -123,6 +125,10 @@ export interface GameConfig {
    * met minder dan 3 zichtbare punten (de woestijn mag altijd).
    */
   friendlyRobber?: boolean;
+  /** Bouwronde na elke beurt (standaard aan bij 5–6 spelers). */
+  buildPhase?: boolean;
+  /** Kaarten per grondstof in de bank (19; 24 bij 5–6 spelers). */
+  cardsPerResource?: number;
 }
 
 export interface GameState {
@@ -160,6 +166,8 @@ export interface GameState {
   nextTradeOfferId: number;
   /** Aantal ruilaanbiedingen van de actieve speler deze beurt (bots doen er hooguit één). */
   tradeOffersThisTurn?: number;
+  /** Bouwronde: wie er nog mag bouwen, in volgorde (de eerste is aan de beurt). */
+  buildQueue?: PlayerId[];
 
   longestRoadHolder: PlayerId | null;
   largestArmyHolder: PlayerId | null;
@@ -235,6 +243,8 @@ export type GameEvent =
   | { type: 'longestRoadChanged'; player: PlayerId | null; length: number }
   | { type: 'largestArmyChanged'; player: PlayerId | null; knights: number }
   | { type: 'turnEnded'; player: PlayerId; next: PlayerId }
+  /** Na de beurt van `player` mogen `builders` (in volgorde) nog bouwen. */
+  | { type: 'buildPhase'; player: PlayerId; builders: PlayerId[] }
   | { type: 'gameWon'; player: PlayerId; points: number };
 
 // ---------------------------------------------------------------------------

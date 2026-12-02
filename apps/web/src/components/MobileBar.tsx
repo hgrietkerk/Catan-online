@@ -1,5 +1,5 @@
 import type { Action, PlayerId, PlayerView } from '@catan-online/engine';
-import { PHASE_LABEL } from '../game/labels';
+import { actingPlayer, PHASE_LABEL } from '../game/labels';
 import { has, PlayerDot } from './Panels';
 
 interface Props {
@@ -12,8 +12,8 @@ interface Props {
 
 /** Vaste balk onderaan op smalle schermen: wie is aan zet, plus de belangrijkste knop. */
 export function MobileBar({ view, me, names, legal, dispatch }: Props) {
-  const current = view.currentPlayer;
-  const myTurn = me === current;
+  const current = actingPlayer(view);
+  const myTurn = me === view.currentPlayer;
   const mustDiscard = (view.pendingDiscards[me] ?? 0) > 0;
   const scrollToActions = () => document.getElementById('acties')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
@@ -21,6 +21,9 @@ export function MobileBar({ view, me, names, legal, dispatch }: Props) {
   if (mustDiscard) primary = { label: 'Kaarten afleggen ↑', onClick: scrollToActions };
   else if (myTurn && has(legal, 'rollDice')) primary = { label: '🎲 Dobbelen', onClick: () => dispatch(me, { type: 'rollDice' }) };
   else if (myTurn && view.phase === 'main') primary = { label: 'Beurt beëindigen', onClick: () => dispatch(me, { type: 'endTurn' }) };
+  else if (view.phase === 'specialBuild' && view.buildQueue[0] === me) {
+    primary = { label: 'Klaar met bouwen', onClick: () => dispatch(me, { type: 'endTurn' }) };
+  }
   else if (legal.length > 0) primary = { label: 'Jij bent aan zet ↑', onClick: scrollToActions };
 
   return (

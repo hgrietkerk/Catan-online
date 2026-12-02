@@ -10,7 +10,7 @@ import {
   type TradeOffer,
 } from '@catan-online/engine';
 import { useState } from 'react';
-import { DEV_CARD_HELP, DEV_CARD_LABEL, formatResources, PHASE_LABEL, RESOURCE_ICON, RESOURCE_LABEL } from '../game/labels';
+import { actingPlayer, DEV_CARD_HELP, DEV_CARD_LABEL, formatResources, PHASE_LABEL, RESOURCE_ICON, RESOURCE_LABEL } from '../game/labels';
 import { has, PlayerDot } from './Panels';
 import { ResourceButtons, ResourceStepper } from './ResourcePicker';
 
@@ -38,7 +38,7 @@ export interface ActionPanelProps {
 
 export function ActionPanel(props: ActionPanelProps) {
   const { view, me, names, online } = props;
-  const current = view.currentPlayer;
+  const current = actingPlayer(view);
   const myTurn = me === current;
 
   return (
@@ -61,6 +61,24 @@ function Body(p: ActionPanelProps) {
   if (view.phase === 'discard') {
     const waiting = view.pendingDiscards.flatMap((n, pl) => (n > 0 ? [names[pl]] : []));
     return <p className="hint">Er is een 7 gegooid. Wachten tot {waiting.join(', ')} kaarten afleggen…</p>;
+  }
+  if (view.phase === 'specialBuild') {
+    const builder = view.buildQueue[0];
+    const later = view.buildQueue.slice(1).map((pl) => names[pl]);
+    return builder === me ? (
+      <>
+        <p className="hint">
+          <strong>Bouwronde:</strong> je mag nu bouwen met de knoppen onder het bord (niet ruilen of kaarten spelen). Klik
+          op "Klaar met bouwen" als je klaar bent.
+        </p>
+        {later.length > 0 && <p className="muted small">Daarna nog: {later.join(', ')}.</p>}
+      </>
+    ) : (
+      <p className="hint">
+        Bouwronde na de beurt van {names[current]}: {builder !== undefined ? names[builder] : '…'} mag nog bouwen
+        {later.length > 0 ? `, daarna ${later.join(', ')}` : ''}.
+      </p>
+    );
   }
   if (me !== current) {
     return (

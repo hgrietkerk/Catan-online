@@ -5,6 +5,7 @@ import {
   createGame,
   createRandom,
   DEV_CARD_DECK,
+  LARGE_DEV_CARD_DECK,
   legalActions,
   PIECES_PER_PLAYER,
   publicPoints,
@@ -18,16 +19,16 @@ import {
 
 /** Invarianten die na elke actie moeten gelden. */
 function checkInvariants(s: GameState) {
-  // Grondstoffen worden nooit gemaakt of vernietigd: bank + handen = 19 per soort.
+  // Grondstoffen worden nooit gemaakt of vernietigd: bank + handen = 19 (of 24) per soort.
   for (const r of RESOURCES) {
     const inHands = s.players.reduce((n, p) => n + p.hand[r], 0);
-    expect(s.bank[r] + inHands, r).toBe(CARDS_PER_RESOURCE);
+    expect(s.bank[r] + inHands, r).toBe(s.config.cardsPerResource ?? CARDS_PER_RESOURCE);
     for (const p of s.players) expect(p.hand[r]).toBeGreaterThanOrEqual(0);
   }
 
   // Ontwikkelingskaarten: stapel + in handen + gespeeld = 25.
   const devTotal = s.devDeck.length + s.players.reduce((n, p) => n + p.devCards.length + p.playedDevCards.length, 0);
-  expect(devTotal).toBe(DEV_CARD_DECK.length);
+  expect(devTotal).toBe(s.config.playerCount >= 5 ? LARGE_DEV_CARD_DECK.length : DEV_CARD_DECK.length);
 
   for (const p of s.players) {
     const settlements = s.vertices.filter((b) => b?.owner === p.id && b.kind === 'settlement').length;
@@ -57,7 +58,7 @@ function checkInvariants(s: GameState) {
 }
 
 describe('simulatie met random-bots', () => {
-  it.each([3, 4])('%i spelers: 60 volledige spellen eindigen met een winnaar en houden invarianten', (players) => {
+  it.each([3, 4, 5, 6])('%i spelers: 60 volledige spellen eindigen met een winnaar en houden invarianten', (players) => {
     for (let game = 0; game < 60; game++) {
       const initial = createGame({ playerCount: players, seed: `sim-${players}-${game}` });
       let step = 0;

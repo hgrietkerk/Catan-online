@@ -22,6 +22,18 @@ export interface TurnRecap {
 const SETUP = new Set<GameEvent['type']>(['settlementPlaced', 'roadPlaced', 'setupResources']);
 
 const plural = (n: number, een: string, meer: string) => (n === 1 ? `een ${een}` : `${n} ${meer}`);
+
+/** "bouwde 2 wegen en een dorp en kocht een ontwikkelingskaart" */
+function describeBuilds(built: { road: number; settlement: number; city: number; card: number }): string {
+  const parts = [
+    built.road > 0 ? plural(built.road, 'weg', 'wegen') : '',
+    built.settlement > 0 ? plural(built.settlement, 'dorp', 'dorpen') : '',
+    built.city > 0 ? plural(built.city, 'stad', 'steden') : '',
+  ].filter(Boolean);
+  const bought = built.card > 0 ? `kocht ${plural(built.card, 'ontwikkelingskaart', 'ontwikkelingskaarten')}` : '';
+  const builtText = parts.length > 0 ? `bouwde ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} en ${parts.at(-1)}` : parts[0]}` : '';
+  return [builtText, bought].filter(Boolean).join(' en ');
+}
 const count = (r: Record<string, number>) => Object.values(r).reduce((a, b) => a + b, 0);
 
 /**
@@ -53,6 +65,7 @@ export function buildRecaps(events: GameEvent[], names: string[], me: PlayerId |
     let buildItem: RecapItem | null = null;
     let offers = 0;
     let deals = 0;
+    const phaseBuilds = new Map<PlayerId, { road: number; settlement: number; city: number; card: number }>();
     for (const e of evs) {
       switch (e.type) {
         case 'diceRolled':
@@ -91,18 +104,24 @@ export function buildRecaps(events: GameEvent[], names: string[], me: PlayerId |
         case 'roadPlaced':
         case 'cityBuilt':
         case 'devCardBought': {
-          if (e.type === 'settlementPlaced') {
-            built.settlement++;
-            vertices.push(e.vertex);
-          } else if (e.type === 'cityBuilt') {
-            built.city++;
-            vertices.push(e.vertex);
-          } else if (e.type === 'roadPlaced') {
-            built.road++;
-            edges.push(e.edge);
-          } else {
-            built.card++;
+          if (e.player !== me) {
+            if (e.type === 'settlementPlaced' || e.type === 'cityBuilt') vertices.push(e.vertex);
+            if (e.type === 'roadPlaced') edges.push(e.edge);
           }
+          if (e.player !== player) {
+            // Gebouwd in de bouwronde door een ander (5–6 spelers).
+            const c = phaseBuilds.get(e.player) ?? { road: 0, settlement: 0, city: 0, card: 0 };
+            if (e.type === 'settlementPlaced') c.settlement++;
+            else if (e.type === 'cityBuilt') c.city++;
+            else if (e.type === 'roadPlaced') c.road++;
+            else c.card++;
+            phaseBuilds.set(e.player, c);
+            break;
+          }
+          if (e.type === 'settlementPlaced') built.settlement++;
+          else if (e.type === 'cityBuilt') built.city++;
+          else if (e.type === 'roadPlaced') built.road++;
+          else built.card++;
           if (!buildItem) {
             buildItem = { icon: '🔨', text: '' };
             items.push(buildItem);
@@ -153,18 +172,12 @@ export function buildRecaps(events: GameEvent[], names: string[], me: PlayerId |
           break;
       }
     }
-    if (buildItem) {
-      const parts = [
-        built.road > 0 ? plural(built.road, 'weg', 'wegen') : '',
-        built.settlement > 0 ? plural(built.settlement, 'dorp', 'dorpen') : '',
-        built.city > 0 ? plural(built.city, 'stad', 'steden') : '',
-      ].filter(Boolean);
-      const bought = built.card > 0 ? `kocht ${plural(built.card, 'ontwikkelingskaart', 'ontwikkelingskaarten')}` : '';
-      const builtText = parts.length > 0 ? `bouwde ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} en ${parts.at(-1)}` : parts[0]}` : '';
-      (buildItem as RecapItem).text = [builtText, bought].filter(Boolean).join(' en ');
+    if (buildItem) (buildItem as RecapItem).text = describeBuilds(built);
+    for (const [q, c] of phaseBuilds) {
+      items.push({ icon: '🧱', text: `bouwronde: ${who(q)} ${describeBuilds(c)}` });
     }
     if (offers > 0 && deals === 0 && !ongoing) items.push({ icon: '💬', text: 'deed een ruilaanbod, maar er kwam geen ruil' });
-    if (!ongoing && items.every((i) => i.icon === '🎲' || i.icon === '📦')) items.push({ icon: '⏭️', text: 'deed verder niets' });
+    if (!ongoing && items.every((i) => i.icon === '🎲' || i.icon === '📦' || i.icon === '🧱')) items.push({ icon: '⏭️', text: 'deed verder niets' });
     return { index, player, items, ongoing, vertices, edges };
   }
 

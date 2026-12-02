@@ -54,7 +54,14 @@ describe('vriendelijke rover', () => {
 describe('puntendoel en kaartlimiet', () => {
   it('createGame neemt de huisregels over', () => {
     const s = createGame({ playerCount: 3, seed: 1, victoryPointsToWin: 12, discardLimit: 9, friendlyRobber: true });
-    expect(s.config).toEqual({ playerCount: 3, victoryPointsToWin: 12, discardLimit: 9, friendlyRobber: true });
+    expect(s.config).toEqual({
+      playerCount: 3,
+      victoryPointsToWin: 12,
+      discardLimit: 9,
+      friendlyRobber: true,
+      buildPhase: false,
+      cardsPerResource: 19,
+    });
     expect(createGame({ playerCount: 3, seed: 1 }).config.friendlyRobber).toBe(false);
   });
 

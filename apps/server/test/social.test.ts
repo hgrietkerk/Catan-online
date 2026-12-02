@@ -27,7 +27,7 @@ function setup(humans = 3) {
   const send = (c: FakeConn, m: ClientMessage) => manager.handle(c, m);
   send(conns[0]!, { type: 'create', name: 'Anna' });
   const code = conns[0]!.last('welcome')!.code;
-  conns.slice(1).forEach((c, i) => send(c, { type: 'join', code, name: ['Bram', 'Cem', 'Dewi'][i]! }));
+  conns.slice(1).forEach((c, i) => send(c, { type: 'join', code, name: ['Bram', 'Cem', 'Dewi', 'Eva', 'Fenna'][i]! }));
   const room = () => manager.rooms.get(code)!;
   const you = (c: FakeConn) => c.last('room')!.room.you!;
   const connFor = (id: number) => conns.find((c) => you(c) === id)!;
@@ -255,5 +255,36 @@ describe('tempo van de bots', () => {
     expect(actionsAfter(700, 'fast')).toBeGreaterThan(0);
     expect(actionsAfter(2000, 'slow')).toBe(0);
     expect(actionsAfter(2300, 'slow')).toBeGreaterThan(0);
+  });
+});
+
+describe('5–6 spelers', () => {
+  it('kamer tot 6 spelers met groot bord; in de bouwronde krijgt elke bouwer even tijd en anders gaat het door', () => {
+    const { manager, conns, send, room, time, connFor, code } = setup(6);
+    const zevende = new FakeConn();
+    send(zevende, { type: 'join', code, name: 'Gijs' });
+    expect(zevende.last('error')!.code).toBe('ROOM_FULL');
+    send(conns[0]!, { type: 'settings', settings: { turnSeconds: 120 } });
+    send(conns[0]!, { type: 'start' });
+    const game = room().game!;
+    expect(game.board.hexes).toHaveLength(30);
+    expect(game.config.buildPhase).toBe(true);
+
+    // Naar de hoofdfase; de volgende speler kan een ontwikkelingskaart kopen.
+    Object.assign(game, { phase: 'main', turn: 3, hasRolled: true, setupIndex: game.setupOrder.length });
+    const current = game.currentPlayer;
+    const builder = (current + 1) % 6;
+    game.players[builder]!.hand = { wood: 0, brick: 0, wool: 1, grain: 1, ore: 1 };
+    send(connFor(current), { type: 'action', seq: 1, action: { type: 'endTurn' } });
+    expect(room().game!.phase).toBe('specialBuild');
+    expect(waitingFor(room().game!)).toEqual([builder]);
+    const timer = connFor(builder).last('game')!.timer!;
+    expect(timer.deadline - timer.serverTime).toBe(30_000);
+    expect(connFor(builder).last('game')!.legal).toContainEqual({ type: 'buyDevCard' });
+
+    time.now += 31_000;
+    manager.tick();
+    expect(room().game!.phase).toBe('roll');
+    expect(room().game!.currentPlayer).toBe(builder);
   });
 });

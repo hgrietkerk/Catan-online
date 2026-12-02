@@ -66,6 +66,8 @@ export interface PlayerView {
   pendingDiscards: number[];
   roadBuildingRemaining: number;
   tradeOffer: TradeOffer | null;
+  /** Bouwronde: wie er nog mag bouwen (de eerste is aan de beurt). */
+  buildQueue: PlayerId[];
   longestRoadHolder: PlayerId | null;
   largestArmyHolder: PlayerId | null;
   winner: PlayerId | null;
@@ -95,6 +97,7 @@ export function viewFor(s: GameState, viewer: PlayerId | null): PlayerView {
     pendingDiscards: s.pendingDiscards,
     roadBuildingRemaining: s.roadBuildingRemaining,
     tradeOffer: s.tradeOffer,
+    buildQueue: s.buildQueue ?? [],
     longestRoadHolder: s.longestRoadHolder,
     largestArmyHolder: s.largestArmyHolder,
     winner: s.winner,

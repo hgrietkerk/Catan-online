@@ -18,7 +18,12 @@ export function HotseatScreen({ initial, onExit }: Props) {
   const [revealedFor, setRevealedFor] = useState<PlayerId | null>(null);
 
   /** Bij afleggen de eerste speler die nog moet; anders de actieve speler. */
-  const actor: PlayerId = state.phase === 'discard' ? state.pendingDiscards.findIndex((n) => n > 0) : state.currentPlayer;
+  const actor: PlayerId =
+    state.phase === 'discard'
+      ? state.pendingDiscards.findIndex((n) => n > 0)
+      : state.phase === 'specialBuild'
+        ? (state.buildQueue?.[0] ?? state.currentPlayer)
+        : state.currentPlayer;
 
   const view = useMemo(() => viewFor(state, actor), [state, actor]);
   const legal = useMemo(() => legalActions(state, actor), [state, actor]);

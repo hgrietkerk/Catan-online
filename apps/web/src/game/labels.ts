@@ -51,10 +51,17 @@ export const PHASE_LABEL: Record<Phase, string> = {
   steal: 'Kies van wie je steelt',
   main: 'Handelen en bouwen',
   roadBuilding: 'Stratenbouw: plaats gratis wegen',
+  specialBuild: 'Bouwronde',
   gameOver: 'Spel voorbij',
 };
 
-export const PLAYER_COLORS = ['#d23f3f', '#2f66d0', '#e0861a', '#2a9d8f'];
+/** Rood, blauw, oranje, groenblauw, paars en roze (5–6 spelers). */
+/** Wie moet er nu iets doen? In de bouwronde de bouwer, anders de speler aan de beurt. */
+export function actingPlayer(view: { phase: Phase; currentPlayer: number; buildQueue?: number[] }): number {
+  return view.phase === 'specialBuild' ? (view.buildQueue?.[0] ?? view.currentPlayer) : view.currentPlayer;
+}
+
+export const PLAYER_COLORS = ['#d23f3f', '#2f66d0', '#e0861a', '#2a9d8f', '#8e5bd0', '#d8559b'];
 
 /** "2 hout, 1 erts" — of "niets". */
 export function formatResources(count: Partial<ResourceCount>): string {
@@ -117,6 +124,8 @@ export function describeEvent(e: GameEvent, names: string[]): string | null {
         : `${n(e.player)} heeft de langste handelsroute (${e.length}).`;
     case 'largestArmyChanged':
       return `${n(e.player!)} heeft de grootste riddermacht (${e.knights} ridders).`;
+    case 'buildPhase':
+      return `Bouwronde: ${e.builders.map(n).join(', ')} ${e.builders.length === 1 ? 'mag' : 'mogen'} nog bouwen.`;
     case 'turnEnded':
       return `— ${n(e.next)} is aan de beurt.`;
     case 'gameWon':

@@ -141,6 +141,37 @@ export const STANDARD_COORDS: AxialCoord[] = (() => {
 export const STANDARD_GRAPH: BoardGraph = buildGraph(STANDARD_COORDS);
 
 /**
+ * Posities voor een bord met de gegeven rijlengtes (van boven naar beneden).
+ * Elke rij is gecentreerd; bij een even aantal-verschil schuift het hele bord
+ * een halve tegel op (de vorm blijft symmetrisch).
+ */
+export function coordsForRows(rows: number[]): AxialCoord[] {
+  const coords: AxialCoord[] = [];
+  const mid = Math.floor(rows.length / 2);
+  rows.forEach((len, i) => {
+    const r = i - mid;
+    const q0 = Math.round(-r / 2 - (len - 1) / 2);
+    for (let k = 0; k < len; k++) coords.push({ q: q0 + k, r });
+  });
+  return coords;
+}
+
+/** Groot bord voor 5–6 spelers: 30 tegels in rijen 3-4-5-6-5-4-3 (±5 tegels per speler). */
+export const LARGE_ROWS = [3, 4, 5, 6, 5, 4, 3];
+export const LARGE_GRAPH: BoardGraph = buildGraph(coordsForRows(LARGE_ROWS));
+
+/** De graaf die bij een bord hoort (op aantal tegels). */
+export function graphForBoard(board: { hexes: readonly unknown[] }): BoardGraph {
+  return board.hexes.length === LARGE_GRAPH.hexes.length ? LARGE_GRAPH : STANDARD_GRAPH;
+}
+
+/** Havens gelijkmatig rond de kust: indexen in `coastalEdges`, nooit twee op aangrenzende randen. */
+export function evenPortSlots(graph: BoardGraph, count: number): number[] {
+  const n = graph.coastalEdges.length;
+  return Array.from({ length: count }, (_, i) => Math.round((i * n) / count));
+}
+
+/**
  * Indexen in `coastalEdges` waar een haven ligt. Afstanden 3-4-3-3-4-3-3-4-3
  * rond de 30 kustranden, zodat havens nooit een hoekpunt delen.
  */
