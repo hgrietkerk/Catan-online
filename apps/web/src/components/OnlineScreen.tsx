@@ -16,6 +16,7 @@ import { inviteLink, loadSeatsAround, saveSeatsAround, setRoomInUrl } from '../o
 import { useOnlineGame } from '../online/useOnlineGame';
 import { useCall, type CallControls } from '../online/useCall';
 import { usePush, type PushControls } from '../online/usePush';
+import { GuideButton } from './Guide';
 import { LeaveDialog } from './LeaveDialog';
 import { NotifyPanel, whatsappLink } from './NotifyPanel';
 import { CallPanel } from './CallPanel';
@@ -218,7 +219,19 @@ function Lobby({ snapshot, room, client, call, push, onLeave }: ScreenProps) {
     <div className="start">
       <StartBackdrop />
       <div className="dialog lobby">
-        <h1>Kamer {room.code}</h1>
+        <div className="lobby-head">
+          <h1>Kamer {room.code}</h1>
+          <GuideButton
+            className="guide-open"
+            topic={isAsyncGame(room.settings) ? 'async' : 'online'}
+            context={{
+              turnSeconds: room.settings.turnSeconds,
+              victoryPoints: room.settings.victoryPoints,
+              discardLimit: room.settings.discardLimit,
+              friendlyRobber: room.settings.friendlyRobber,
+            }}
+          />
+        </div>
         <ConnectionBanner snapshot={snapshot} client={client} />
         <div className="group">
           <p>Stuur deze link naar je medespelers:</p>

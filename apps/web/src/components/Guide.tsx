@@ -1,0 +1,444 @@
+import {
+  COSTS,
+  LARGEST_ARMY_MINIMUM,
+  LONGEST_ROAD_MINIMUM,
+  RESOURCES,
+  type DevCardType,
+  type ResourceCount,
+} from '@catan-online/engine';
+import { ASYNC_TURN_SECONDS, DEFAULT_SETTINGS, formatTurnTime, isAsyncGame } from '@catan-online/protocol';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { DEV_CARD_HELP, DEV_CARD_LABEL, RESOURCE_ICON, RESOURCE_LABEL } from '../game/labels';
+
+export type GuideTopic = 'rules' | 'online' | 'async' | 'leave';
+
+export const GUIDE_TOPICS: { id: GuideTopic; label: string }[] = [
+  { id: 'rules', label: 'Spelregels' },
+  { id: 'online', label: 'Online spelen' },
+  { id: 'async', label: 'Op je gemak' },
+  { id: 'leave', label: 'Weg of stoppen' },
+];
+
+/** Wat de uitleg over het huidige spel weet (alles optioneel: op het beginscherm is er nog geen spel). */
+export interface GuideContext {
+  /** Tijd per zet van dit online spel; `undefined` = geen online spel (beginscherm, aan één scherm). */
+  turnSeconds?: number | null;
+  victoryPoints?: number;
+  discardLimit?: number;
+  friendlyRobber?: boolean;
+}
+
+/** "🌲 1 hout + 🧱 1 baksteen" — direct uit de bouwkosten van de engine. */
+export function costText(cost: Partial<ResourceCount>): string {
+  return RESOURCES.filter((r) => (cost[r] ?? 0) > 0)
+    .map((r) => `${RESOURCE_ICON[r]} ${cost[r]} ${RESOURCE_LABEL[r]}`)
+    .join(' + ');
+}
+
+/** Eén zin over de stand van dit spel: samen online, op je gemak of zonder limiet. */
+export function modeNote(turnSeconds: number | null | undefined): string | null {
+  if (turnSeconds === undefined) return null;
+  if (turnSeconds === null) return 'In dit spel is er geen tijdslimiet: jullie spelen samen online, zonder klok.';
+  return isAsyncGame({ turnSeconds })
+    ? `Dit spel: ${formatTurnTime(turnSeconds)} per zet, dus je speelt op je gemak.`
+    : `Dit spel: ${formatTurnTime(turnSeconds)} per zet, dus jullie spelen samen online.`;
+}
+
+const DEV_CARD_ORDER: DevCardType[] = ['knight', 'roadBuilding', 'yearOfPlenty', 'monopoly', 'victoryPoint'];
+
+function Rules({ context }: { context: GuideContext }) {
+  const points = context.victoryPoints ?? DEFAULT_SETTINGS.victoryPoints;
+  const limit = context.discardLimit ?? DEFAULT_SETTINGS.discardLimit;
+  return (
+    <>
+      <p className="guide-lead">
+        Je bouwt wegen, dorpen en steden op een eiland. Wie als eerste <strong>{points} punten</strong> heeft, wint.
+      </p>
+
+      <h3>Punten</h3>
+      <ul>
+        <li>Dorp: 1 punt. Stad: 2 punten.</li>
+        <li>
+          <strong>Langste handelsroute</strong>: 2 punten voor wie de langste aaneengesloten weg heeft (minstens{' '}
+          {LONGEST_ROAD_MINIMUM} stukken).
+        </li>
+        <li>
+          <strong>Grootste riddermacht</strong>: 2 punten voor wie de meeste ridders heeft gespeeld (minstens {LARGEST_ARMY_MINIMUM}).
+        </li>
+        <li>Een overwinningspuntkaart is 1 punt; die blijft geheim tot je wint.</li>
+      </ul>
+
+      <h3>Opbouw</h3>
+      <p>
+        Om de beurt zet iedereen een dorp met een weg eraan; daarna gaat het in omgekeerde volgorde nog een keer. Je tweede dorp
+        levert meteen een kaart op van elk land eromheen.
+      </p>
+
+      <h3>Je beurt</h3>
+      <ol>
+        <li>
+          <strong>Dobbelen.</strong> Elk land met het gegooide getal levert op, voor iedereen: 1 kaart per dorp en 2 per stad op
+          een hoek van dat land.
+        </li>
+        <li>
+          <strong>Ruilen en bouwen</strong>, zo vaak als je wilt.
+        </li>
+        <li>
+          <strong>Beurt beëindigen.</strong>
+        </li>
+      </ol>
+
+      <h3>Bouwen</h3>
+      <ul className="guide-costs">
+        <li>
+          <strong>Weg</strong> <span>{costText(COSTS.road)}</span>
+        </li>
+        <li>
+          <strong>Dorp</strong> <span>{costText(COSTS.settlement)}</span>
+        </li>
+        <li>
+          <strong>Stad</strong> <span>{costText(COSTS.city)}</span>
+        </li>
+        <li>
+          <strong>Ontwikkelingskaart</strong> <span>{costText(COSTS.devCard)}</span>
+        </li>
+      </ul>
+      <p>Een dorp komt aan je eigen weg en nooit direct naast een ander dorp of een stad. Een stad vervangt een dorp van jezelf.</p>
+
+      <h3>Ruilen</h3>
+      <ul>
+        <li>
+          <strong>Met de bank</strong>: 4 dezelfde kaarten voor 1 naar keuze. Heb je een dorp of stad aan een haven, dan 3 voor
+          1, of 2 voor 1 met de grondstof van die haven.
+        </li>
+        <li>
+          <strong>Met spelers</strong>: doe een voorstel. De anderen nemen het aan, weigeren of doen een tegenbod. Ruilen kan
+          alleen met wie aan de beurt is.
+        </li>
+      </ul>
+
+      <h3>Een 7 gegooid</h3>
+      <ul>
+        <li>Wie meer dan {limit} kaarten heeft, legt de helft af (naar beneden afgerond).</li>
+        <li>
+          Wie gooide, zet de <strong>rover</strong> op een ander land en steelt een willekeurige kaart van iemand met een dorp of
+          stad aan dat land. Zolang de rover er staat, levert dat land niets op.
+        </li>
+        {context.friendlyRobber && <li>Vriendelijke rover: de rover mag niet bij iemand met minder dan 3 punten.</li>}
+      </ul>
+
+      <h3>Ontwikkelingskaarten</h3>
+      <ul>
+        {DEV_CARD_ORDER.map((type) => (
+          <li key={type}>
+            <strong>{DEV_CARD_LABEL[type]}</strong>: {type === 'victoryPoint' ? 'telt vanzelf mee als 1 punt.' : DEV_CARD_HELP[type]}
+          </li>
+        ))}
+      </ul>
+      <p>Je speelt hooguit één kaart per beurt, ook vóór het dobbelen, maar niet in de beurt waarin je hem kocht.</p>
+
+      <h3>Met 5 of 6 spelers</h3>
+      <p>
+        Een groter eiland met meer kaarten. Na elke beurt volgt een korte bouwronde: de anderen mogen dan nog bouwen of een kaart
+        kopen, maar niet ruilen. Bij op je gemak is er geen bouwronde.
+      </p>
+
+      <p className="muted small">
+        De host kan in de lobby onder Huisregels het aantal punten, de grens voor afleggen en de vriendelijke rover aanpassen.
+      </p>
+    </>
+  );
+}
+
+function Online({ context }: { context: GuideContext }) {
+  const note = modeNote(context.turnSeconds);
+  const threshold = formatTurnTime(ASYNC_TURN_SECONDS);
+  return (
+    <>
+      {note && <p className="hint">{note}</p>}
+
+      <h3>Uitnodigen</h3>
+      <ul>
+        <li>
+          Maak een kamer en stuur de link, bijvoorbeeld met <strong>📲 Uitnodigen via WhatsApp</strong>. Wie de link opent, ziet wie
+          er uitnodigt en hoe het spel is ingesteld, en meldt zich aan met een naam.
+        </li>
+        <li>
+          Kies bij <strong>Aantal spelers</strong> met hoeveel jullie spelen: het spel begint vanzelf zodra iedereen er is (bots
+          tellen mee). Met <strong>Ik start zelf</strong> start de host wanneer hij of zij wil.
+        </li>
+        <li>Te weinig mensen? De host kan bots toevoegen, van makkelijk tot sterk.</li>
+        <li>Is het spel al begonnen, dan kun je met de link meekijken.</li>
+      </ul>
+
+      <h3>Tijd per zet</h3>
+      <p>De host kiest hoeveel tijd iedereen per zet heeft: van 1 minuut tot 24 uur, of geen limiet.</p>
+      <ul>
+        <li>
+          Korter dan {threshold}: jullie spelen <strong>samen online</strong>, tegelijk aan tafel.
+        </li>
+        <li>
+          Vanaf {threshold}: jullie spelen <strong>op je gemak</strong> (zie het tabblad Op je gemak).
+        </li>
+        <li>
+          De klok loopt <strong>per stap</strong>, niet per beurt. Dobbelen is één stap; ruilen, bouwen en beëindigen samen de
+          volgende. Elke stap krijgt de volle tijd.
+        </li>
+      </ul>
+
+      <h3>Samen online</h3>
+      <ul>
+        <li>Is de tijd om, dan doet een bot de zet voor je, bijvoorbeeld dobbelen of je beurt beëindigen. Bouwen doet hij niet.</li>
+        <li>
+          Laat je de tijd twee keer verlopen, dan speelt de bot voor je tot je op <strong>Zelf verder spelen</strong> tikt.
+        </li>
+        <li>Ben je 30 seconden de verbinding kwijt, dan speelt een bot voor je tot je terug bent.</li>
+        <li>Is niemand meer online, dan pauzeert het spel tot iemand terugkomt.</li>
+      </ul>
+
+      <h3>Samen aan tafel</h3>
+      <ul>
+        <li>
+          In de zijbalk zitten de chat en <strong>🎙️ Spraak en video</strong>. Met <strong>🪑 Rond het bord</strong> zet je de
+          anderen (en hun camera) rondom het bord.
+        </li>
+        <li>
+          Stuur een emoji-reactie, of geef iemand die lang nadenkt een seintje met <strong>👉 Por</strong>.
+        </li>
+        <li>
+          De host kiest of de chat netjes is (grove woorden worden sterretjes) of de volwassenenversie (18+). Iedereen kan zelf
+          een speler dempen.
+        </li>
+      </ul>
+    </>
+  );
+}
+
+function Async({ context }: { context: GuideContext }) {
+  const note = modeNote(context.turnSeconds);
+  return (
+    <>
+      {note && <p className="hint">{note}</p>}
+      <p className="guide-lead">
+        Vanaf {formatTurnTime(ASYNC_TURN_SECONDS)} per zet speel je op je gemak: iedereen doet zijn zet wanneer het uitkomt, ook
+        als dat pas later op de dag is. Je kunt Eiland gewoon sluiten; het spel loopt door.
+      </p>
+
+      <h3>Wat is er anders?</h3>
+      <p>Het bord, de knoppen, ruilen en de chat zijn hetzelfde. Dit verschilt:</p>
+      <ul>
+        <li>
+          In de lobby staat een groen label <strong>Op je gemak</strong> bij de tijd, met het paneel{' '}
+          <strong>🔔 Seintje als je aan de beurt bent</strong>.
+        </li>
+        <li>
+          Bovenaan het spel staat "op je gemak" met de tijd per zet. De klok telt in uren en zegt tot wanneer je hebt,
+          bijvoorbeeld <em>23 u 59 m · tot do 23:16</em>.
+        </li>
+        <li>
+          In de zijbalk staat het seintjespaneel. Wacht het spel op iemand die offline is, dan verschijnt de knop{' '}
+          <strong>📲 Seintje aan … via WhatsApp</strong>.
+        </li>
+        <li>Wie weg is, staat op "offline", maar er neemt geen bot over: de plek wacht.</li>
+        <li>Met 5 of 6 spelers is er geen bouwronde; die zou na elke beurt op iedereen moeten wachten.</li>
+      </ul>
+
+      <h3>Waar let je op?</h3>
+      <ol className="guide-tips">
+        <li>
+          <strong>Zet seintjes aan.</strong> Dan krijg je een melding als je aan de beurt bent, ook als Eiland dicht is. Op een
+          iPhone of iPad zet je Eiland eerst op je beginscherm (Deel → Zet op beginscherm) en open je het via dat icoon. Zonder
+          seintjes hoor je alleen iets als iemand je via WhatsApp port.
+        </li>
+        <li>
+          <strong>De klok loopt per stap, niet per beurt.</strong> Dobbelen is één stap; ruilen, bouwen en beëindigen samen de
+          volgende. Elke stap krijgt de volle tijd.
+        </li>
+        <li>
+          <strong>Vergeet Beurt beëindigen niet.</strong> Sluit je Eiland na het bouwen zonder te beëindigen, dan wacht iedereen
+          tot je tijd om is. Pas dan beëindigt een bot je beurt.
+        </li>
+        <li>
+          <strong>Ruilen met spelers gaat trager.</strong> De anderen krijgen een seintje over je voorstel, maar jij krijgt geen
+          seintje als ze antwoorden: kijk zelf even terug. Ruilen met de bank of een haven gaat altijd meteen.
+        </li>
+        <li>
+          <strong>Bij een 7</strong> wacht het spel tot iedereen met te veel kaarten heeft afgelegd. Wie moet afleggen, krijgt een
+          seintje.
+        </li>
+        <li>
+          <strong>Tempo.</strong> Met 4 spelers en 24 uur per stap kan één ronde meer dan een week duren als iedereen de volle tijd
+          neemt. Kies liever 4 tot 12 uur, of spreek een vast moment per dag af.
+        </li>
+        <li>
+          <strong>Spraak, video, emoji en porren</strong> werken alleen als je tegelijk online bent. De chat blijft staan: die lees
+          je later terug.
+        </li>
+        <li>
+          <strong>Laat je de tijd twee keer verlopen</strong>, dan speelt een bot voor je tot je terug bent en op Zelf verder
+          spelen tikt.
+        </li>
+      </ol>
+    </>
+  );
+}
+
+function Leave() {
+  return (
+    <>
+      <p className="guide-lead">
+        Tik je tijdens het spel op <strong>Verlaten</strong>, dan kies je tussen even weggaan en het spel stoppen.
+      </p>
+
+      <h3>Even weg — plek bewaren</h3>
+      <ul>
+        <li>
+          <strong>Samen online</strong>: na 30 seconden speelt een bot voor je, zolang er nog iemand online is. Is niemand meer
+          online, dan pauzeert het spel.
+        </li>
+        <li>
+          <strong>Op je gemak</strong>: het spel loopt gewoon door. Met seintjes aan hoor je wanneer je aan de beurt bent.
+        </li>
+        <li>
+          Terugkomen: open dezelfde link, of kies je kamer bij <strong>Je spellen</strong> op het beginscherm.
+        </li>
+      </ul>
+
+      <h3>Spel stoppen voor iedereen</h3>
+      <ul>
+        <li>
+          Alleen de host kan dat. Na een tweede bevestiging is het spel voorbij en verdwijnt de kamer; dat kun je niet ongedaan
+          maken.
+        </li>
+        <li>De anderen zien dat het spel gestopt is. Wie offline is en seintjes aan heeft, krijgt een melding.</li>
+        <li>Ben je geen host, dan kun je alleen even weggaan.</li>
+      </ul>
+
+      <h3>Hoe lang blijft een kamer bestaan?</h3>
+      <p>Is er niemand online en gebeurt er niets, dan ruimt de server de kamer op na:</p>
+      <ul>
+        <li>30 minuten in de lobby of als het spel afgelopen is;</li>
+        <li>3 dagen tijdens een spel samen online;</li>
+        <li>21 dagen bij een spel op je gemak.</li>
+      </ul>
+    </>
+  );
+}
+
+interface DialogProps {
+  topic?: GuideTopic;
+  context?: GuideContext;
+  onClose: () => void;
+}
+
+/** De uitleg: spelregels, online spelen, op je gemak en weggaan of stoppen, in tabbladen. */
+export function GuideDialog({ topic = 'rules', context = {}, onClose }: DialogProps) {
+  const [current, setCurrent] = useState<GuideTopic>(topic);
+  const id = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+
+  // Het spel eronder blijft (her)tekenen; daarom onClose via een ref, zodat de focus niet verspringt.
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    dialogRef.current?.focus();
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') closeRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const choose = (next: GuideTopic) => {
+    setCurrent(next);
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+  };
+
+  // Pijltjestoetsen tussen de tabbladen, zoals bij gewone tabbladen.
+  const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const index = GUIDE_TOPICS.findIndex((t) => t.id === current);
+    const next = GUIDE_TOPICS[(index + (e.key === 'ArrowRight' ? 1 : GUIDE_TOPICS.length - 1)) % GUIDE_TOPICS.length]!;
+    choose(next.id);
+    document.getElementById(`${id}-tab-${next.id}`)?.focus();
+  };
+
+  const body: Record<GuideTopic, ReactNode> = {
+    rules: <Rules context={context} />,
+    online: <Online context={context} />,
+    async: <Async context={context} />,
+    leave: <Leave />,
+  };
+
+  return (
+    <div className="overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div ref={dialogRef} className="dialog guide" role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} tabIndex={-1}>
+        <div className="guide-head">
+          <h2 id={`${id}-title`}>Zo werkt Eiland</h2>
+          <button type="button" className="guide-close" aria-label="Uitleg sluiten" onClick={onClose}>
+            ×
+          </button>
+        </div>
+        <div className="tabs guide-tabs" role="tablist" aria-label="Onderwerpen" onKeyDown={onTabKey}>
+          {GUIDE_TOPICS.map((t) => (
+            <button
+              key={t.id}
+              id={`${id}-tab-${t.id}`}
+              type="button"
+              role="tab"
+              aria-selected={current === t.id}
+              aria-controls={`${id}-panel`}
+              tabIndex={current === t.id ? 0 : -1}
+              onClick={() => choose(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <div
+          ref={bodyRef}
+          id={`${id}-panel`}
+          className="guide-body"
+          role="tabpanel"
+          aria-labelledby={`${id}-tab-${current}`}
+          tabIndex={0}
+        >
+          {body[current]}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface ButtonProps {
+  topic?: GuideTopic;
+  context?: GuideContext;
+  className?: string;
+  /** Tekst op de knop; standaard "📖 Uitleg". */
+  children?: ReactNode;
+  title?: string;
+}
+
+/** Knop die de uitleg opent. Het venster komt bovenop alles (los van de plek van de knop). */
+export function GuideButton({ topic, context, className, children, title = 'Uitleg: zo werkt Eiland' }: ButtonProps) {
+  const [open, setOpen] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const close = () => {
+    setOpen(false);
+    buttonRef.current?.focus();
+  };
+  return (
+    <>
+      <button ref={buttonRef} type="button" className={className} title={title} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        {children ?? (
+          <>
+            <span aria-hidden>📖</span> Uitleg
+          </>
+        )}
+      </button>
+      {open && createPortal(<GuideDialog topic={topic} context={context} onClose={close} />, document.body)}
+    </>
+  );
+}
