@@ -32,10 +32,12 @@ import { PlayerDock, type DockCall } from './PlayerDock';
 import { MomentBanner, SocialLayer, type SocialProps } from './SocialLayer';
 import { StatsPanel } from './StatsPanel';
 import { Seat, SeatPill, seatOrder, seatPositions, type SeatMedia, type SeatPosition } from './TableSeats';
+import { TableChat } from './TableChat';
 import { TradeDialog } from './TradeDialog';
 import { ClockNotes, TurnClock } from './TurnClock';
 import { RecapTicker, TurnRecapPanel } from './TurnRecap';
 import { WinnerDialog } from './WinnerDialog';
+import { useMediaQuery } from '../game/useMediaQuery';
 
 export interface GameTableProps {
   view: PlayerView;
@@ -70,9 +72,11 @@ export interface GameTableProps {
   playersExtra?: ReactNode;
   /** Knoppen rechts in de kopbalk, bijv. "Verlaten". */
   headerActions: ReactNode;
-  /** Tabblad Chat in de zijlade (online: chat, spraak en video). */
+  /** Tabblad Gesprek in de zijlade (online: spraak en video, seintjes). */
   sideExtra?: ReactNode;
-  /** Aantal chatberichten, voor het bolletje met ongelezen berichten. */
+  /** De chat aan tafel (online): altijd in beeld, linksboven naast het bord of op de telefoon eronder. */
+  chat?: ReactNode;
+  /** Aantal chatberichten, voor het bolletje met nieuwe berichten als de chat is ingeklapt. */
   chatCount?: number;
   /** Online: reacties, tekstballonnen, porren en dempen. */
   social?: SocialProps;
@@ -93,6 +97,23 @@ const MODE_LABEL = { road: 'weg', settlement: 'dorp', city: 'stad' } as const;
 
 type DrawerTab = 'players' | 'chat' | 'log';
 const DRAWER_KEY = 'eiland.drawer';
+const CHAT_HIDDEN_KEY = 'eiland.chatHidden';
+
+function loadChatHidden(): boolean {
+  try {
+    return localStorage.getItem(CHAT_HIDDEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function saveChatHidden(hidden: boolean) {
+  try {
+    localStorage.setItem(CHAT_HIDDEN_KEY, hidden ? '1' : '0');
+  } catch {
+    // alleen een gemak
+  }
+}
 
 function loadDrawer(): { open: boolean; tab: DrawerTab } {
   try {
@@ -272,17 +293,29 @@ export function GameTable(props: GameTableProps) {
       : null;
   const [bannerGone, setBannerGone] = useState<string | null>(null);
 
-  // Chat: bolletje met het aantal nieuwe berichten zolang je het tabblad niet open hebt.
+  // Chat aan tafel: altijd in beeld, tenzij ingeklapt; dan een bolletje met het aantal nieuwe berichten.
+  // Smal scherm (tablet, telefoon): de chat onder het bord in plaats van ernaast.
+  const stacked = useMediaQuery('(max-width: 1023px)');
+  const [chatHidden, setChatHidden] = useState(loadChatHidden);
+  const toggleChat = () => {
+    setChatHidden(!chatHidden);
+    saveChatHidden(!chatHidden);
+  };
   const chatCount = props.chatCount ?? 0;
   const [chatSeen, setChatSeen] = useState(chatCount);
-  const chatVisible = drawer.open && drawer.tab === 'chat';
+  const chatVisible = Boolean(props.chat) && !chatHidden;
   useEffect(() => {
     if (chatVisible) setChatSeen(chatCount);
   }, [chatVisible, chatCount]);
-  const unread = props.sideExtra ? Math.max(0, chatCount - chatSeen) : 0;
+  const unread = props.chat ? Math.max(0, chatCount - chatSeen) : 0;
+  const tableChat = props.chat ? (
+    <TableChat hidden={chatHidden} onToggle={toggleChat} unread={unread}>
+      {props.chat}
+    </TableChat>
+  ) : null;
   const tabs: [DrawerTab, string][] = [
     ['players', 'Spelers'],
-    ...(props.sideExtra ? [['chat', 'Chat'] as [DrawerTab, string]] : []),
+    ...(props.sideExtra ? [['chat', 'Gesprek'] as [DrawerTab, string]] : []),
     ['log', 'Logboek'],
   ];
   const tab = tabs.some(([t]) => t === drawer.tab) ? drawer.tab : 'players';
@@ -350,12 +383,7 @@ export function GameTable(props: GameTableProps) {
             aria-controls="zijlade"
             onClick={() => setDrawer({ ...drawer, open: !drawer.open })}
           >
-            {props.sideExtra ? 'Spelers, chat en log' : 'Spelers en log'}
-            {unread > 0 && (
-              <span className="count-badge" aria-label={`${unread} nieuwe berichten`}>
-                {unread}
-              </span>
-            )}
+            {props.sideExtra ? 'Spelers, gesprek en log' : 'Spelers en log'}
           </button>
           {props.headerActions}
         </div>
@@ -391,7 +419,10 @@ export function GameTable(props: GameTableProps) {
             </div>
           )}
 
-          <div className={`arena${around ? ' around' : ' big'}${topSeats.length > 0 ? ' has-top' : ''}`} data-seats={seats.length}>
+          <div
+            className={`arena${around ? ' around' : ' big'}${topSeats.length > 0 ? ' has-top' : ''}${chatVisible && !stacked ? ' with-chat' : ''}`}
+            data-seats={seats.length}
+          >
             {seats.filter((s) => s.pos === 'left').map(renderSeat)}
             {topSeats.length > 0 && <div className="seats-top">{topSeats.map(renderSeat)}</div>}
             {seats.filter((s) => s.pos === 'right').map(renderSeat)}
@@ -437,6 +468,7 @@ export function GameTable(props: GameTableProps) {
                 />
               )}
             </div>
+            {!stacked && tableChat}
           </div>
 
           {playing && (
@@ -453,6 +485,7 @@ export function GameTable(props: GameTableProps) {
             />
           )}
           {cover && <div className="cover panel">{cover}</div>}
+          {stacked && tableChat}
           {playing && view.me && (
             <PlayerDock
               view={view}
@@ -475,7 +508,7 @@ export function GameTable(props: GameTableProps) {
         </main>
 
         {drawer.open && (
-          <aside className="drawer" id="zijlade" aria-label="Spelers, chat en logboek">
+          <aside className="drawer" id="zijlade" aria-label="Spelers, gesprek en logboek">
             <div className="drawer-head">
               <div className="seg wide" role="tablist" aria-label="Zijlade">
                 {tabs.map(([id, label]) => (
@@ -488,7 +521,6 @@ export function GameTable(props: GameTableProps) {
                     onClick={() => setDrawer({ open: true, tab: id })}
                   >
                     {label}
-                    {id === 'chat' && unread > 0 && <span className="count-badge">{unread}</span>}
                   </button>
                 ))}
               </div>
