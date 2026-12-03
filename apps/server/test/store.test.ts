@@ -11,7 +11,7 @@ const room = (code: string, extra: Partial<StoredRoom> = {}): StoredRoom => ({
   code,
   status: 'lobby',
   hostToken: 'host-token',
-  settings: { turnSeconds: 90, victoryPoints: 10, discardLimit: 7, friendlyRobber: false, botLevel: 'normal', botSpeed: 'normal', chatFilter: true },
+  settings: { turnSeconds: 90, playerCount: null, victoryPoints: 10, discardLimit: 7, friendlyRobber: false, botLevel: 'normal', botSpeed: 'normal', chatFilter: true },
   members: [{ token: 'host-token', name: 'Anna', id: 0, bot: false, away: false }],
   chat: [{ from: 'Anna', player: 0, text: 'hoi', at: 1 }],
   game: null,

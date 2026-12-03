@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanName, cleanPushSubscription, cleanRoomCode, cleanSettings, cleanSignal, filterProfanity, isAsyncGame, MAX_CHAT_LENGTH, parseClientMessage } from '../src/index.js';
+import { cleanName, cleanPushSubscription, cleanRoomCode, cleanSettings, cleanSignal, filterProfanity, isAsyncGame, isValidTurnSeconds, MAX_CHAT_LENGTH, MAX_TURN_SECONDS, MIN_TURN_SECONDS, parseClientMessage, TURN_SECONDS_STEPS } from '../src/index.js';
 
 const parse = (v: unknown) => parseClientMessage(JSON.stringify(v));
 
@@ -106,15 +106,23 @@ describe('spraak en video', () => {
 });
 
 describe('op je gemak en pushmeldingen', () => {
-  it('beurttijd tot 24 uur, vanaf een uur "op je gemak"', () => {
-    expect(parseClientMessage(JSON.stringify({ type: 'settings', settings: { turnSeconds: 86400 } }))).toEqual({
-      type: 'settings',
-      settings: { turnSeconds: 86400 },
-    });
-    expect(parseClientMessage(JSON.stringify({ type: 'settings', settings: { turnSeconds: 100000 } }))).toBeNull();
-    expect(isAsyncGame({ turnSeconds: 3600 })).toBe(true);
-    expect(isAsyncGame({ turnSeconds: 180 })).toBe(false);
+  it('beurttijd vrij te kiezen van 1 minuut tot 24 uur; vanaf 10 minuten "op je gemak"', () => {
+    const turn = (turnSeconds: unknown) => parseClientMessage(JSON.stringify({ type: 'settings', settings: { turnSeconds } })) !== null;
+    for (const ok of [null, 60, 90, 300, 25 * 60 + 30, 7 * 3600 + 15 * 60, 86400]) expect(turn(ok)).toBe(true);
+    for (const bad of [0, 30, 59, 61, 100, 86430, 100000, 60.5, '60', -60]) expect(turn(bad)).toBe(false);
+    expect(TURN_SECONDS_STEPS.every((t) => isValidTurnSeconds(t))).toBe(true);
+    expect(TURN_SECONDS_STEPS[0]).toBe(MIN_TURN_SECONDS);
+    expect(TURN_SECONDS_STEPS.at(-1)).toBe(MAX_TURN_SECONDS);
+    expect(isAsyncGame({ turnSeconds: 600 })).toBe(true);
+    expect(isAsyncGame({ turnSeconds: 86400 })).toBe(true);
+    expect(isAsyncGame({ turnSeconds: 540 })).toBe(false);
     expect(isAsyncGame({ turnSeconds: null })).toBe(false);
+  });
+
+  it('aantal spelers: 2 tot 6, of null (de host start zelf)', () => {
+    const count = (playerCount: unknown) => parseClientMessage(JSON.stringify({ type: 'settings', settings: { playerCount } })) !== null;
+    for (const ok of [null, 2, 4, 6]) expect(count(ok)).toBe(true);
+    for (const bad of [0, 1, 7, 4.5, '4']) expect(count(bad)).toBe(false);
   });
 
   it('pushabonnement: alleen https en geldige sleutels', () => {

@@ -1,3 +1,4 @@
+import { ASYNC_TURN_SECONDS } from '@catan-online/protocol';
 import type { PlayerId } from '@catan-online/engine';
 import { useEffect, useState } from 'react';
 import { PlayerDot } from './Panels';
@@ -48,7 +49,7 @@ export function TurnClock({ timer, names, me, total }: Props) {
       <div className="turn-clock-row">
         <span aria-hidden>⏱</span>
         <strong className="turn-clock-time">{formatLeft(left)}</strong>
-        {total >= 3600 && <span className="small muted">tot {formatUntil(timer.deadline)}</span>}
+        {total >= ASYNC_TURN_SECONDS && <span className="small muted">tot {formatUntil(timer.deadline)}</span>}
         <span className="small">
           {mine ? 'jij bent aan zet' : ''}
           {mine && others.length > 0 ? ' · ' : ''}

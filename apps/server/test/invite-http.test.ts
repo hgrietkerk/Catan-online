@@ -1,0 +1,115 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { request } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { ServerMessage } from '@catan-online/protocol';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { WebSocket } from 'ws';
+import { createApp } from '../src/app.js';
+import { createLookupLimiter } from '../src/invite.js';
+
+// Zelfde linkvoorbeeld-tags als in apps/web/index.html.
+const INDEX = `<!doctype html><html><head><title>Eiland — voor supermannen</title>
+    <meta name="description" content="Bouw, ruil en koloniseer." />
+    <meta property="og:title" content="Eiland — voor supermannen" />
+    <meta property="og:description" content="Bouw, ruil en koloniseer." />
+    <meta property="og:image" content="/og-image.jpg" />
+    <!-- /linkvoorbeeld -->
+</head><body></body></html>`;
+
+let app: ReturnType<typeof createApp>;
+let port: number;
+
+beforeAll(async () => {
+  const web = mkdtempSync(join(tmpdir(), 'eiland-uitnodiging-'));
+  writeFileSync(join(web, 'index.html'), INDEX);
+  app = createApp({ webDist: web, heartbeatMs: 60_000 });
+  await new Promise<void>((resolve) => app.server.listen(0, '127.0.0.1', resolve));
+  port = (app.server.address() as AddressInfo).port;
+});
+
+afterAll(() => app.close());
+
+function get(path: string, headers: Record<string, string> = {}) {
+  return new Promise<{ status: number; body: string; headers: Record<string, unknown> }>((resolve, reject) => {
+    const req = request({ host: '127.0.0.1', port, path, headers }, (res) => {
+      let body = '';
+      res.on('data', (c) => (body += c));
+      res.on('end', () => resolve({ status: res.statusCode!, body, headers: res.headers }));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+/** Maakt via de WebSocket een kamer met deze host en instellingen; geeft de code. */
+async function createRoom(host: string, settings: Record<string, unknown>): Promise<string> {
+  const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+  const messages: ServerMessage[] = [];
+  ws.on('message', (d) => messages.push(JSON.parse(d.toString())));
+  await new Promise((r) => ws.once('open', r));
+  ws.send(JSON.stringify({ type: 'create', name: host }));
+  const wait = async (pred: (m: ServerMessage) => boolean) => {
+    for (let i = 0; i < 100 && !messages.some(pred); i++) await new Promise((r) => setTimeout(r, 20));
+    return messages.find(pred)!;
+  };
+  const welcome = (await wait((m) => m.type === 'welcome')) as Extract<ServerMessage, { type: 'welcome' }>;
+  ws.send(JSON.stringify({ type: 'settings', settings }));
+  await wait((m) => m.type === 'room' && m.room.settings.playerCount === settings.playerCount);
+  return welcome.code;
+}
+
+describe('uitnodiging via http', () => {
+  it('samenvatting van een kamer als JSON', async () => {
+    const code = await createRoom('Hans Guido', { playerCount: 4, turnSeconds: 86400, chatFilter: false });
+    const res = await get(`/api/kamer/${code.toLowerCase()}`);
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(JSON.parse(res.body)).toMatchObject({
+      code,
+      status: 'lobby',
+      host: 'Hans Guido',
+      players: [{ name: 'Hans Guido', bot: false }],
+      settings: { playerCount: 4, turnSeconds: 86400, chatFilter: false },
+    });
+    expect((await get('/api/kamer/ZZZZZ')).status).toBe(404);
+    expect((await get('/api/kamer/%E0%A4%A')).status).toBe(404); // rare invoer: geen crash
+  });
+
+  it('linkvoorbeeld voor WhatsApp: titel en beschrijving per kamer, volledige URLs', async () => {
+    const code = await createRoom('Hans Guido', { playerCount: 4, turnSeconds: 86400, chatFilter: false });
+    const res = await get(`/?kamer=${code}`, { host: 'eiland.example.com', 'x-forwarded-proto': 'https' });
+    expect(res.body).toContain('<meta property="og:title" content="Hans Guido nodigt je uit voor een rondje Eiland" />');
+    expect(res.body).toContain(
+      '<meta property="og:description" content="4 spelers · 24 uur per zet (op je gemak) · chat zonder filter (18+). Tik op de link om mee te doen." />',
+    );
+    expect(res.body).toContain('<meta property="og:image" content="https://eiland.example.com/og-image.jpg" />');
+    expect(res.body).toContain(`<meta property="og:url" content="https://eiland.example.com/?kamer=${code}" />`);
+    expect(res.headers['cache-control']).toBe('no-cache');
+
+    // Zonder (bestaande) kamer: het standaardvoorbeeld.
+    const plain = await get('/?kamer=ZZZZZ', { host: 'eiland.example.com' });
+    expect(plain.body).toContain('<meta property="og:title" content="Eiland — voor supermannen" />');
+    expect(plain.body).toContain('content="http://eiland.example.com/og-image.jpg"');
+  });
+
+  it('namen worden veilig in de HTML gezet', async () => {
+    const code = await createRoom('"><script>x', { playerCount: 3 });
+    const res = await get(`/?kamer=${code}`);
+    expect(res.body).not.toContain('<script>x');
+    expect(res.body).toContain('content="&quot;&gt;&lt;script&gt;x nodigt je uit voor een rondje Eiland"');
+  });
+});
+
+describe('limiet op kamersamenvattingen', () => {
+  it('hooguit een handvol per IP-adres achter elkaar, daarna langzaam weer aangevuld', () => {
+    const time = { now: 0 };
+    const allow = createLookupLimiter({ burst: 3, perSecond: 0.5, now: () => time.now });
+    expect([allow('a'), allow('a'), allow('a'), allow('a')]).toEqual([true, true, true, false]);
+    expect(allow('b')).toBe(true); // ander adres
+    time.now += 2000;
+    expect(allow('a')).toBe(true);
+    expect(allow('a')).toBe(false);
+  });
+});

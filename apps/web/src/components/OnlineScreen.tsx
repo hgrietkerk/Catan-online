@@ -1,12 +1,11 @@
 import type { Action, PlayerId, PlayerView } from '@catan-online/engine';
 import {
-  ASYNC_TURN_SECONDS,
   BOT_LEVEL_OPTIONS,
   BOT_SPEED_OPTIONS,
+  inviteTitle,
   isAsyncGame,
   MAX_PLAYERS,
   MIN_PLAYERS,
-  TURN_SECONDS_OPTIONS,
   type BotLevelSetting,
   type BotSpeedSetting,
   type RoomInfo,
@@ -23,6 +22,7 @@ import type { Responder } from './ActionPanel';
 import { Chat } from './Chat';
 import { HouseRules } from './HouseRules';
 import { StartBackdrop } from './StartBackdrop';
+import { formatTurnTime, TurnTimePicker } from './TurnTimePicker';
 import { GameTable } from './GameTable';
 import { PlayerDot } from './Panels';
 import type { SocialProps } from './SocialLayer';
@@ -154,11 +154,7 @@ const BOT_LEVEL_HELP: Record<BotLevelSetting, string> = {
     'Ultra-bots spelen om te winnen: sterke openingen, steden, ridders en de langste route. Ze ruilen alleen als het hen helpt en helpen nooit wie bijna wint.',
 };
 
-function formatSeconds(t: number | null): string {
-  if (t === null) return 'Geen limiet';
-  if (t >= 3600) return `${t / 3600} uur per zet`;
-  return t % 60 === 0 ? `${t / 60} min` : `${t} seconden`;
-}
+const PLAYER_COUNT_OPTIONS = Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => MIN_PLAYERS + i);
 
 function Centered({ children }: { children: ReactNode }) {
   return (
@@ -203,7 +199,11 @@ function Lobby({ snapshot, room, client, call, push, onLeave }: ScreenProps) {
   const [copied, setCopied] = useState(false);
   const link = inviteLink(room.code);
   const me = room.players.find((p) => p.id === room.you);
+  const host = room.players.find((p) => p.isHost);
   const canStart = me?.isHost && room.players.length >= MIN_PLAYERS;
+  const target = room.settings.playerCount;
+  const capacity = target ?? MAX_PLAYERS;
+  const missing = target === null ? 0 : Math.max(0, target - room.players.length);
 
   return (
     <div className="start">
@@ -230,15 +230,46 @@ function Lobby({ snapshot, room, client, call, push, onLeave }: ScreenProps) {
           <p className="muted small">
             Of laat ze de code <strong className="code">{room.code}</strong> invullen.
           </p>
-          <a className="button whatsapp" href={whatsappLink(`Doe je mee met Eiland? ${link}`)} target="_blank" rel="noopener noreferrer">
+          <a
+            className="button whatsapp"
+            href={whatsappLink(`${inviteTitle(host?.name ?? me?.name ?? 'Iemand')}! ${link}`)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             📲 Uitnodigen via WhatsApp
           </a>
         </div>
 
         <div className="group">
           <h3>
-            Spelers ({room.players.length}/{MAX_PLAYERS})
+            Spelers ({room.players.length}/{capacity})
           </h3>
+          <label className="field-inline">
+            Aantal spelers
+            {me?.isHost ? (
+              <select
+                aria-label="Aantal spelers"
+                value={target ?? ''}
+                onChange={(e) => client.updateSettings({ playerCount: e.target.value === '' ? null : Number(e.target.value) })}
+              >
+                <option value="">Ik start zelf</option>
+                {PLAYER_COUNT_OPTIONS.map((n) => (
+                  <option key={n} value={n} disabled={n < room.players.length}>
+                    {n} spelers
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <strong>{target === null ? `${MIN_PLAYERS} tot ${MAX_PLAYERS}` : target}</strong>
+            )}
+          </label>
+          <p className="muted small">
+            {target === null
+              ? `${host?.name ?? 'De host'} start het spel zodra iedereen er is (${MIN_PLAYERS} tot ${MAX_PLAYERS} spelers).`
+              : missing > 0
+                ? `Het spel begint vanzelf zodra er ${target} spelers zijn (bots tellen mee): nog ${missing} ${missing === 1 ? 'speler' : 'spelers'}. ${host?.name ?? 'De host'} kan ook eerder starten.`
+                : `Alle ${target} plekken zijn bezet.`}
+          </p>
           {room.players.length >= 5 && (
             <p className="hint small">
               Met {room.players.length} spelers: een groter eiland (30 tegels, 2 woestijnen, 11 havens), meer kaarten en
@@ -269,7 +300,7 @@ function Lobby({ snapshot, room, client, call, push, onLeave }: ScreenProps) {
               </li>
             ))}
           </ul>
-          {me?.isHost && room.players.length < MAX_PLAYERS && (
+          {me?.isHost && room.players.length < capacity && (
             <button type="button" onClick={() => client.addBot()}>
               + Bot toevoegen
             </button>
@@ -325,41 +356,28 @@ function Lobby({ snapshot, room, client, call, push, onLeave }: ScreenProps) {
 
         <div className="group">
           <h3>Tijd per beurt</h3>
-          {me?.isHost ? (
-            <select
-              aria-label="Tijd per beurt"
-              value={room.settings.turnSeconds ?? ''}
-              onChange={(e) => client.updateSettings({ turnSeconds: e.target.value === '' ? null : Number(e.target.value) })}
-            >
-              <optgroup label="Samen online">
-                {TURN_SECONDS_OPTIONS.filter((t) => (t ?? 0) < ASYNC_TURN_SECONDS).map((t) => (
-                  <option key={t ?? 'geen'} value={t ?? ''}>
-                    {formatSeconds(t)}
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label="Op je gemak (offline)">
-                {TURN_SECONDS_OPTIONS.filter((t) => (t ?? 0) >= ASYNC_TURN_SECONDS).map((t) => (
-                  <option key={t ?? 'geen'} value={t ?? ''}>
-                    {formatSeconds(t)}
-                  </option>
-                ))}
-              </optgroup>
-            </select>
-          ) : (
-            <p>{formatSeconds(room.settings.turnSeconds)}</p>
-          )}
-          {isAsyncGame(room.settings) ? (
+          <TurnTimePicker
+            value={room.settings.turnSeconds}
+            editable={!!me?.isHost}
+            onChange={(turnSeconds) => client.updateSettings({ turnSeconds })}
+          />
+          {room.settings.turnSeconds === null ? (
+            <p className="muted small">
+              Iedereen neemt de tijd die hij of zij nodig heeft. Wie 30 seconden de verbinding kwijt is, wordt door een bot
+              vervangen tot hij of zij terug is.
+            </p>
+          ) : isAsyncGame(room.settings) ? (
             <p className="muted small">
               <strong>Op je gemak:</strong> iedereen doet zijn zet wanneer het uitkomt, binnen{' '}
-              {formatSeconds(room.settings.turnSeconds).replace(' per zet', '')}. Je kunt Eiland gewoon sluiten; het spel loopt door
-              en wie aan de beurt is krijgt een seintje. Er is geen bouwronde. Wie twee keer de tijd laat verlopen, krijgt een bot als
-              invaller (tot hij of zij weer zelf speelt).
+              {formatTurnTime(room.settings.turnSeconds)}. Je kunt Eiland gewoon sluiten; het spel loopt door en wie aan de beurt
+              is krijgt een seintje. Is de tijd om, dan doet een bot die zet voor je; na twee keer neemt de bot het over tot je
+              zelf weer speelt. Er is geen bouwronde.
             </p>
           ) : (
             <p className="muted small">
-              Is de tijd op, dan doet de server een standaardzet (bijv. beurt beëindigen). Wie twee keer de tijd laat
-              verlopen of de verbinding verliest, wordt tijdelijk door een bot vervangen.
+              <strong>Samen online:</strong> is de tijd om, dan doet een bot een zet voor je (bijv. dobbelen of de beurt
+              beëindigen). Wie twee keer de tijd laat verlopen of 30 seconden de verbinding kwijt is, wordt door een bot vervangen
+              tot hij of zij terug is. Vanaf 10 minuten per beurt speel je op je gemak.
             </p>
           )}
         </div>
@@ -408,7 +426,11 @@ function Lobby({ snapshot, room, client, call, push, onLeave }: ScreenProps) {
             {canStart ? 'Start het spel' : `Wachten op spelers (minimaal ${MIN_PLAYERS})`}
           </button>
         ) : (
-          <p className="hint">Wachten tot de host het spel start…</p>
+          <p className="hint">
+            {missing > 0
+              ? `Wachten op nog ${missing} ${missing === 1 ? 'speler' : 'spelers'} (of tot ${host?.name ?? 'de host'} het spel start)…`
+              : `Wachten tot ${host?.name ?? 'de host'} het spel start…`}
+          </p>
         )}
 
         <CallPanel call={call} room={room} colors={false} />
@@ -531,7 +553,7 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause }: Sc
       subtitle={
         <>
           Kamer <strong className="code">{room.code}</strong> · {view.turn === 0 ? 'opbouwronde' : `beurt ${view.turn}`}
-          {async && ` · op je gemak (${formatSeconds(room.settings.turnSeconds)})`}
+          {async && ` · op je gemak (${formatTurnTime(room.settings.turnSeconds)} per zet)`}
           {room.spectators > 0 && ` · ${room.spectators} kijker${room.spectators === 1 ? '' : 's'}`}
         </>
       }

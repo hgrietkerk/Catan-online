@@ -3,7 +3,8 @@
 Browserversie met twee speelwijzen:
 
 - **Online spelen** (fase 3): kamer maken, uitnodigingslink delen, lobby met chat, en spelen tegen elkaar via de [spelserver](../server). Na herladen of een weggevallen verbinding ga je automatisch verder. Het tabblad toont "● Jij bent aan zet" als je iets moet doen.
-- **Op je gemak** (offline spelen): elke speler heeft tot 24 uur per zet, je kunt Eiland gewoon sluiten en wie aan de beurt is krijgt een seintje (zie [hieronder](#op-je-gemak-offline-spelen)).
+- **Uitnodigen** (online): de host kiest het aantal spelers en de andere instellingen en stuurt de link, bijvoorbeeld via "📲 Uitnodigen via WhatsApp". In WhatsApp verschijnt dan een kaart met een plaatje van het eiland, "Hans nodigt je uit voor een rondje Eiland" en de instellingen in één regel. Wie de link opent, krijgt een **welkomstscherm** met wie uitnodigt, hoe het spel is ingesteld (aantal spelers, tijd per zet, chat, huisregels) en wie er al zijn, en meldt zich aan met zijn of haar naam. Heeft de host een aantal spelers gekozen, dan **begint het spel vanzelf** zodra dat aantal er is (bots tellen mee); de host kan ook eerder starten. Is het spel al begonnen, dan kun je meekijken.
+- **Op je gemak** (offline spelen): de host kiest de tijd per beurt zelf, van 1 minuut tot 24 uur. Vanaf 10 minuten kun je Eiland gewoon sluiten en krijgt wie aan de beurt is een seintje (zie [hieronder](#op-je-gemak-offline-spelen)).
 - **Aan één scherm** (hot seat, fase 2): 3 tot 6 spelers om de beurt op hetzelfde apparaat.
 - **5–6 spelers** (online en hot seat): groter eiland (30 tegels), zes spelerskleuren, en na elke beurt een **bouwronde**: wie iets kan bouwen, krijgt de bouwknoppen en "Klaar met bouwen". Rond het bord zitten de anderen links, tegenover (meerdere) en rechts; op mobiel als strook over twee rijen.
 
@@ -65,7 +66,7 @@ npm run dev          # spelserver + Vite op http://localhost:5173 (/ws gaat via 
 
 Voor spellen die over dagen lopen, zoals een potje met familie of vrienden die niet tegelijk online zijn.
 
-- **Kiezen in de lobby**: onder "Tijd per beurt" staan twee groepen. *Samen online*: geen limiet of 1 tot 3 minuten. *Op je gemak (offline)*: 1, 4, 12 of 24 uur per zet. Bovenaan het spel staat dan "op je gemak (24 uur per zet)", en de klok toont de resterende tijd en tot wanneer ("23 u 59 m · tot do 23:16").
+- **Kiezen in de lobby** (`src/components/TurnTimePicker.tsx`): de host kiest de tijd per beurt met een schuif van 1 minuut tot 24 uur (in stappen: 1, 1½, 2, 3, 4, 5, 7, 10, 15, 20, 30 en 45 minuten, 1, 1½, 2, 3, 4, 6, 8, 12, 16, 20 en 24 uur), of vult de tijd precies in uren en minuten in. "Geen tijdslimiet" kan ook. Is de tijd om, dan doet een bot een zet voor je; na twee keer neemt de bot het over tot je terug bent. Een label laat zien wat het wordt: onder 10 minuten *Samen online*, vanaf 10 minuten *Op je gemak*. Bovenaan het spel staat dan bijvoorbeeld "op je gemak (24 uur per zet)", en de klok toont de resterende tijd en tot wanneer ("23 u 59 m · tot do 23:16").
 - **Wat er anders gaat**: het spel loopt door als niemand online is. Wie het venster sluit, krijgt géén bot als invaller. Pas wie twee keer de tijd laat verlopen, wordt vervangen tot hij of zij zelf weer een zet doet. Er is geen bouwronde, want die zou na elke beurt op iedereen wachten.
 - **Seintjes** (pushmeldingen, gratis): met "Seintjes aanzetten" (in de lobby en in de zijbalk) krijg je een melding op je telefoon of computer zodra jij iets moet doen. Dat geldt voor je beurt, de opbouw, afleggen bij een 7, een ruilvoorstel aan jou en de uitslag. Je krijgt hooguit één melding per beurt, alleen als je Eiland niet open hebt. Tik op de melding en je zit weer in de kamer.
   - **Android, Windows, Mac en Linux** (Chrome, Edge, Firefox, Safari): werkt direct in de browser.
@@ -95,6 +96,7 @@ Voor spellen die over dagen lopen, zoals een potje met familie of vrienden die n
 | `src/components/SocialLayer.tsx` | Reacties, snelle zinnen, tekstballonnen en de banner voor grote momenten |
 | `src/online/session.ts` | Naam, plekken per kamer (meerdere spellen) en voorkeuren in `localStorage` |
 | `src/online/push.ts`, `usePush.ts` | Seintjes: service worker registreren, aan- en afmelden bij de pushdienst, status per browser |
+| `src/components/InviteScreen.tsx` | Welkomstscherm voor wie een uitnodigingslink opent (haalt `/api/kamer/CODE` op) |
 | `src/components/NotifyPanel.tsx` | Paneel "Seintje als je aan de beurt bent" en WhatsApp-links |
 | `public/sw.js`, `public/manifest.webmanifest` | Service worker (toont seintjes, opent de kamer) en manifest voor "Zet op beginscherm" |
 | `src/online/call.ts`, `useCall.ts`, `src/components/CallPanel.tsx` | Spraak en video (WebRTC): verbindingen, camera, praat-indicator en het paneel |
