@@ -85,7 +85,7 @@ Voor spellen die over dagen lopen, zoals een potje met familie of vrienden die n
   - **Android, Windows, Mac en Linux** (Chrome, Edge, Firefox, Safari): werkt direct in de browser.
   - **iPhone en iPad** (iOS 16.4 of nieuwer): eerst in Safari via Delen → **Zet op beginscherm**, dan Eiland vanaf het beginscherm openen en daar seintjes aanzetten.
   - In een privé- of incognitovenster kan het niet.
-- **Seintje via WhatsApp**: wacht het spel op iemand die niet online is, dan staat er een knop "📲 Seintje aan {naam} via WhatsApp". Die opent WhatsApp met een kant-en-klaar bericht en de link naar de kamer; jij kiest zelf naar wie. In de lobby staat "📲 Uitnodigen via WhatsApp".
+- **Seintje via WhatsApp**: wacht het spel op iemand die niet online is, dan staat er een knop "📲 Seintje aan {naam} via WhatsApp". Die opent WhatsApp met een kant-en-klaar bericht en de link naar de kamer; jij kiest zelf naar wie. De link krijgt `&beurt=<plek>` (`turnLink` in `src/online/session.ts`), zodat WhatsApp er "Hermen, je bent aan zet in Eiland" bij zet in plaats van de uitnodiging. Na het openen werkt hij als de gewone kamerlink en verdwijnt `&beurt` uit de adresbalk. In de lobby staat "📲 Uitnodigen via WhatsApp".
 - **Meerdere spellen tegelijk**: de browser onthoudt per kamer je plek (de laatste 8). Op het beginscherm staat dan "Verder spelen" met een knop per kamer.
 - **Bewaard**: een kamer op je gemak blijft 21 dagen bewaard nadat de laatste speler wegging (met Postgres ook na een herstart van de server, inclusief de deadline van de lopende beurt).
 

@@ -12,7 +12,7 @@ Uitrollen: zie [docs/deploy-railway.md](../../docs/deploy-railway.md).
 
 - **Kamers** hebben een code van 5 tekens zonder verwarrende letters (`K7M2P`). De maker is host; 2–6 spelers (vanaf 5 een groter bord met bouwronde); de host start. Bij de start worden de beurtvolgorde en een geheime seed willekeurig gekozen (`node:crypto`).
 - **Aantal spelers en vanzelf starten**: de host kan een aantal spelers kiezen (`playerCount`, 2–6; standaard "ik start zelf"). Dan passen er niet meer spelers in de kamer, en zodra een nieuwe speler of bot het aantal volmaakt, start het spel vanzelf. Na "nog een potje" of het wijzigen van de instellingen gebeurt dat niet; dan start de host zelf.
-- **Uitnodiging**: `GET /api/kamer/CODE` geeft een openbare samenvatting (host, spelers, instellingen, status) voor het welkomstscherm. Bij `/?kamer=CODE` vult de server het linkvoorbeeld in `index.html` in (`og:title` "Hans nodigt je uit voor een rondje Eiland", `og:description` met de instellingen, `og:image` en `og:url` als volledige URL), zodat WhatsApp, Signal, iMessage en Telegram een kaart met die tekst tonen. Beide zijn beperkt tot 30 opvragingen achter elkaar per IP-adres (daarna één per 2 seconden), zodat niemand alle kamercodes kan aflopen.
+- **Uitnodiging**: `GET /api/kamer/CODE` geeft een openbare samenvatting (host, spelers, instellingen, status) voor het welkomstscherm. Bij `/?kamer=CODE` vult de server het linkvoorbeeld in `index.html` in (`og:title` "Hans nodigt je uit voor een rondje Eiland", `og:description` met de instellingen, `og:image` en `og:url` als volledige URL), zodat WhatsApp, Signal, iMessage en Telegram een kaart met die tekst tonen. Een seintje aan wie aan zet is gebruikt `/?kamer=CODE&beurt=PLEK`: in een lopend spel wordt de titel dan "Hermen, je bent aan zet in Eiland" en de beschrijving "Kamer CODE: het spel wacht op jou." (de naam komt uit de kamer, niet uit de link; bij een bot, onbekende plek of een kamer in de wachtkamer blijft het de uitnodiging). Beide zijn beperkt tot 30 opvragingen achter elkaar per IP-adres (daarna één per 2 seconden), zodat niemand alle kamercodes kan aflopen.
 - **Elke actie** gaat door `applyAction` van de engine. De server stuurt daarna iedere ontvanger zijn eigen `viewFor`-weergave, zijn eigen `legalActions` en de gefilterde events (`eventsFor`). Handen, ontwikkelingskaarten, de kaartenstapel en de RNG verlaten de server nooit.
 - **Sessies**: bij binnenkomst krijg je een willekeurig token (192 bits). Na herladen of een weggevallen verbinding hervat de browser automatisch met `resume`. Opent iemand dezelfde plek in een tweede venster, dan wordt het eerste gesloten.
 - **Toeschouwers**: wie met de link binnenkomt nadat het spel begonnen is, kijkt mee zonder handen te zien.
@@ -45,7 +45,7 @@ Uitrollen: zie [docs/deploy-railway.md](../../docs/deploy-railway.md).
 | `src/push.ts` | Seintjes via Web Push: VAPID-sleutels, versturen, verlopen abonnementen herkennen |
 | `src/sockets.ts` | WebSocket-koppeling, rate limiting, `Origin`-controle, hartslag |
 | `src/static.ts` | Statische bestanden en SPA-fallback |
-| `src/invite.ts` | Linkvoorbeeld van een uitnodiging (Open Graph in `index.html`) en de limiet per IP-adres |
+| `src/invite.ts` | Linkvoorbeeld van een uitnodiging of seintje (Open Graph in `index.html`) en de limiet per IP-adres |
 
 ## Ontwikkelen
 

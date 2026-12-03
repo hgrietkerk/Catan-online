@@ -307,6 +307,23 @@ export function inviteTitle(host: string): string {
   return `${host} nodigt je uit voor een rondje Eiland`;
 }
 
+/**
+ * Seintje via WhatsApp aan wie aan zet is: de link krijgt `&beurt=<plek>` (een nummer, geen naam,
+ * zodat niemand eigen tekst in het voorbeeld kan zetten). Het linkvoorbeeld wordt dan
+ * "Hermen, je bent aan zet in Eiland" in plaats van de uitnodiging.
+ */
+export const TURN_PARAM = 'beurt';
+
+/** Kop van een seintje: "Hermen, je bent aan zet in Eiland". */
+export function turnNudgeTitle(name: string): string {
+  return `${name}, je bent aan zet in Eiland`;
+}
+
+/** Beschrijving bij een seintje. */
+export function turnNudgeDescription(code: string): string {
+  return `Kamer ${code}: het spel wacht op jou. Tik op de link om verder te spelen.`;
+}
+
 /** De instellingen in één regel, voor het voorbeeld van de link in WhatsApp en andere apps. */
 export function inviteDescription(preview: Pick<RoomPreview, 'status' | 'settings'>): string {
   const { settings } = preview;

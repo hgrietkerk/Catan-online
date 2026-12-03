@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { encode } from 'uqr';
 import { LeaveDialog } from '../src/components/LeaveDialog';
 import { OtherDeviceDialog, QrCode } from '../src/components/OtherDevice';
-import { clearSeatFromUrl, seatFromUrl, seatLink } from '../src/online/session';
+import { clearSeatFromUrl, clearTurnFromUrl, roomFromUrl, seatFromUrl, seatLink, turnLink } from '../src/online/session';
 
 const noop = () => {};
 const TOKEN = 'abcdefghijklmnop_QRST-123';
@@ -88,5 +88,19 @@ describe('verder op je telefoon', () => {
     expect(withDevice).toContain('Verder op je telefoon');
     const without = renderToStaticMarkup(<LeaveDialog async={false} isHost={false} hostName="Hans" others={['Hans']} onPause={noop} onEnd={noop} onClose={noop} />);
     expect(without).not.toContain('Verder op je telefoon');
+  });
+});
+
+describe('seintje via WhatsApp', () => {
+  it('eigen link per speler (voor het linkvoorbeeld), die na het openen gewoon de kamer is', () => {
+    fakeAddressBar('https://eiland.example/?kamer=D8J4B');
+    expect(turnLink('D8J4B', 2)).toBe('https://eiland.example/?kamer=D8J4B&beurt=2');
+
+    const location = fakeAddressBar('https://eiland.example/?kamer=D8J4B&beurt=2');
+    expect(roomFromUrl()).toBe('D8J4B');
+    clearTurnFromUrl();
+    expect(location.search).toBe('?kamer=D8J4B');
+    clearTurnFromUrl(); // niets meer te doen
+    expect(location.search).toBe('?kamer=D8J4B');
   });
 });

@@ -1,4 +1,5 @@
 /** Kleine helpers rond `localStorage`; alles is optioneel (privévenster, geblokkeerde opslag). */
+import { TURN_PARAM } from '@catan-online/protocol';
 
 const SESSION_KEY = 'eiland.online.session';
 const SESSIONS_KEY = 'eiland.online.sessions';
@@ -111,4 +112,22 @@ export function inviteLink(code: string): string {
   const url = new URL(location.origin + location.pathname);
   url.searchParams.set('kamer', code);
   return url.toString();
+}
+
+/**
+ * Link voor een seintje aan wie aan zet is (`?kamer=ABCDE&beurt=2`). Opent als de gewone kamerlink,
+ * maar WhatsApp toont dan "Hermen, je bent aan zet in Eiland" in plaats van de uitnodiging.
+ */
+export function turnLink(code: string, player: number): string {
+  const url = new URL(inviteLink(code));
+  url.searchParams.set(TURN_PARAM, String(player));
+  return url.toString();
+}
+
+/** `&beurt=…` is alleen voor het linkvoorbeeld: na het openen uit de adresbalk halen, zodat hij niet verder gedeeld wordt. */
+export function clearTurnFromUrl() {
+  const url = new URL(location.href);
+  if (!url.searchParams.has(TURN_PARAM)) return;
+  url.searchParams.delete(TURN_PARAM);
+  history.replaceState(null, '', url);
 }
