@@ -414,7 +414,7 @@ export function GameTable(props: GameTableProps) {
             <div className="notices">
               {props.banner}
               {props.timer && props.turnSeconds && view.phase !== 'gameOver' && (
-                <ClockNotes timer={props.timer} me={me} total={props.turnSeconds} names={names} />
+                <ClockNotes timer={props.timer} me={me} total={props.turnSeconds} names={names} actor={status.actor} />
               )}
             </div>
           )}
@@ -621,7 +621,7 @@ function TurnBar({
         <span className="tb-title">{status.title}</span>
         {status.detail && <span className="tb-detail">{status.detail}</span>}
       </span>
-      {timer && turnSeconds && <TurnClock timer={timer} me={me} total={turnSeconds} />}
+      {timer && turnSeconds && <TurnClock timer={timer} me={me} total={turnSeconds} actor={status.actor} />}
       {onPrimary && status.primary && (
         <button type="button" className="primary tb-action" onClick={onPrimary} aria-label={status.primary.label}>
           {status.primary.short}
