@@ -5,11 +5,21 @@ import { OnlineScreen } from './components/OnlineScreen';
 import { StartScreen } from './components/StartScreen';
 import { clearSavedGame, loadSavedGame, newHotseatGame, type HotseatGame } from './game/useHotseatGame';
 import type { Intent } from './online/client';
-import { clearSeatFromUrl, clearTurnFromUrl, loadSessions, roomFromUrl, seatFromUrl, sessionFor, setRoomInUrl } from './online/session';
+import {
+  clearSeatFromUrl,
+  clearTurnFromUrl,
+  loadSessions,
+  roomFromUrl,
+  seatFromUrl,
+  sessionFor,
+  setRoomInUrl,
+  turnFromUrl,
+} from './online/session';
 
 type Screen =
   | { kind: 'start'; message?: string }
-  | { kind: 'invite'; code: string }
+  /** `player`: uit een seintje (`&beurt=…`), staat klaar bij "Speel je al mee?". */
+  | { kind: 'invite'; code: string; player?: number | null }
   | { kind: 'hotseat'; game: HotseatGame }
   | { kind: 'online'; intent: Intent };
 
@@ -19,6 +29,7 @@ type Screen =
  * (persoonlijke link van een ander apparaat) hervat je op die plek.
  */
 function initialScreen(): Screen {
+  const player = turnFromUrl();
   clearTurnFromUrl();
   // Persoonlijke link van een ander apparaat: daar verder spelen op dezelfde plek.
   const seat = seatFromUrl();
@@ -30,7 +41,14 @@ function initialScreen(): Screen {
   if (!code) return { kind: 'start' };
   const session = sessionFor(code);
   if (session) return { kind: 'online', intent: { kind: 'resume', code: session.code, token: session.token } };
-  return { kind: 'invite', code };
+  return { kind: 'invite', code, player };
+}
+
+/** Naar een kamer met deze code: met een bewaarde sessie hervatten, anders het welkomstscherm. */
+function roomScreen(code: string): Screen {
+  setRoomInUrl(code);
+  const session = sessionFor(code);
+  return session ? { kind: 'online', intent: { kind: 'resume', code, token: session.token } } : { kind: 'invite', code };
 }
 
 export function App() {
@@ -57,6 +75,7 @@ export function App() {
             if (saved) go({ kind: 'hotseat', game: saved });
           }}
           onOnline={(intent) => go({ kind: 'online', intent })}
+          onInvite={(code) => go(roomScreen(code))}
         />
       );
     case 'invite':
@@ -64,7 +83,9 @@ export function App() {
         <InviteScreen
           key={key}
           code={screen.code}
-          onJoin={(name) => go({ kind: 'online', intent: { kind: 'join', code: screen.code, name } })}
+          player={screen.player}
+          onJoin={(name, pin) => go({ kind: 'online', intent: { kind: 'join', code: screen.code, name, pin } })}
+          onResume={(token) => go({ kind: 'online', intent: { kind: 'resume', code: screen.code, token } })}
           onHome={() => {
             setRoomInUrl(null);
             go({ kind: 'start' });

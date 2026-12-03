@@ -1,8 +1,9 @@
-import { cleanName, isAsyncGame, MAX_NAME_LENGTH, MAX_PLAYERS, type RoomPreview } from '@catan-online/protocol';
+import { cleanName, cleanPin, isAsyncGame, MAX_NAME_LENGTH, MAX_PLAYERS, type RoomPreview } from '@catan-online/protocol';
 import { useEffect, useState } from 'react';
 import { settingPills } from '../game/settings';
-import { loadName, saveName } from '../online/session';
+import { loadName, loadPin, saveName, savePin } from '../online/session';
 import { GuideButton } from './Guide';
+import { ClaimSeat, PIN_HINT, PinInput } from './Pin';
 import { Pregame } from './StartScreen';
 
 type Loaded = { kind: 'loading' } | { kind: 'found'; preview: RoomPreview } | { kind: 'missing' } | { kind: 'error' };
@@ -22,38 +23,57 @@ async function fetchPreview(code: string): Promise<Loaded> {
 
 interface Props {
   code: string;
-  /** Meedoen (in de lobby) of meekijken (spel al begonnen). */
-  onJoin: (name: string) => void;
+  /** Uit een seintje (`&beurt=…`): deze speler staat al klaar bij "Speel je al mee?". */
+  player?: number | null;
+  /** Meedoen met een pincode (in de lobby) of meekijken (spel al begonnen, zonder pincode). */
+  onJoin: (name: string, pin?: string) => void;
+  /** Je plek teruggenomen met naam en pincode: daar verder spelen. */
+  onResume: (token: string) => void;
   onHome: () => void;
+  /** Al geladen (voor tests). */
+  initial?: RoomPreview;
 }
 
 /**
  * Welkomstscherm voor wie een uitnodigingslink opent: wie je uitnodigt, hoe
  * het spel is ingesteld en wie er al zijn; je meldt je aan met je naam.
  */
-export function InviteScreen({ code, onJoin, onHome }: Props) {
-  const [loaded, setLoaded] = useState<Loaded>({ kind: 'loading' });
+export function InviteScreen({ code, player = null, onJoin, onResume, onHome, initial }: Props) {
+  const [loaded, setLoaded] = useState<Loaded>(initial ? { kind: 'found', preview: initial } : { kind: 'loading' });
   const [name, setName] = useState(loadName);
+  const [pin, setPin] = useState(loadPin);
+  const [tried, setTried] = useState(false);
+  const [claiming, setClaiming] = useState(player !== null);
   const validName = cleanName(name);
+  const validPin = cleanPin(pin);
 
   useEffect(() => {
+    if (initial) return;
     let cancelled = false;
     void fetchPreview(code).then((result) => !cancelled && setLoaded(result));
     return () => {
       cancelled = true;
     };
-  }, [code]);
-
-  const join = () => {
-    if (!validName) return;
-    saveName(validName);
-    onJoin(validName);
-  };
+  }, [code, initial]);
 
   const preview = loaded.kind === 'found' ? loaded.preview : null;
   const target = preview?.settings.playerCount ?? MAX_PLAYERS;
   const full = preview?.status === 'lobby' && preview.players.length >= target;
   const canJoin = loaded.kind === 'error' || (preview !== null && preview.status !== 'finished' && !full);
+  // Meekijken kan zonder pincode; meedoen niet.
+  const watching = preview !== null && preview.status !== 'lobby';
+  const humans = preview?.players.filter((p) => !p.bot).length ?? 0;
+  // Spel begonnen of afgelopen: eerst "Speel je al mee?". In de wachtkamer op verzoek (of vanuit een seintje).
+  const showClaim = preview !== null && humans > 0 && (preview.status !== 'lobby' || claiming);
+
+  const join = () => {
+    setTried(true);
+    if (!validName || (!watching && !validPin)) return;
+    saveName(validName);
+    if (watching) return onJoin(validName);
+    savePin(validPin!);
+    onJoin(validName, validPin!);
+  };
 
   return (
     <Pregame small>
@@ -82,7 +102,7 @@ export function InviteScreen({ code, onJoin, onHome }: Props) {
             <h2 className="invite-lead">
               <strong>{preview.host}</strong> nodigt je uit voor een rondje Eiland.
             </h2>
-            {preview.status === 'playing' && <p className="notice">Het spel is al begonnen. Je kunt meekijken.</p>}
+            {preview.status === 'playing' && <p className="notice">Het spel is al begonnen.</p>}
             {preview.status === 'finished' && <p className="notice">Dit spel is al afgelopen.</p>}
             {preview.status === 'lobby' && (
               <>
@@ -109,6 +129,19 @@ export function InviteScreen({ code, onJoin, onHome }: Props) {
           </>
         )}
 
+        {showClaim && preview && (
+          <section className="claim-section" aria-labelledby="claim-title">
+            <h3 id="claim-title">Speel je al mee?</h3>
+            <p className="muted small">Ga hier verder op jouw plek, bijvoorbeeld als de link in een andere browser opende.</p>
+            <ClaimSeat code={code} players={preview.players} host={preview.host} initial={player} onResume={onResume} />
+          </section>
+        )}
+        {preview?.status === 'lobby' && humans > 0 && !claiming && (
+          <button type="button" className="link-button claim-toggle" onClick={() => setClaiming(true)}>
+            Al aangemeld op een ander apparaat of in een andere browser?
+          </button>
+        )}
+
         {canJoin && (
           <form
             className="join-form"
@@ -117,8 +150,9 @@ export function InviteScreen({ code, onJoin, onHome }: Props) {
               join();
             }}
           >
+            {showClaim && <p className="divider-text">{watching ? 'of kijk mee' : 'of meld je nieuw aan'}</p>}
             <label className="field">
-              {preview?.status === 'playing' ? 'Jouw naam' : 'Meld je aan met je naam'}
+              {watching ? 'Jouw naam' : 'Meld je aan met je naam'}
               <input
                 className="big-input"
                 value={name}
@@ -126,11 +160,18 @@ export function InviteScreen({ code, onJoin, onHome }: Props) {
                 onChange={(e) => setName(e.target.value)}
                 placeholder="bijv. Anna"
                 autoComplete="nickname"
-                autoFocus
+                autoFocus={!showClaim}
+                aria-invalid={tried && !validName ? true : undefined}
               />
             </label>
-            <button type="submit" className="primary big" disabled={!validName}>
-              {preview?.status === 'playing' ? 'Meekijken' : 'Meedoen'}
+            {!watching && (
+              <PinInput label="Kies een pincode" hint={PIN_HINT} value={pin} onChange={setPin} invalid={tried && !validPin} />
+            )}
+            {tried && (!validName || (!watching && !validPin)) && (
+              <p className="field-error">{!validName ? 'Vul je naam in.' : 'Kies een pincode van 4 cijfers.'}</p>
+            )}
+            <button type="submit" className={showClaim ? 'big' : 'primary big'}>
+              {watching ? 'Meekijken' : 'Meedoen'}
             </button>
             {preview?.status === 'lobby' && (
               <p className="muted small">

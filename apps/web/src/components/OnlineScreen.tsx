@@ -22,6 +22,7 @@ import { GuideButton } from './Guide';
 import { LeaveDialog } from './LeaveDialog';
 import { NotifyPanel, whatsappLink } from './NotifyPanel';
 import { OtherDeviceDialog } from './OtherDevice';
+import { PinDialog } from './Pin';
 import { CallPanel } from './CallPanel';
 import type { Responder } from './ActionPanel';
 import { Chat } from './Chat';
@@ -263,6 +264,7 @@ function SettingRow<T extends string | number | null>({
 function Lobby({ snapshot, room, client, call, push, onLeave }: ScreenProps) {
   const [copied, setCopied] = useState(false);
   const [device, setDevice] = useState(false);
+  const [pinOpen, setPinOpen] = useState(false);
   const [more, setMore] = useState(false);
   const link = inviteLink(room.code);
   const me = room.players.find((p) => p.id === room.you);
@@ -501,12 +503,27 @@ function Lobby({ snapshot, room, client, call, push, onLeave }: ScreenProps) {
               Verder op je telefoon
             </button>
           )}
+          {me && (
+            <button type="button" onClick={() => setPinOpen(true)}>
+              {me.pin ? 'Pincode' : 'Pincode instellen'}
+            </button>
+          )}
           <button type="button" onClick={onLeave}>
             Kamer verlaten
           </button>
         </nav>
         {device && snapshot.token && me && (
           <OtherDeviceDialog code={room.code} token={snapshot.token} name={me.name} onClose={() => setDevice(false)} />
+        )}
+        {pinOpen && me && (
+          <PinDialog
+            room={room}
+            saved={snapshot.pinSaved}
+            issued={snapshot.issuedPin}
+            onSave={(pin) => client.setPin(pin)}
+            onIssue={(player) => client.resetPin(player)}
+            onClose={() => setPinOpen(false)}
+          />
         )}
 
         <section className="panel lobby-extra" aria-label="Chat">
@@ -523,7 +540,9 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
   const me: PlayerId | null = room.you;
   const [leaving, setLeaving] = useState(false);
   const [device, setDevice] = useState(false);
+  const [pinOpen, setPinOpen] = useState(false);
   const myName = room.players.find((p) => p.id === me)?.name ?? '';
+  const myPin = room.players.find((p) => p.id === me)?.pin ?? false;
   const canMove = snapshot.token !== null && me !== null;
   const { muted: mutedNames, toggle: toggleMutedName } = useMuted(room.code);
   const names = useMemo(() => {
@@ -644,9 +663,14 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
         }
         playersExtra={
           canMove && (
-            <button type="button" className="device-open" onClick={() => setDevice(true)}>
-              📱 Verder op je telefoon
-            </button>
+            <>
+              <button type="button" className="device-open" onClick={() => setDevice(true)}>
+                📱 Verder op je telefoon
+              </button>
+              <button type="button" className="device-open" onClick={() => setPinOpen(true)}>
+                🔑 {myPin ? 'Pincode' : 'Pincode instellen'}
+              </button>
+            </>
           )
         }
         onAroundChange={setSeatsAround}
@@ -709,6 +733,16 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
         />
       )}
       {device && canMove && <OtherDeviceDialog code={room.code} token={snapshot.token!} name={myName} onClose={() => setDevice(false)} />}
+      {pinOpen && canMove && (
+        <PinDialog
+          room={room}
+          saved={snapshot.pinSaved}
+          issued={snapshot.issuedPin}
+          onSave={(pin) => client.setPin(pin)}
+          onIssue={(player) => client.resetPin(player)}
+          onClose={() => setPinOpen(false)}
+        />
+      )}
     </>
   );
 }

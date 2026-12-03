@@ -1,5 +1,5 @@
 /** Kleine helpers rond `localStorage`; alles is optioneel (privévenster, geblokkeerde opslag). */
-import { TURN_PARAM } from '@catan-online/protocol';
+import { cleanPin, TURN_PARAM } from '@catan-online/protocol';
 
 const SESSION_KEY = 'eiland.online.session';
 const SESSIONS_KEY = 'eiland.online.sessions';
@@ -65,6 +65,11 @@ export function forgetSession(code: string | null) {
 export const loadName = () => read<string>(NAME_KEY) ?? '';
 export const saveName = (name: string) => write(NAME_KEY, name);
 
+const PIN_KEY = 'eiland.pin';
+/** Je pincode van de vorige keer (voor de volgende kamer al ingevuld, zodat je er één onthoudt). */
+export const loadPin = () => cleanPin(read<unknown>(PIN_KEY)) ?? '';
+export const savePin = (pin: string) => write(PIN_KEY, pin);
+
 const SEATS_KEY = 'eiland.seatsAroundBoard';
 /** De andere spelers (en hun camera) rondom het bord tonen; staat standaard aan. */
 export const loadSeatsAround = () => read<boolean>(SEATS_KEY) !== false;
@@ -122,6 +127,12 @@ export function turnLink(code: string, player: number): string {
   const url = new URL(inviteLink(code));
   url.searchParams.set(TURN_PARAM, String(player));
   return url.toString();
+}
+
+/** De plek uit een seintje (`&beurt=2`), of `null`: wie het seintje kreeg, staat op het welkomstscherm al klaar. */
+export function turnFromUrl(): number | null {
+  const seat = new URLSearchParams(location.search).get(TURN_PARAM);
+  return seat && /^[0-9]$/.test(seat) ? Number(seat) : null;
 }
 
 /** `&beurt=…` is alleen voor het linkvoorbeeld: na het openen uit de adresbalk halen, zodat hij niet verder gedeeld wordt. */

@@ -18,6 +18,10 @@ export interface StoredRoom {
     /** Pushabonnement (op je gemak spelen) en de laatste melding die al verstuurd is. */
     push?: PushSubscriptionData | null;
     notified?: string;
+    /** Hash van de pincode (nooit de pincode zelf) en de foute pogingen sinds de laatste goede. */
+    pin?: string;
+    pinFails?: number;
+    pinLastFail?: number;
   }[];
   chat: ChatMessage[];
   /** Huidige spelstatus (inclusief geheime delen zoals de RNG; blijft op de server). */

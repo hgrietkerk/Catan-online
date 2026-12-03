@@ -43,6 +43,18 @@ function get(path: string, headers: Record<string, string> = {}) {
   });
 }
 
+function post(path: string, body: string) {
+  return new Promise<{ status: number; body: string }>((resolve, reject) => {
+    const req = request({ host: '127.0.0.1', port, path, method: 'POST', headers: { 'content-type': 'application/json' } }, (res) => {
+      let text = '';
+      res.on('data', (c) => (text += c));
+      res.on('end', () => resolve({ status: res.statusCode!, body: text }));
+    });
+    req.on('error', reject);
+    req.end(body);
+  });
+}
+
 /** Maakt via de WebSocket een kamer met deze host en instellingen; geeft de code. */
 async function createRoom(host: string, settings: Record<string, unknown>): Promise<string> {
   return (await openRoom(host, settings)).code;
@@ -134,6 +146,35 @@ describe('uitnodiging via http', () => {
     const res = await get(`/?kamer=${code}`);
     expect(res.body).not.toContain('<script>x');
     expect(res.body).toContain('content="&quot;&gt;&lt;script&gt;x nodigt je uit voor een rondje Eiland"');
+  });
+});
+
+describe('plek terugnemen met naam en pincode via http', () => {
+  it('goede pincode: het token; anders een duidelijke fout', async () => {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+    const messages: ServerMessage[] = [];
+    ws.on('message', (d) => messages.push(JSON.parse(d.toString())));
+    await new Promise((r) => ws.once('open', r));
+    ws.send(JSON.stringify({ type: 'create', name: 'Hermen', pin: '2468' }));
+    for (let i = 0; i < 100 && !messages.some((m) => m.type === 'welcome'); i++) await new Promise((r) => setTimeout(r, 20));
+    const welcome = messages.find((m) => m.type === 'welcome') as Extract<ServerMessage, { type: 'welcome' }>;
+    const path = `/api/kamer/${welcome.code}/plek`;
+
+    const ok = await post(path, JSON.stringify({ name: 'hermen', pin: '2468' }));
+    expect(ok.status).toBe(200);
+    expect(JSON.parse(ok.body)).toEqual({ token: welcome.token });
+
+    const wrong = await post(path, JSON.stringify({ name: 'Hermen', pin: '1111' }));
+    expect(wrong.status).toBe(403);
+    expect(JSON.parse(wrong.body)).toMatchObject({ reason: 'wrong', left: 9 });
+
+    expect((await post(path, JSON.stringify({ name: 'Erik', pin: '2468' }))).status).toBe(404);
+    expect((await post(path, JSON.stringify({ name: 'Hermen', pin: '12' }))).status).toBe(400);
+    expect((await post(path, 'geen json')).status).toBe(400);
+    expect((await post(path, JSON.stringify({ name: 'x'.repeat(2000), pin: '2468' }))).status).not.toBe(200);
+    expect((await post('/api/kamer/ZZZZZ/plek', JSON.stringify({ name: 'Hermen', pin: '2468' }))).status).toBe(404);
+    expect((await get(path)).status).toBe(405);
+    ws.close();
   });
 });
 

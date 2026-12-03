@@ -437,6 +437,27 @@ function Leave() {
         </li>
       </ul>
 
+      <h3>Terugkomen met je pincode</h3>
+      <ul>
+        <li>
+          Bij het aanmelden kies je een pincode van 4 cijfers. Opent de link later in een andere browser of op een ander
+          apparaat, kies dan <strong>Speel je al mee?</strong>, tik je naam aan en vul je pincode in. Je speelt verder op jouw
+          plek.
+        </li>
+        <li>
+          Wijzigen of (in een spel van vóór de pincode) er een instellen: <strong>🔑 Pincode</strong> onder Spelers, gesprek en
+          log, of in de wachtkamer.
+        </li>
+        <li>
+          Tien keer een verkeerde pincode mag. Daarna moet je voor elke volgende poging 5 minuten wachten, tot het een keer
+          lukt.
+        </li>
+        <li>
+          Vergeten? De host maakt bij <strong>🔑 Pincode</strong> een nieuwe voor je en stuurt die door. De oude werkt dan niet
+          meer.
+        </li>
+      </ul>
+
       <h3>Verder op je telefoon</h3>
       <ul>
         <li>

@@ -4172,6 +4172,129 @@ details.more[open] summary {
   gap: 14px;
 }
 
+/* Pincode: aanmelden, je plek terugnemen ("Speel je al mee?") en wijzigen. */
+input.pin-input {
+  width: 8.5em;
+  max-width: 100%;
+  font-weight: 600;
+  letter-spacing: 0.4em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.pin-field .muted {
+  font-size: 13px;
+}
+
+.claim-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.claim-section h3 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.claim {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.claim .claim-q {
+  margin: 4px 0 -4px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.claim-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.claim-names > button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.claim-names > button[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+button.claim-toggle {
+  align-self: flex-start;
+  margin: -4px 0 0;
+  padding: 0;
+  font-size: 14px;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+button.claim-toggle:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.pin-dialog {
+  width: min(30rem, 100%);
+}
+
+.pin-dialog h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.pin-form,
+.pin-host {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pin-host {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.pin-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.pin-row button {
+  min-height: 52px;
+}
+
+.pin-issued {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border-left: 4px solid var(--accent);
+}
+
+.pin-code {
+  font-size: 22px;
+  letter-spacing: 0.25em;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Wachtkamer */
 .lobby-col {
   display: flex;

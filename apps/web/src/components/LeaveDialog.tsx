@@ -21,8 +21,8 @@ export function pauseExplanation(async: boolean, others: number): string {
     return 'Het spel loopt gewoon door en je plek blijft bewaard. Laat je twee beurten achter elkaar de tijd verlopen, dan speelt een bot voor je tot je terug bent. Zonder spelers wordt een kamer na 21 dagen opgeruimd.';
   }
   return others > 0
-    ? 'Je plek blijft bewaard. Na 30 seconden speelt een bot voor je, tot je terugkomt via dezelfde link of "Verder spelen" op het beginscherm. Is niemand meer online, dan pauzeert het spel; na 3 dagen zonder spelers wordt het opgeruimd.'
-    : 'Je plek blijft bewaard en het spel pauzeert tot je terugkomt via dezelfde link of "Verder spelen" op het beginscherm. Na 3 dagen zonder spelers wordt het opgeruimd.';
+    ? 'Je plek blijft bewaard. Na 30 seconden speelt een bot voor je, tot je terugkomt via dezelfde link, "Verder spelen" op het beginscherm of (op een ander apparaat) je naam en pincode. Is niemand meer online, dan pauzeert het spel; na 3 dagen zonder spelers wordt het opgeruimd.'
+    : 'Je plek blijft bewaard en het spel pauzeert tot je terugkomt via dezelfde link, "Verder spelen" op het beginscherm of (op een ander apparaat) je naam en pincode. Na 3 dagen zonder spelers wordt het opgeruimd.';
 }
 
 /**
