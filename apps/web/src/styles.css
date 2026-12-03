@@ -3014,3 +3014,55 @@ a.button.whatsapp {
 .async-note {
   margin-top: 0.4rem;
 }
+
+/* Tijd per beurt: schuif van 1 minuut tot 24 uur, of precies in uren en minuten. */
+.turn-time {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.dialog .turn-time-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem;
+}
+
+.turn-time-value {
+  font-size: 1.15rem;
+}
+
+.mode-badge {
+  margin-left: auto;
+  align-self: center;
+}
+
+.mode-badge.async {
+  background: #1a7f4b;
+  color: #fff;
+}
+
+.turn-time-range {
+  width: 100%;
+  accent-color: var(--accent);
+  margin: 0;
+}
+
+.turn-time-scale {
+  display: flex;
+  justify-content: space-between;
+  margin-top: -0.3rem;
+}
+
+.dialog .turn-time-exact {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.turn-time-exact input {
+  width: 4.2rem;
+}

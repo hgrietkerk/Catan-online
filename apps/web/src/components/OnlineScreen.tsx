@@ -1,12 +1,10 @@
 import type { Action, PlayerId, PlayerView } from '@catan-online/engine';
 import {
-  ASYNC_TURN_SECONDS,
   BOT_LEVEL_OPTIONS,
   BOT_SPEED_OPTIONS,
   isAsyncGame,
   MAX_PLAYERS,
   MIN_PLAYERS,
-  TURN_SECONDS_OPTIONS,
   type BotLevelSetting,
   type BotSpeedSetting,
   type RoomInfo,
@@ -23,6 +21,7 @@ import type { Responder } from './ActionPanel';
 import { Chat } from './Chat';
 import { HouseRules } from './HouseRules';
 import { StartBackdrop } from './StartBackdrop';
+import { formatTurnTime, TurnTimePicker } from './TurnTimePicker';
 import { GameTable } from './GameTable';
 import { PlayerDot } from './Panels';
 import type { SocialProps } from './SocialLayer';
@@ -153,12 +152,6 @@ const BOT_LEVEL_HELP: Record<BotLevelSetting, string> = {
   ultra:
     'Ultra-bots spelen om te winnen: sterke openingen, steden, ridders en de langste route. Ze ruilen alleen als het hen helpt en helpen nooit wie bijna wint.',
 };
-
-function formatSeconds(t: number | null): string {
-  if (t === null) return 'Geen limiet';
-  if (t >= 3600) return `${t / 3600} uur per zet`;
-  return t % 60 === 0 ? `${t / 60} min` : `${t} seconden`;
-}
 
 function Centered({ children }: { children: ReactNode }) {
   return (
@@ -325,41 +318,28 @@ function Lobby({ snapshot, room, client, call, push, onLeave }: ScreenProps) {
 
         <div className="group">
           <h3>Tijd per beurt</h3>
-          {me?.isHost ? (
-            <select
-              aria-label="Tijd per beurt"
-              value={room.settings.turnSeconds ?? ''}
-              onChange={(e) => client.updateSettings({ turnSeconds: e.target.value === '' ? null : Number(e.target.value) })}
-            >
-              <optgroup label="Samen online">
-                {TURN_SECONDS_OPTIONS.filter((t) => (t ?? 0) < ASYNC_TURN_SECONDS).map((t) => (
-                  <option key={t ?? 'geen'} value={t ?? ''}>
-                    {formatSeconds(t)}
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label="Op je gemak (offline)">
-                {TURN_SECONDS_OPTIONS.filter((t) => (t ?? 0) >= ASYNC_TURN_SECONDS).map((t) => (
-                  <option key={t ?? 'geen'} value={t ?? ''}>
-                    {formatSeconds(t)}
-                  </option>
-                ))}
-              </optgroup>
-            </select>
-          ) : (
-            <p>{formatSeconds(room.settings.turnSeconds)}</p>
-          )}
-          {isAsyncGame(room.settings) ? (
+          <TurnTimePicker
+            value={room.settings.turnSeconds}
+            editable={!!me?.isHost}
+            onChange={(turnSeconds) => client.updateSettings({ turnSeconds })}
+          />
+          {room.settings.turnSeconds === null ? (
+            <p className="muted small">
+              Iedereen neemt de tijd die hij of zij nodig heeft. Wie 30 seconden de verbinding kwijt is, wordt door een bot
+              vervangen tot hij of zij terug is.
+            </p>
+          ) : isAsyncGame(room.settings) ? (
             <p className="muted small">
               <strong>Op je gemak:</strong> iedereen doet zijn zet wanneer het uitkomt, binnen{' '}
-              {formatSeconds(room.settings.turnSeconds).replace(' per zet', '')}. Je kunt Eiland gewoon sluiten; het spel loopt door
-              en wie aan de beurt is krijgt een seintje. Er is geen bouwronde. Wie twee keer de tijd laat verlopen, krijgt een bot als
-              invaller (tot hij of zij weer zelf speelt).
+              {formatTurnTime(room.settings.turnSeconds)}. Je kunt Eiland gewoon sluiten; het spel loopt door en wie aan de beurt
+              is krijgt een seintje. Is de tijd om, dan doet een bot die zet voor je; na twee keer neemt de bot het over tot je
+              zelf weer speelt. Er is geen bouwronde.
             </p>
           ) : (
             <p className="muted small">
-              Is de tijd op, dan doet de server een standaardzet (bijv. beurt beëindigen). Wie twee keer de tijd laat
-              verlopen of de verbinding verliest, wordt tijdelijk door een bot vervangen.
+              <strong>Samen online:</strong> is de tijd om, dan doet een bot een zet voor je (bijv. dobbelen of de beurt
+              beëindigen). Wie twee keer de tijd laat verlopen of 30 seconden de verbinding kwijt is, wordt door een bot vervangen
+              tot hij of zij terug is. Vanaf 10 minuten per beurt speel je op je gemak.
             </p>
           )}
         </div>
@@ -531,7 +511,7 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause }: Sc
       subtitle={
         <>
           Kamer <strong className="code">{room.code}</strong> · {view.turn === 0 ? 'opbouwronde' : `beurt ${view.turn}`}
-          {async && ` · op je gemak (${formatSeconds(room.settings.turnSeconds)})`}
+          {async && ` · op je gemak (${formatTurnTime(room.settings.turnSeconds)} per zet)`}
           {room.spectators > 0 && ` · ${room.spectators} kijker${room.spectators === 1 ? '' : 's'}`}
         </>
       }

@@ -74,6 +74,29 @@ describe('op je gemak spelen (offline)', () => {
     expect(room().game!.version).toBeGreaterThan(game.version);
   });
 
+  it('vrij gekozen beurttijd: 15 minuten is op je gemak, 5 minuten samen online', () => {
+    const slow = setup({ turnSeconds: 15 * 60 });
+    slow.send(slow.conns[0]!, { type: 'start' });
+    const timer = slow.conns[0]!.last('game')!.timer!;
+    expect(timer.deadline - timer.serverTime).toBe(15 * 60_000);
+    const version = slow.room().game!.version;
+    for (const c of slow.conns) slow.manager.disconnect(c);
+    slow.time.now += 10 * 60_000;
+    slow.manager.tick();
+    expect(slow.room().paused).toBe(false);
+    expect(slow.room().game!.version).toBe(version); // niemand vervangen na 10 minuten weg
+    slow.time.now += 5 * 60_000 + 1000;
+    slow.manager.tick();
+    expect(slow.room().game!.version).toBeGreaterThan(version); // de tijd is om: de bot doet de zet
+
+    const quick = setup({ turnSeconds: 5 * 60 });
+    quick.send(quick.conns[0]!, { type: 'start' });
+    for (const c of quick.conns) quick.manager.disconnect(c);
+    quick.time.now += 60_000;
+    quick.manager.tick();
+    expect(quick.room().paused).toBe(true); // samen online: niemand meer verbonden → pauze
+  });
+
   it('wie twee keer de tijd laat verlopen, krijgt (pas dan) een invaller', () => {
     const { manager, conns, send, room, time } = setup();
     send(conns[0]!, { type: 'start' });

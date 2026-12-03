@@ -33,14 +33,26 @@ export const ROOM_CODE_LENGTH = 5;
 // Client → server
 // ---------------------------------------------------------------------------
 
-/**
- * Keuzes voor de beurttijd in seconden; `null` = geen limiet. Vanaf een uur is
- * het een spel "op je gemak" (zie `isAsyncGame`).
- */
-export const TURN_SECONDS_OPTIONS: readonly (number | null)[] = [null, 60, 90, 120, 180, 3600, 4 * 3600, 12 * 3600, 24 * 3600];
+/** Beurttijd in seconden: van 1 minuut tot 24 uur (`null` = geen limiet). */
+export const MIN_TURN_SECONDS = 60;
+export const MAX_TURN_SECONDS = 24 * 3600;
 
-/** Vanaf deze beurttijd speel je "op je gemak" (offline). */
-export const ASYNC_TURN_SECONDS = 3600;
+/**
+ * Stappen voor de schuif in de lobby. Daartussen mag ook: elke beurttijd van
+ * 1 minuut tot 24 uur in hele halve minuten (zie `isValidTurnSeconds`).
+ */
+export const TURN_SECONDS_STEPS: readonly number[] = [
+  60, 90, 120, 180, 240, 300, 420, 600, 900, 1200, 1800, 2700,
+  3600, 5400, 2 * 3600, 3 * 3600, 4 * 3600, 6 * 3600, 8 * 3600, 12 * 3600, 16 * 3600, 20 * 3600, 24 * 3600,
+];
+
+/** Vanaf deze beurttijd (10 minuten) speel je "op je gemak" (offline). */
+export const ASYNC_TURN_SECONDS = 600;
+
+/** Geldige beurttijd: `null` of 1 minuut tot 24 uur, in hele halve minuten. */
+export function isValidTurnSeconds(v: unknown): v is number | null {
+  return v === null || (Number.isInteger(v) && (v as number) >= MIN_TURN_SECONDS && (v as number) <= MAX_TURN_SECONDS && (v as number) % 30 === 0);
+}
 
 /**
  * Op je gemak spelen: iedereen doet zijn zet wanneer het uitkomt (hooguit de
@@ -95,8 +107,8 @@ export function cleanSettings(value: unknown): Partial<RoomSettings> | null {
   for (const [key, v] of Object.entries(value)) {
     switch (key) {
       case 'turnSeconds':
-        if (!TURN_SECONDS_OPTIONS.includes(v as number | null)) return null;
-        result.turnSeconds = v as number | null;
+        if (!isValidTurnSeconds(v)) return null;
+        result.turnSeconds = v;
         break;
       case 'victoryPoints':
         if (!VICTORY_POINT_OPTIONS.includes(v as number)) return null;
