@@ -9,7 +9,8 @@ import { loadName, saveName, type StoredSession } from '../online/session';
 
 interface Props {
   savedHotseat: HotseatGame | null;
-  savedSession: StoredSession | null;
+  /** Kamers waar je in zit (laatst gebruikt eerst). */
+  savedSessions: StoredSession[];
   initialCode: string | null;
   message?: string;
   onHotseat: (names: string[], seed: string | undefined, rules: HouseRulesOptions) => void;
@@ -45,7 +46,7 @@ export function StartScreen(props: Props) {
   );
 }
 
-function OnlineStart({ savedSession, initialCode, onOnline }: Props) {
+function OnlineStart({ savedSessions, initialCode, onOnline }: Props) {
   const [name, setName] = useState(loadName);
   const [code, setCode] = useState(initialCode ?? '');
   const validName = cleanName(name);
@@ -58,12 +59,24 @@ function OnlineStart({ savedSession, initialCode, onOnline }: Props) {
 
   return (
     <div className="tab-panel">
-      {savedSession && (
+      {savedSessions.length === 1 && (
         <div className="group">
-          <p>Je zit nog in kamer <strong className="code">{savedSession.code}</strong>.</p>
-          <button type="button" className="primary" onClick={() => go({ kind: 'resume', ...savedSession })}>
-            Terug naar kamer {savedSession.code}
+          <p>Je zit nog in kamer <strong className="code">{savedSessions[0]!.code}</strong>.</p>
+          <button type="button" className="primary" onClick={() => go({ kind: 'resume', code: savedSessions[0]!.code, token: savedSessions[0]!.token })}>
+            Terug naar kamer {savedSessions[0]!.code}
           </button>
+        </div>
+      )}
+      {savedSessions.length > 1 && (
+        <div className="group">
+          <p>Je spellen:</p>
+          <div className="button-row my-rooms">
+            {savedSessions.map((s, i) => (
+              <button key={s.code} type="button" className={i === 0 ? 'primary' : undefined} onClick={() => go({ kind: 'resume', code: s.code, token: s.token })}>
+                Kamer <span className="code">{s.code}</span>
+              </button>
+            ))}
+          </div>
         </div>
       )}
       <label className="field">

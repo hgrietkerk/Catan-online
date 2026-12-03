@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanName, cleanRoomCode, cleanSettings, cleanSignal, filterProfanity, MAX_CHAT_LENGTH, parseClientMessage } from '../src/index.js';
+import { cleanName, cleanPushSubscription, cleanRoomCode, cleanSettings, cleanSignal, filterProfanity, isAsyncGame, MAX_CHAT_LENGTH, parseClientMessage } from '../src/index.js';
 
 const parse = (v: unknown) => parseClientMessage(JSON.stringify(v));
 
@@ -102,5 +102,28 @@ describe('spraak en video', () => {
     expect(cleanSignal({ kind: 'description', description: { type: 'offer', sdp: 'x'.repeat(30_000) } })).toBeNull();
     expect(cleanSignal({ kind: 'candidates', candidates: Array(31).fill(candidates.candidates[0]) })).toBeNull();
     expect(cleanSignal({ kind: 'candidates', candidates: [{ candidate: 'x', sdpMid: 5, sdpMLineIndex: 0 }] })).toBeNull();
+  });
+});
+
+describe('op je gemak en pushmeldingen', () => {
+  it('beurttijd tot 24 uur, vanaf een uur "op je gemak"', () => {
+    expect(parseClientMessage(JSON.stringify({ type: 'settings', settings: { turnSeconds: 86400 } }))).toEqual({
+      type: 'settings',
+      settings: { turnSeconds: 86400 },
+    });
+    expect(parseClientMessage(JSON.stringify({ type: 'settings', settings: { turnSeconds: 100000 } }))).toBeNull();
+    expect(isAsyncGame({ turnSeconds: 3600 })).toBe(true);
+    expect(isAsyncGame({ turnSeconds: 180 })).toBe(false);
+    expect(isAsyncGame({ turnSeconds: null })).toBe(false);
+  });
+
+  it('pushabonnement: alleen https en geldige sleutels', () => {
+    const subscription = { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: { p256dh: 'BNcRdreALRFX', auth: 'tBHItJI5svbpez7KI4CCXg' } };
+    expect(parseClientMessage(JSON.stringify({ type: 'push', subscription }))).toEqual({ type: 'push', subscription });
+    expect(parseClientMessage(JSON.stringify({ type: 'push', subscription: null }))).toEqual({ type: 'push', subscription: null });
+    expect(cleanPushSubscription({ ...subscription, endpoint: 'http://evil.example/x' })).toBeNull();
+    expect(cleanPushSubscription({ ...subscription, endpoint: 'javascript:alert(1)' })).toBeNull();
+    expect(cleanPushSubscription({ ...subscription, keys: { p256dh: 'a b', auth: 'x' } })).toBeNull();
+    expect(cleanPushSubscription({ endpoint: subscription.endpoint })).toBeNull();
   });
 });

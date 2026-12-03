@@ -11,6 +11,23 @@ interface Props {
 }
 
 /** Aftelklok voor de spelers die nu aan zet zijn. */
+/** "1:45" bij minuten, "23 u 59 m" bij uren (op je gemak). */
+export function formatLeft(seconds: number): string {
+  if (seconds >= 3600) {
+    const h = Math.floor(seconds / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    return `${h} u ${String(m).padStart(2, '0')} m`;
+  }
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+/** "14:32" vandaag, anders "do 14:32". */
+function formatUntil(deadline: number): string {
+  const d = new Date(deadline);
+  const time = d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+  return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString('nl-NL', { weekday: 'short' })} ${time}`;
+}
+
 export function TurnClock({ timer, names, me, total }: Props) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -30,9 +47,8 @@ export function TurnClock({ timer, names, me, total }: Props) {
     <div className={`turn-clock${urgent ? ' urgent' : ''}${mine ? ' mine' : ''}`} role="timer" aria-live={urgent ? 'polite' : 'off'}>
       <div className="turn-clock-row">
         <span aria-hidden>⏱</span>
-        <strong className="turn-clock-time">
-          {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
-        </strong>
+        <strong className="turn-clock-time">{formatLeft(left)}</strong>
+        {total >= 3600 && <span className="small muted">tot {formatUntil(timer.deadline)}</span>}
         <span className="small">
           {mine ? 'jij bent aan zet' : ''}
           {mine && others.length > 0 ? ' · ' : ''}

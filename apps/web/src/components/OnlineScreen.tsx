@@ -1,7 +1,9 @@
 import type { Action, PlayerId, PlayerView } from '@catan-online/engine';
 import {
+  ASYNC_TURN_SECONDS,
   BOT_LEVEL_OPTIONS,
   BOT_SPEED_OPTIONS,
+  isAsyncGame,
   MAX_PLAYERS,
   MIN_PLAYERS,
   TURN_SECONDS_OPTIONS,
@@ -14,6 +16,8 @@ import type { Intent, OnlineClient, OnlineSnapshot } from '../online/client';
 import { inviteLink, loadSeatsAround, saveSeatsAround, setRoomInUrl } from '../online/session';
 import { useOnlineGame } from '../online/useOnlineGame';
 import { useCall, type CallControls } from '../online/useCall';
+import { usePush, type PushControls } from '../online/usePush';
+import { NotifyPanel, whatsappLink } from './NotifyPanel';
 import { CallPanel } from './CallPanel';
 import type { Responder } from './ActionPanel';
 import { Chat } from './Chat';
@@ -74,6 +78,8 @@ export function OnlineScreen({ intent, onExit }: Props) {
   const { snapshot, client } = useOnlineGame(intent);
   // Eén gesprek voor lobby én spel: het loopt door als het spel begint.
   const call = useCall(client, snapshot);
+  // Seintjes als je aan de beurt bent (op je gemak spelen).
+  const push = usePush(client, snapshot?.pushKey ?? null, (snapshot?.room?.you ?? null) !== null);
 
   useEffect(() => {
     if (snapshot?.code) setRoomInUrl(snapshot.code);
@@ -122,9 +128,9 @@ export function OnlineScreen({ intent, onExit }: Props) {
     return <Centered>{snapshot.status === 'open' ? 'Kamer openen…' : 'Verbinden met de server…'}</Centered>;
   }
   if (snapshot.room.status === 'lobby' || !snapshot.view) {
-    return <Lobby snapshot={snapshot} room={snapshot.room} client={client} call={call} onLeave={leave} />;
+    return <Lobby snapshot={snapshot} room={snapshot.room} client={client} call={call} push={push} onLeave={leave} />;
   }
-  return <OnlineGame snapshot={snapshot} room={snapshot.room} client={client} call={call} onLeave={leave} onPause={pause} />;
+  return <OnlineGame snapshot={snapshot} room={snapshot.room} client={client} call={call} push={push} onLeave={leave} onPause={pause} />;
 }
 
 const BOT_LEVEL_LABEL: Record<BotLevelSetting, string> = {
@@ -150,6 +156,7 @@ const BOT_LEVEL_HELP: Record<BotLevelSetting, string> = {
 
 function formatSeconds(t: number | null): string {
   if (t === null) return 'Geen limiet';
+  if (t >= 3600) return `${t / 3600} uur per zet`;
   return t % 60 === 0 ? `${t / 60} min` : `${t} seconden`;
 }
 
@@ -187,11 +194,12 @@ interface ScreenProps {
   room: RoomInfo;
   client: OnlineClient;
   call: CallControls;
+  push: PushControls;
   onLeave: () => void;
   onPause?: () => void;
 }
 
-function Lobby({ snapshot, room, client, call, onLeave }: ScreenProps) {
+function Lobby({ snapshot, room, client, call, push, onLeave }: ScreenProps) {
   const [copied, setCopied] = useState(false);
   const link = inviteLink(room.code);
   const me = room.players.find((p) => p.id === room.you);
@@ -222,6 +230,9 @@ function Lobby({ snapshot, room, client, call, onLeave }: ScreenProps) {
           <p className="muted small">
             Of laat ze de code <strong className="code">{room.code}</strong> invullen.
           </p>
+          <a className="button whatsapp" href={whatsappLink(`Doe je mee met Eiland? ${link}`)} target="_blank" rel="noopener noreferrer">
+            📲 Uitnodigen via WhatsApp
+          </a>
         </div>
 
         <div className="group">
@@ -320,20 +331,40 @@ function Lobby({ snapshot, room, client, call, onLeave }: ScreenProps) {
               value={room.settings.turnSeconds ?? ''}
               onChange={(e) => client.updateSettings({ turnSeconds: e.target.value === '' ? null : Number(e.target.value) })}
             >
-              {TURN_SECONDS_OPTIONS.map((t) => (
-                <option key={t ?? 'geen'} value={t ?? ''}>
-                  {formatSeconds(t)}
-                </option>
-              ))}
+              <optgroup label="Samen online">
+                {TURN_SECONDS_OPTIONS.filter((t) => (t ?? 0) < ASYNC_TURN_SECONDS).map((t) => (
+                  <option key={t ?? 'geen'} value={t ?? ''}>
+                    {formatSeconds(t)}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Op je gemak (offline)">
+                {TURN_SECONDS_OPTIONS.filter((t) => (t ?? 0) >= ASYNC_TURN_SECONDS).map((t) => (
+                  <option key={t ?? 'geen'} value={t ?? ''}>
+                    {formatSeconds(t)}
+                  </option>
+                ))}
+              </optgroup>
             </select>
           ) : (
             <p>{formatSeconds(room.settings.turnSeconds)}</p>
           )}
-          <p className="muted small">
-            Is de tijd op, dan doet de server een standaardzet (bijv. beurt beëindigen). Wie twee keer de tijd laat
-            verlopen of de verbinding verliest, wordt tijdelijk door een bot vervangen.
-          </p>
+          {isAsyncGame(room.settings) ? (
+            <p className="muted small">
+              <strong>Op je gemak:</strong> iedereen doet zijn zet wanneer het uitkomt, binnen{' '}
+              {formatSeconds(room.settings.turnSeconds).replace(' per zet', '')}. Je kunt Eiland gewoon sluiten; het spel loopt door
+              en wie aan de beurt is krijgt een seintje. Er is geen bouwronde. Wie twee keer de tijd laat verlopen, krijgt een bot als
+              invaller (tot hij of zij weer zelf speelt).
+            </p>
+          ) : (
+            <p className="muted small">
+              Is de tijd op, dan doet de server een standaardzet (bijv. beurt beëindigen). Wie twee keer de tijd laat
+              verlopen of de verbinding verliest, wordt tijdelijk door een bot vervangen.
+            </p>
+          )}
         </div>
+
+        {isAsyncGame(room.settings) && <NotifyPanel push={push} isPlayer={room.you !== null} />}
 
         <div className="group" role="radiogroup" aria-labelledby="chat-mode-title">
           <h3 id="chat-mode-title">Chat</h3>
@@ -390,7 +421,7 @@ function Lobby({ snapshot, room, client, call, onLeave }: ScreenProps) {
   );
 }
 
-function OnlineGame({ snapshot, room, client, call, onLeave, onPause }: ScreenProps) {
+function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause }: ScreenProps) {
   const view = snapshot.view!;
   const me: PlayerId | null = room.you;
   const { muted: mutedNames, toggle: toggleMutedName } = useMuted(room.code);
@@ -438,6 +469,16 @@ function OnlineGame({ snapshot, room, client, call, onLeave, onPause }: ScreenPr
     return () => clearTimeout(t);
   }, [quietSince]);
   const waiting = waitingFor(view);
+  const async = isAsyncGame(room.settings);
+  // Op je gemak: wie moet er nu iets doen en is niet online? Die kun je via WhatsApp porren.
+  const offline = waiting.find((p) => p !== me && !bots[p] && !connected[p]);
+  const nudge =
+    async && offline !== undefined && view.phase !== 'gameOver'
+      ? {
+          label: `Seintje aan ${names[offline]} via WhatsApp`,
+          text: `${names[offline]}, je bent aan de beurt in Eiland (kamer ${room.code})! ${inviteLink(room.code)}`,
+        }
+      : null;
 
   const social: SocialProps = {
     live: snapshot.live,
@@ -490,6 +531,7 @@ function OnlineGame({ snapshot, room, client, call, onLeave, onPause }: ScreenPr
       subtitle={
         <>
           Kamer <strong className="code">{room.code}</strong> · {view.turn === 0 ? 'opbouwronde' : `beurt ${view.turn}`}
+          {async && ` · op je gemak (${formatSeconds(room.settings.turnSeconds)})`}
           {room.spectators > 0 && ` · ${room.spectators} kijker${room.spectators === 1 ? '' : 's'}`}
         </>
       }
@@ -513,7 +555,14 @@ function OnlineGame({ snapshot, room, client, call, onLeave, onPause }: ScreenPr
           type="button"
           onClick={() => {
             if (view.phase === 'gameOver') onLeave();
-            else if (confirm('Het spel verlaten? Je plek blijft bewaard: je kunt terugkomen via dezelfde link.')) onPause?.();
+            else if (
+              confirm(
+                async
+                  ? 'Eiland sluiten? Het spel loopt gewoon door en je plek blijft bewaard. Met seintjes aan krijg je een melding als je aan de beurt bent.'
+                  : 'Het spel verlaten? Je plek blijft bewaard: je kunt terugkomen via dezelfde link.',
+              )
+            )
+              onPause?.();
           }}
         >
           Verlaten
@@ -535,6 +584,7 @@ function OnlineGame({ snapshot, room, client, call, onLeave, onPause }: ScreenPr
       }
       sideExtra={
         <>
+          {async && <NotifyPanel push={push} isPlayer={me !== null} whatsapp={nudge} />}
           <CallPanel call={call} room={room} muted={mutedNames} showVideos={!around} />
           <Chat messages={snapshot.chat} onSend={(t) => client.sendChat(t)} muted={mutedNames} adult={!room.settings.chatFilter} />
         </>

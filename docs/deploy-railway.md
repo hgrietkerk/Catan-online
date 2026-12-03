@@ -28,7 +28,7 @@ Met een database overleven kamers en lopende spellen een herstart of nieuwe uitr
 2. Open de spelservice → **Variables** → **New Variable**: naam `DATABASE_URL`, waarde `${{Postgres.DATABASE_URL}}` (gebruik de naam van je database-service als die anders heet). Dit is een verwijzing; Railway vult de echte verbindingsgegevens in.
 3. Railway rolt de service opnieuw uit. In de deploy-logs staat dan `verbonden met Postgres`, en `/health` toont `"store":"postgres"` en `"databaseConfig":"set"`.
 
-De tabellen (`rooms`, `room_events`, `room_actions`) maakt de server zelf aan.
+De tabellen (`rooms`, `room_events`, `room_actions`, `app_config`) maakt de server zelf aan.
 
 ## Goed om te weten
 
@@ -49,6 +49,18 @@ De tabellen (`rooms`, `room_events`, `room_actions`) maakt de server zelf aan.
 | `STUN_URLS` | Google STUN | Kommagescheiden STUN-servers voor spraak/video (standaard `stun:stun.l.google.com:19302`). |
 | `TURN_URLS` | leeg | Kommagescheiden TURN-servers, bijv. `turn:turn.example.com:3478,turns:turn.example.com:5349`. |
 | `TURN_USERNAME`, `TURN_CREDENTIAL` | leeg | Inloggegevens voor de TURN-server. |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | automatisch | Sleutels voor seintjes (Web Push). Niet nodig: zonder deze variabelen maakt de server ze zelf en bewaart ze in Postgres. |
+| `VAPID_SUBJECT` | `https://<RAILWAY_PUBLIC_DOMAIN>` | Contactadres voor de pushdiensten (`https://…` of `mailto:…`). |
+| `PUSH_NOTIFICATIONS` | aan | `off` zet seintjes uit. |
+
+### Seintjes (pushmeldingen)
+
+Bij spellen *op je gemak* (1 tot 24 uur per zet) krijgt wie aan de beurt is een melding op telefoon of computer. Dat gaat via Web Push: gratis, zonder telefoonnummers of e-mailadressen, en zonder account bij een externe dienst. De browser van de speler geeft een abonnement bij de pushdienst van zijn maker (Google, Apple of Mozilla); de server stuurt daar een versleuteld bericht naartoe.
+
+- Er hoeft niets ingesteld te worden. De server maakt bij de eerste start een sleutelpaar (VAPID) en bewaart dat in de tabel `app_config`. **Met Postgres** blijven de sleutels (en dus alle abonnementen) geldig na een nieuwe uitrol. **Zonder database** komt er bij elke herstart een nieuw sleutelpaar en moeten spelers seintjes opnieuw aanzetten.
+- Liever vaste sleutels buiten de database? Maak ze met `npx web-push generate-vapid-keys` en zet ze in `VAPID_PUBLIC_KEY` en `VAPID_PRIVATE_KEY`. Wissel ze niet zomaar: oude abonnementen werken dan niet meer.
+- `/health` toont `"push": true` als seintjes aan staan.
+- Seintjes werken alleen via https (Railway-domeinen zijn https). Op iPhone en iPad moet de speler Eiland eerst via Safari → Delen → **Zet op beginscherm** installeren (iOS 16.4 of nieuwer).
 
 ### Spraak en video: wanneer heb je een TURN-server nodig?
 
@@ -88,5 +100,6 @@ docker build --build-arg NODE_IMAGE=mirror.gcr.io/library/node:22-alpine -t eila
 | `/health` toont `"databaseConfig":"empty"`, of de log meldt "DATABASE_URL is ingesteld maar LEEG" | De verwijzing `${{…}}` wordt niet opgelost, meestal omdat de naam niet precies gelijk is aan de naam van de Postgres-service. Verwijder de variabele en maak hem opnieuw aan via **New Variable → Add Reference** (kies de database en `DATABASE_URL`), en rol opnieuw uit. |
 | `/health` toont `"databaseConfig":"missing"` | De variabele staat niet op deze service of is niet uitgerold: sla hem op (✓) en klik op **Deploy** bij de klaargezette wijzigingen. |
 | "Kamer bestaat niet (meer)" na een uitrol | Er is geen database gekoppeld (`/health` toont `"store":"memory"`). Voeg Postgres toe zoals hierboven. |
+| Seintjes komen niet aan | Controleer `/health` (`"push": true`), of de speler seintjes in de browser heeft toegestaan (slotje in de adresbalk) en, op iPhone, Eiland vanaf het beginscherm opent. Er komt geen seintje als de speler Eiland open heeft; dan ziet hij of zij de beurt al. Na een herstart zonder Postgres moeten seintjes opnieuw aangezet worden. |
 | `/health` geeft 503 met `"ok":false` | De database is niet bereikbaar. Controleer `DATABASE_URL` en of de Postgres-service draait. |
 | Healthcheck faalt direct na het toevoegen van Postgres | De server probeert de database 10 keer (oplopend wachten); bekijk de deploy-logs op `Postgres nog niet bereikbaar`. |

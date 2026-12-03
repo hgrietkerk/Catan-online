@@ -33,8 +33,23 @@ export const ROOM_CODE_LENGTH = 5;
 // Client → server
 // ---------------------------------------------------------------------------
 
-/** Keuzes voor de beurttijd in seconden; `null` = geen limiet. */
-export const TURN_SECONDS_OPTIONS: readonly (number | null)[] = [null, 60, 90, 120, 180];
+/**
+ * Keuzes voor de beurttijd in seconden; `null` = geen limiet. Vanaf een uur is
+ * het een spel "op je gemak" (zie `isAsyncGame`).
+ */
+export const TURN_SECONDS_OPTIONS: readonly (number | null)[] = [null, 60, 90, 120, 180, 3600, 4 * 3600, 12 * 3600, 24 * 3600];
+
+/** Vanaf deze beurttijd speel je "op je gemak" (offline). */
+export const ASYNC_TURN_SECONDS = 3600;
+
+/**
+ * Op je gemak spelen: iedereen doet zijn zet wanneer het uitkomt (hooguit de
+ * beurttijd). Het spel loopt door als niemand online is, wie de app sluit wordt
+ * niet door een bot vervangen, en wie aan zet is krijgt een seintje.
+ */
+export function isAsyncGame(settings: Pick<RoomSettings, 'turnSeconds'>): boolean {
+  return (settings.turnSeconds ?? 0) >= ASYNC_TURN_SECONDS;
+}
 
 export const VICTORY_POINT_OPTIONS: readonly number[] = [8, 10, 12, 15];
 export const DISCARD_LIMIT_OPTIONS: readonly number[] = [7, 9];
@@ -138,7 +153,46 @@ export type ClientMessage =
   /** Spraak/video: meedoen of ophangen, en of je microfoon en camera aan staan. */
   | { type: 'call'; joined: boolean; mic: boolean; cam: boolean }
   /** WebRTC-signalering naar één andere speler (via de server doorgegeven). `to` = de `key` van die speler. */
-  | { type: 'signal'; to: string; data: SignalData };
+  | { type: 'signal'; to: string; data: SignalData }
+  /** Pushmeldingen voor deze kamer aan (met het abonnement van de browser) of uit (`null`). */
+  | { type: 'push'; subscription: PushSubscriptionData | null };
+
+// ---------------------------------------------------------------------------
+// Pushmeldingen (Web Push)
+// ---------------------------------------------------------------------------
+
+/** Zoals `PushSubscription.toJSON()` van de browser. */
+export interface PushSubscriptionData {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+}
+
+/** Inhoud van een pushmelding (de service worker toont hem). */
+export interface PushPayload {
+  title: string;
+  body: string;
+  /** Pagina die opent bij een klik (bijv. `/?kamer=ABCDE`). */
+  url: string;
+  /** Meldingen met dezelfde tag vervangen elkaar (één per kamer). */
+  tag: string;
+}
+
+const BASE64URL = /^[A-Za-z0-9_-]+={0,2}$/;
+
+/** Controleert een pushabonnement: een https-adres en de twee sleutels. */
+export function cleanPushSubscription(v: unknown): PushSubscriptionData | null {
+  if (!isObject(v) || !isShortString(v.endpoint, 1000) || !isObject(v.keys)) return null;
+  let url: URL;
+  try {
+    url = new URL(v.endpoint);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:') return null;
+  const { p256dh, auth } = v.keys;
+  if (!isShortString(p256dh, 200) || !isShortString(auth, 100) || !BASE64URL.test(p256dh) || !BASE64URL.test(auth)) return null;
+  return { endpoint: v.endpoint, keys: { p256dh, auth } };
+}
 
 // ---------------------------------------------------------------------------
 // Spraak en video (WebRTC)
@@ -231,8 +285,11 @@ export type ServerErrorCode =
   | 'TOO_SOON';
 
 export type ServerMessage =
-  /** `token` is `null` voor toeschouwers (die kunnen niet hervatten als speler). `iceServers` voor spraak/video. */
-  | { type: 'welcome'; code: string; token: string | null; protocol: number; iceServers?: IceServerConfig[] }
+  /**
+   * `token` is `null` voor toeschouwers (die kunnen niet hervatten als speler). `iceServers` voor spraak/video.
+   * `pushKey`: publieke VAPID-sleutel als de server pushmeldingen kan sturen.
+   */
+  | { type: 'welcome'; code: string; token: string | null; protocol: number; iceServers?: IceServerConfig[]; pushKey?: string | null }
   | { type: 'room'; room: RoomInfo }
   /** Gefilterde spelstatus voor deze ontvanger, plus de legale acties die hij/zij nu heeft. */
   | { type: 'game'; view: PlayerView; legal: Action[]; timer: TurnTimer | null }
@@ -361,6 +418,11 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     case 'signal': {
       const signal = cleanSignal(data.data);
       return typeof data.to === 'string' && MEMBER_KEY.test(data.to) && signal ? { type: 'signal', to: data.to, data: signal } : null;
+    }
+    case 'push': {
+      if (data.subscription === null) return { type: 'push', subscription: null };
+      const subscription = cleanPushSubscription(data.subscription);
+      return subscription ? { type: 'push', subscription } : null;
     }
     case 'action': {
       const seq = data.seq;

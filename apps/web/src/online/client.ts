@@ -4,6 +4,7 @@ import {
   type ChatMessage,
   type ClientMessage,
   type IceServerConfig,
+  type PushSubscriptionData,
   type Reaction,
   type RoomInfo,
   type RoomSettings,
@@ -11,7 +12,7 @@ import {
   type SignalData,
 } from '@catan-online/protocol';
 import type { PlayerId } from '@catan-online/engine';
-import { saveSession } from './session';
+import { forgetSession, saveSession } from './session';
 
 /** Hoe deze client de kamer binnenkomt. */
 export type Intent =
@@ -42,6 +43,8 @@ export interface OnlineSnapshot {
   live: LiveItem[];
   /** STUN/TURN-servers voor spraak en video (van de server). */
   iceServers: IceServerConfig[];
+  /** Publieke sleutel voor pushmeldingen, als de server die kan sturen. */
+  pushKey: string | null;
   /** Tijdelijke melding (bijv. een geweigerde actie). */
   notice: string | null;
   /** Onherstelbaar: terug naar het startscherm. */
@@ -59,6 +62,7 @@ const INITIAL: OnlineSnapshot = {
   chat: [],
   live: [],
   iceServers: [],
+  pushKey: null,
   notice: null,
   fatal: null,
 };
@@ -150,6 +154,11 @@ export class OnlineClient {
     this.signalHandler = handler;
   }
 
+  /** Seintjes voor deze kamer aan (abonnement van de browser) of uit. */
+  setPush(subscription: PushSubscriptionData | null) {
+    this.send({ type: 'push', subscription }, true);
+  }
+
   /** De automatische piloot uitzetten: zelf weer spelen. */
   back() {
     this.send({ type: 'back' });
@@ -158,7 +167,7 @@ export class OnlineClient {
   /** Kamer verlaten en de verbinding sluiten. */
   leave() {
     this.send({ type: 'leave' });
-    saveSession(null);
+    forgetSession(this.code);
     this.dispose();
   }
 
@@ -209,7 +218,7 @@ export class OnlineClient {
         // Spelers krijgen een token om te hervatten; een toeschouwer (geen token)
         // komt na verbindingsverlies gewoon opnieuw binnen via zijn `join`.
         if (msg.token) saveSession({ code: msg.code, token: msg.token });
-        this.update({ code: msg.code, iceServers: msg.iceServers ?? [] });
+        this.update({ code: msg.code, iceServers: msg.iceServers ?? [], pushKey: msg.pushKey ?? null });
         return;
       case 'signal':
         this.signalHandler?.(msg.from, msg.data);
@@ -244,7 +253,7 @@ export class OnlineClient {
         return;
       case 'error':
         if (msg.code === 'ROOM_NOT_FOUND' || msg.code === 'INVALID_SESSION' || msg.code === 'ROOM_FULL' || msg.code === 'REMOVED') {
-          saveSession(null);
+          forgetSession(this.code ?? (this.intent.kind === 'create' ? null : this.intent.code));
           this.update({ fatal: msg.message });
           this.dispose();
         } else if (msg.code === 'SESSION_REPLACED') {
