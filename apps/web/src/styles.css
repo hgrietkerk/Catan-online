@@ -5012,3 +5012,191 @@ button.advice-link[aria-expanded='true'] {
     padding-left: 0;
   }
 }
+
+/* Zwevend advies (groot scherm): net als de chat te verslepen aan de kopregel en breder te maken aan de hoek. */
+.advice.floating {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 12px 14px;
+  border-radius: var(--radius-panel);
+  box-shadow: 0 3px 0 var(--gold-deep), 0 16px 34px rgb(0 0 0 / 0.4);
+}
+
+.advice-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  padding-right: 34px;
+}
+
+.advice.floating:has(.advice-tools button + button) .advice-bar {
+  padding-right: 66px;
+}
+
+.advice.floating .advice-bulb {
+  font-size: 18px;
+}
+
+.advice.floating .advice-why {
+  margin-top: 0;
+  padding-left: 0;
+}
+
+.advice-move {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 40px;
+  height: 40px;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 6px 0 0;
+  border: 0;
+  border-radius: var(--radius-panel) 0 0 0;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: grab;
+  touch-action: none;
+}
+
+.advice.floating:has(.advice-tools button + button) .advice-move {
+  right: 72px;
+}
+
+.advice-move svg {
+  fill: currentColor;
+  opacity: 0.55;
+}
+
+.advice-move:hover:not(:disabled),
+.advice-move:focus-visible {
+  background: transparent;
+  color: var(--text);
+}
+
+.advice-move:hover svg,
+.advice-move:focus-visible svg {
+  opacity: 1;
+}
+
+.advice-tools {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  display: flex;
+  gap: 2px;
+}
+
+.advice-tools button {
+  width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.advice-tools button:first-child:not(:last-child) {
+  font-size: 18px;
+}
+
+.advice-tools button:hover:not(:disabled) {
+  background: var(--seg);
+  color: var(--text);
+}
+
+.advice-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 2px;
+}
+
+.advice-actions button.primary {
+  min-height: 38px;
+  padding: 0 1.1rem;
+}
+
+.advice-resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 18px;
+  min-height: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 0 0 var(--radius-panel) 0;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.advice-resize svg {
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  fill: none;
+}
+
+.advice-resize:hover:not(:disabled) {
+  background: transparent;
+  color: var(--text);
+}
+
+.advice.dragging {
+  user-select: none;
+}
+
+.advice.dragging.move,
+.advice.dragging.move .advice-move {
+  cursor: grabbing;
+}
+
+@media (min-width: 1024px) {
+  .arena > .advice.floating,
+  .arena > .advice-show.floating {
+    position: absolute;
+    top: 6px;
+    right: 14px;
+    z-index: 5;
+  }
+
+  .arena > .advice.floating {
+    width: clamp(270px, 22vw, 340px);
+    max-width: calc(100% - 12px);
+    max-height: calc(100% - 12px);
+    overflow: auto;
+  }
+
+  .arena > .advice-show.floating {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--surface);
+    box-shadow: 0 4px 12px rgb(0 0 0 / 0.25);
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  /* Porren en ballonnen blijven zichtbaar, ook als het advies rechtsboven staat. */
+  .arena:has(> .advice.floating) .bubbles {
+    z-index: 6;
+  }
+}

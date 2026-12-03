@@ -1,7 +1,7 @@
 import { adviseAction, createGame, type Advice } from '@catan-online/engine';
 import { DEFAULT_SETTINGS } from '@catan-online/protocol';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { AdvicePanel, adviceTip } from '../src/components/AdvicePanel';
 import { Board } from '../src/components/Board';
 import { settingPills } from '../src/game/settings';
@@ -33,6 +33,44 @@ describe('trainingsmodus: advies van de ultra-bot', () => {
     const hidden = panel({ hidden: true });
     expect(hidden).toContain('Advies tonen');
     expect(hidden).not.toContain('Bouw een stad');
+  });
+
+  it('groot scherm: zwevend zoals de chat, met greep, hoekje en inklapknop', () => {
+    const html = panel({ floating: true });
+    expect(html.startsWith('<section class="advice panel floating"')).toBe(true);
+    expect(html).toContain('aria-label="Advies verplaatsen"');
+    expect(html).toContain('aria-label="Advies breder of smaller maken"');
+    expect(html).toContain('aria-label="Advies verbergen"');
+    expect(html).not.toContain('Advies terug op zijn plek');
+    expect(html).toContain('<li>Steden eerst: zo kom je het snelst aan punten.</li>');
+    expect(html).toContain('>Doe dit</button>');
+    // Niet zwevend (telefoon): niets te verslepen.
+    expect(panel()).not.toContain('Advies verplaatsen');
+  });
+
+  describe('onthouden plek', () => {
+    afterEach(() => {
+      delete (globalThis as { localStorage?: unknown }).localStorage;
+    });
+
+    it('staat waar je hem neerzette, met een knop om terug te zetten; ingeklapt op dezelfde plek', () => {
+      const store = new Map([['eiland.adviceLayout', JSON.stringify({ x: 0, y: 1, w: 360, h: null })]]);
+      (globalThis as { localStorage?: unknown }).localStorage = {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => store.set(k, v),
+        removeItem: (k: string) => store.delete(k),
+      };
+      const html = panel({ floating: true });
+      expect(html).toContain('width:360px');
+      expect(html).toContain('right:auto');
+      expect(html).toContain('aria-label="Advies terug op zijn plek"');
+      const pill = panel({ floating: true, hidden: true });
+      expect(pill).toContain('class="advice-show floating"');
+      expect(pill).toContain('translate(0%, -100%)');
+      expect(pill).not.toContain('width:360px');
+      // Op de telefoon telt de bewaarde plek niet.
+      expect(panel()).not.toContain('width:360px');
+    });
   });
 
   it('wijst de plek aan op het bord', () => {
