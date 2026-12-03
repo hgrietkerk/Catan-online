@@ -17,7 +17,7 @@
     "@catan-online/protocol": "0.1.0",
     "pg": "^8.13.1",
     "web-push": "^3.6.7",
-    "ws": "^8.23.0"
+    "ws": "^8.23.1"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
