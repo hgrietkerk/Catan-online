@@ -3099,3 +3099,26 @@ a.button.whatsapp {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+/* Verlaten: even weg of het spel stoppen. */
+.leave-dialog {
+  width: min(28rem, 100%);
+}
+
+.leave-dialog h2 {
+  margin: 0;
+}
+
+button.danger {
+  background: var(--danger-text);
+  border-color: var(--danger-text);
+  color: #fff;
+  font-weight: 600;
+}
+
+@media (prefers-color-scheme: dark) {
+  button.danger {
+    background: #b3261e;
+    border-color: #b3261e;
+  }
+}

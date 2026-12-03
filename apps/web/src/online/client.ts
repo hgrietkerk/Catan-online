@@ -164,6 +164,13 @@ export class OnlineClient {
     this.send({ type: 'back' });
   }
 
+  /** Het spel voor iedereen stoppen (alleen de host); de kamer verdwijnt. */
+  end() {
+    this.send({ type: 'end' });
+    forgetSession(this.code);
+    this.dispose();
+  }
+
   /** Kamer verlaten en de verbinding sluiten. */
   leave() {
     this.send({ type: 'leave' });
@@ -252,7 +259,7 @@ export class OnlineClient {
         this.update({ notice: msg.error.message });
         return;
       case 'error':
-        if (msg.code === 'ROOM_NOT_FOUND' || msg.code === 'INVALID_SESSION' || msg.code === 'ROOM_FULL' || msg.code === 'REMOVED') {
+        if (msg.code === 'ROOM_NOT_FOUND' || msg.code === 'INVALID_SESSION' || msg.code === 'ROOM_FULL' || msg.code === 'REMOVED' || msg.code === 'ROOM_CLOSED') {
           forgetSession(this.code ?? (this.intent.kind === 'create' ? null : this.intent.code));
           this.update({ fatal: msg.message });
           this.dispose();
