@@ -29,6 +29,7 @@ import {
   type PushSubscriptionData,
   type Reaction,
   type RoomInfo,
+  type RoomPreview,
   type RoomSettings,
   type RoomStatus,
   type ServerErrorCode,
@@ -36,6 +37,7 @@ import {
   type SignalData,
   type TurnTimer,
 } from '@catan-online/protocol';
+import { advanceClock, shiftClock, type TurnClock } from './clock.js';
 import { MemoryStore, type Appended, type LoadedRoom, type RoomStore, type StoredRoom } from './store.js';
 
 /** Eén verbinding met een browser. Los van `ws`, zodat dit zonder netwerk te testen is. */
@@ -87,14 +89,16 @@ export class Room {
   events: GameEvent[] = [];
   chat: ChatMessage[] = [];
 
-  // Timer en automatische piloot
-  deadline: number | null = null;
-  segment = '';
-  timedOutSegment: string | null = null;
+  // Beurtklok en automatische piloot
+  clock: TurnClock | null = null;
+  /** De laatste verlopen termijn (beurt of wachtstap): het strafpunt telt één keer per termijn. */
+  timedOut = '';
   lastChange = 0;
   /** Soort van de laatste zet (voor de bedenktijd van bots). */
   lastActionType: Action['type'] | null = null;
   paused = false;
+  /** Sinds wanneer het spel stilstaat omdat niemand online is (samen online). */
+  pausedAt = 0;
   autopilotKey = '';
 
   constructor(
@@ -109,6 +113,11 @@ export class Room {
 
   member(id: PlayerId): Member | undefined {
     return this.members.find((m) => m.id === id);
+  }
+
+  /** Einde van wat de klok nu telt (de beurt, of een wachtstap voor anderen). */
+  get deadline(): number | null {
+    return this.clock?.deadline ?? null;
   }
 }
 
@@ -144,8 +153,6 @@ export type PushResult = 'sent' | 'gone' | 'failed';
 export type Notifier = (subscription: PushSubscriptionData, payload: PushPayload) => Promise<PushResult>;
 
 const CHAT_HISTORY = 100;
-/** Bedenktijd per speler in de bouwronde (als er een beurttimer is). */
-const BUILD_PHASE_SECONDS = 30;
 /** Minimale tijd tussen twee emoji-reacties van dezelfde speler. */
 const REACTION_COOLDOWN_MS = 800;
 /** Porren mag pas als de ander zo lang niets gedaan heeft, en hooguit zo vaak per speler. */
@@ -219,6 +226,8 @@ export class RoomManager {
         return this.resume(conn, msg.code, msg.token);
       case 'leave':
         return this.leave(conn);
+      case 'end':
+        return this.end(conn);
       case 'start':
         return this.start(conn);
       case 'action':
@@ -227,15 +236,24 @@ export class RoomManager {
         return this.chat(conn, msg.text);
       case 'settings':
         return this.hostOnly(conn, (room) => {
+          const count = msg.settings.playerCount;
+          if (count !== undefined && count !== null && count < room.members.length) {
+            return this.error(conn, 'INVALID_SETTINGS', `Er zitten al ${room.members.length} spelers in de kamer.`);
+          }
           room.settings = { ...room.settings, ...msg.settings };
         });
-      case 'addBot':
-        return this.hostOnly(conn, (room) => {
-          if (room.members.length >= MAX_PLAYERS) return this.error(conn, 'ROOM_FULL', 'Deze kamer is vol.');
+      case 'addBot': {
+        let added = false;
+        this.hostOnly(conn, (room) => {
+          if (room.members.length >= capacity(room)) return this.error(conn, 'ROOM_FULL', 'Deze kamer is vol.');
           const taken = new Set(room.members.map((m) => m.name));
           const member = this.addMember(room, BOT_NAMES.find((n) => !taken.has(n)) ?? 'Bot');
           member.bot = true;
+          added = true;
         });
+        if (added && session) this.autoStart(session.room);
+        return;
+      }
       case 'removePlayer':
         return this.hostOnly(conn, (room, host) => {
           const target = room.member(msg.player);
@@ -303,13 +321,17 @@ export class RoomManager {
       // Op je gemak loopt het spel gewoon door: dan is bijna nooit iedereen tegelijk online.
       const humansOnline = room.members.some((m) => !m.bot && m.conn);
       if (!humansOnline && !isAsyncGame(room.settings)) {
-        room.paused = true;
+        if (!room.paused) {
+          room.paused = true;
+          room.pausedAt = now;
+        }
         continue;
       }
       if (room.paused) {
+        // Verder waar het spel bleef: de klok is meegeschoven, er gaat geen tijd verloren.
         room.paused = false;
         room.lastChange = now;
-        room.deadline = this.newDeadline(room, now);
+        if (room.clock) room.clock = shiftClock(room.clock, now - room.pausedAt);
         this.broadcastGame(room);
       }
 
@@ -359,14 +381,7 @@ export class RoomManager {
       room.initialGame = stored.initialGame;
       room.events = events;
       room.lastChange = now;
-      if (room.game) {
-        room.segment = segmentKey(room.game);
-        room.deadline = room.status === 'playing' ? this.newDeadline(room, now) : null;
-        // Op je gemak: de bewaarde deadline blijft gelden (een herstart geeft geen extra tijd).
-        if (room.status === 'playing' && isAsyncGame(room.settings) && stored.segment === room.segment && typeof stored.deadline === 'number') {
-          room.deadline = stored.deadline;
-        }
-      }
+      if (room.game && room.status === 'playing') room.clock = restoredClock(room, stored, now);
       this.rooms.set(room.code, room);
     }
     return loaded.length;
@@ -392,10 +407,11 @@ export class RoomManager {
     const room = this.rooms.get(code);
     if (!room) return this.error(conn, 'ROOM_NOT_FOUND', `Kamer ${code} bestaat niet (meer).`);
     if (room.status === 'lobby') {
-      if (room.members.length >= MAX_PLAYERS) return this.error(conn, 'ROOM_FULL', 'Deze kamer is vol.');
+      if (room.members.length >= capacity(room)) return this.error(conn, 'ROOM_FULL', 'Deze kamer is vol.');
       this.detach(conn);
       this.attach(conn, room, this.addMember(room, name));
       this.persist(room);
+      this.autoStart(room);
       return;
     }
     // Spel is al begonnen: meekijken als toeschouwer.
@@ -411,7 +427,7 @@ export class RoomManager {
     if (!member) return this.error(conn, 'INVALID_SESSION', 'Je plek in deze kamer is niet meer geldig.');
     if (member.conn && member.conn !== conn) {
       const old = member.conn;
-      old.send({ type: 'error', code: 'SESSION_REPLACED', message: 'Je bent in een ander venster verder gegaan.' });
+      old.send({ type: 'error', code: 'SESSION_REPLACED', message: 'Je speelt nu verder op een ander apparaat of in een ander venster.' });
       this.sessions.delete(old);
       old.close(4000, 'session replaced');
     }
@@ -441,6 +457,39 @@ export class RoomManager {
     this.broadcastRoom(room);
   }
 
+  /**
+   * Het spel voor iedereen stoppen: de kamer verdwijnt (ook uit de database).
+   * Alleen de host mag dat (wie alleen tegen bots speelt, is altijd de host).
+   */
+  private end(conn: Connection) {
+    const session = this.sessions.get(conn);
+    if (!session?.member) return this.error(conn, 'NOT_IN_ROOM', 'Je zit niet in een kamer.');
+    const { room, member } = session;
+    if (room.hostToken !== member.token) {
+      const host = room.members.find((m) => m.token === room.hostToken);
+      return this.error(conn, 'NOT_HOST', `Alleen ${host?.name ?? 'de host'} kan het spel voor iedereen stoppen.`);
+    }
+    const message = `${member.name} heeft het spel in kamer ${room.code} gestopt.`;
+    this.sessions.delete(conn);
+    for (const m of room.members) {
+      if (m === member || m.bot) continue;
+      if (m.conn) {
+        this.sessions.delete(m.conn);
+        m.conn.send({ type: 'error', code: 'ROOM_CLOSED', message });
+      } else if (m.push && this.opts.notify) {
+        // Wie niet online is, hoort het via een seintje (als dat aan staat).
+        void this.opts.notify(m.push, { title: `Eiland · kamer ${room.code}`, body: message, url: '/', tag: `eiland-${room.code}` }).catch(() => {});
+      }
+    }
+    for (const c of room.spectators.keys()) {
+      this.sessions.delete(c);
+      c.send({ type: 'error', code: 'ROOM_CLOSED', message });
+    }
+    room.spectators.clear();
+    this.deleteRoom(room);
+    this.opts.log(`kamer ${room.code} gestopt door de host`);
+  }
+
   private start(conn: Connection) {
     const session = this.sessions.get(conn);
     if (!session?.member) return this.error(conn, 'NOT_IN_ROOM', 'Je zit niet in een kamer.');
@@ -450,7 +499,22 @@ export class RoomManager {
     if (room.members.length < MIN_PLAYERS) {
       return this.error(conn, 'NOT_ENOUGH_PLAYERS', `Er zijn minstens ${MIN_PLAYERS} spelers nodig.`);
     }
+    this.startGame(room);
+  }
 
+  /**
+   * Het gekozen aantal spelers is bereikt door iemand die net binnenkwam (of een
+   * bot): het spel begint vanzelf. Niet na "nog een potje" of het wijzigen van
+   * de instellingen, zodat de host dan nog rustig kan bijstellen.
+   */
+  private autoStart(room: Room) {
+    const target = room.settings.playerCount;
+    if (room.status !== 'lobby' || target === null || room.members.length < Math.max(target, MIN_PLAYERS)) return;
+    this.opts.log(`kamer ${room.code}: ${target} spelers aangemeld, spel start vanzelf`);
+    this.startGame(room);
+  }
+
+  private startGame(room: Room) {
     // Willekeurige beurtvolgorde en een geheime, onvoorspelbare seed.
     const lobbyIds = new Map(room.members.map((m) => [m, m.id]));
     for (let i = room.members.length - 1; i > 0; i--) {
@@ -476,9 +540,9 @@ export class RoomManager {
     room.status = 'playing';
     room.events = [];
     room.lastChange = now;
-    room.segment = segmentKey(room.game);
-    room.deadline = this.newDeadline(room, now);
-    room.timedOutSegment = null;
+    room.clock = advanceClock(null, room.game, room.settings.turnSeconds, now);
+    room.paused = false;
+    room.timedOut = '';
     for (const m of room.members) m.rematch = false;
     this.broadcastRoom(room);
     // Een nieuw spel (ook na "nog een potje"): de geschiedenis begint opnieuw.
@@ -542,17 +606,13 @@ export class RoomManager {
     room.lastChange = now;
     room.lastActionType = action.type;
     room.lastActivity = now;
-    const key = segmentKey(room.game);
-    if (key !== room.segment) {
-      room.segment = key;
-      room.deadline = this.newDeadline(room, now);
-    }
+    room.clock = advanceClock(room.clock, room.game, room.settings.turnSeconds, now);
 
     this.broadcastEvents(room, result.events);
     this.broadcastGame(room);
     if (room.game.phase === 'gameOver') {
       room.status = 'finished';
-      room.deadline = null;
+      room.clock = null;
       this.broadcastRoom(room);
       this.opts.log(`kamer ${room.code}: spel afgelopen`);
     }
@@ -589,11 +649,18 @@ export class RoomManager {
     return this.opts.botDelayMs * factor * speed;
   }
 
-  /** De beurttijd is verstreken: standaardactie voor wie er nog aan zet is. */
+  /**
+   * De tijd is om. Voor de speler aan de beurt maakt een bot de beurt af (dobbelen, zo nodig
+   * de rover, dan beëindigen; bouwen doet hij niet). Bij afleggen legt een bot af voor wie
+   * nog moet, een ruilvoorstel waarop niet geantwoord is vervalt, en in de bouwronde is de
+   * bouwer klaar.
+   */
   private timeout(room: Room) {
     const game = room.game!;
-    const firstTime = room.timedOutSegment !== room.segment;
-    room.timedOutSegment = room.segment;
+    const clock = room.clock!;
+    const term = `${clock.turnKey}|${clock.kind}|${clock.waitKey}`;
+    const firstTime = room.timedOut !== term;
+    room.timedOut = term;
     let awayChanged = false;
     const blame = (member: Member) => {
       if (!firstTime || member.bot) return;
@@ -604,34 +671,64 @@ export class RoomManager {
       }
     };
 
-    if (game.phase === 'specialBuild') {
-      // Niet gebouwd binnen de tijd: "klaar" (geen strafpunt, bouwen is vrijwillig).
-      const builder = game.buildQueue?.[0];
-      const member = builder === undefined ? undefined : room.member(builder);
-      if (member) this.apply(room, member, { type: 'endTurn' }, 'timeout');
-      return;
-    }
-    if (game.phase === 'discard') {
-      for (const p of waitingFor(game)) {
-        const member = room.member(p)!;
-        const action = chooseBotAction(room.game!, p, this.random);
-        if (action) this.apply(room, member, action, 'timeout');
+    switch (clock.kind) {
+      case 'build': {
+        // Niet gebouwd binnen de tijd: "klaar" (geen strafpunt, bouwen is vrijwillig).
+        const builder = game.buildQueue?.[0];
+        const member = builder === undefined ? undefined : room.member(builder);
+        if (member) this.apply(room, member, { type: 'endTurn' }, 'timeout');
+        break;
+      }
+      case 'discard':
+        for (const p of waitingFor(game)) {
+          const member = room.member(p)!;
+          const action = chooseBotAction(room.game!, p, this.random);
+          if (action) this.apply(room, member, action, 'timeout');
+          blame(member);
+        }
+        break;
+      case 'trade': {
+        // Geen antwoord is "nee" (geen strafpunt: antwoorden is niet verplicht).
+        const offer = game.tradeOffer;
+        if (!offer) break;
+        offer.responses.forEach((r, p) => {
+          const member = room.member(p);
+          if (r === 'pending' && member && room.game?.tradeOffer?.id === offer.id) {
+            this.apply(room, member, { type: 'respondTrade', offerId: offer.id, accept: false }, 'timeout');
+          }
+        });
+        break;
+      }
+      case 'turn': {
+        const member = room.member(game.currentPlayer)!;
         blame(member);
+        this.finishTurn(room, member);
+        break;
       }
-    } else {
-      const member = room.member(game.currentPlayer)!;
-      if (game.phase === 'main') {
-        if (game.tradeOffer) this.apply(room, member, { type: 'cancelTrade' }, 'timeout');
-        this.apply(room, member, { type: 'endTurn' }, 'timeout');
-      } else {
-        const action = chooseBotAction(game, game.currentPlayer, this.random);
-        if (action) this.apply(room, member, action, 'timeout');
-      }
-      blame(member);
     }
     if (awayChanged) {
       this.broadcastRoom(room);
       this.persist(room);
+    }
+  }
+
+  /**
+   * De beurt afmaken voor wie te laat is. Stopt zodra het spel op anderen wacht (bij een 7:
+   * afleggen); daarna loopt de klok verder met de resterende tijd (0) en gaat het hier verder.
+   */
+  private finishTurn(room: Room, member: Member) {
+    const turnKey = room.clock?.turnKey;
+    for (let i = 0; i < 40; i++) {
+      const game = room.game!;
+      if (game.phase === 'gameOver' || room.clock?.turnKey !== turnKey || room.clock?.kind !== 'turn') return;
+      if (game.phase === 'main') {
+        if (game.tradeOffer) this.apply(room, member, { type: 'cancelTrade' }, 'timeout');
+        this.apply(room, member, { type: 'endTurn' }, 'timeout');
+        return;
+      }
+      // Gewoon dobbelen (geen ontwikkelingskaarten spelen namens iemand); verder wat de bot kiest.
+      const action: Action | null = game.phase === 'roll' ? { type: 'rollDice' } : chooseBotAction(game, game.currentPlayer, this.random);
+      if (!action || !this.apply(room, member, action, 'timeout')) return;
     }
   }
 
@@ -648,14 +745,6 @@ export class RoomManager {
       room.autopilotKey = key;
       this.broadcastRoom(room);
     }
-  }
-
-  private newDeadline(room: Room, now: number): number | null {
-    const seconds = room.settings.turnSeconds;
-    if (!seconds || !room.game || room.game.phase === 'gameOver') return null;
-    // De bouwronde is kort: hooguit 30 seconden per speler.
-    const limit = room.game.phase === 'specialBuild' ? Math.min(seconds, BUILD_PHASE_SECONDS) : seconds;
-    return now + limit * 1000;
   }
 
   private chat(conn: Connection, text: string) {
@@ -776,7 +865,7 @@ export class RoomManager {
         } else if (p !== game.currentPlayer && offer) {
           messages.set(m, {
             key: `${turnKey}|ruil|${offer.id}`,
-            body: `${names[offer.from] ?? 'Iemand'} doet je een ruilvoorstel.`,
+            body: `${names[offer.from] ?? 'Iemand'} doet je een ruilvoorstel.${left}`,
           });
         } else if (p === game.currentPlayer) {
           const what =
@@ -810,10 +899,9 @@ export class RoomManager {
     room.game = null;
     room.initialGame = null;
     room.events = [];
-    room.deadline = null;
-    room.segment = '';
-    room.timedOutSegment = null;
+    room.clock = null;
     room.paused = false;
+    room.timedOut = '';
     for (const m of room.members) {
       m.rematch = false;
       m.away = false;
@@ -900,6 +988,20 @@ export class RoomManager {
     }
   }
 
+  /** Openbare samenvatting voor de uitnodiging (welkomstscherm en linkvoorbeeld), of `null`. */
+  preview(code: string): RoomPreview | null {
+    const room = this.rooms.get(code);
+    if (!room) return null;
+    const host = room.members.find((m) => m.token === room.hostToken) ?? room.members.find((m) => !m.bot);
+    return {
+      code: room.code,
+      status: room.status,
+      host: host?.name ?? 'De host',
+      players: room.members.map((m) => ({ name: m.name, bot: m.bot })),
+      settings: { ...room.settings },
+    };
+  }
+
   private roomInfo(room: Room, you: PlayerId | null): RoomInfo {
     const now = this.opts.now();
     return {
@@ -923,8 +1025,18 @@ export class RoomManager {
   }
 
   private timer(room: Room): TurnTimer | null {
-    if (room.deadline === null || !room.game || room.paused) return null;
-    return { deadline: room.deadline, serverTime: this.opts.now(), waitingFor: waitingFor(room.game) };
+    const { clock, game } = room;
+    if (!clock || !game || room.paused) return null;
+    // Bij een ruilvoorstel wacht de klok op de anderen, niet op de aanbieder.
+    const waiting = clock.kind === 'trade' ? waitingFor(game).filter((p) => p !== game.currentPlayer) : waitingFor(game);
+    return {
+      deadline: clock.deadline,
+      serverTime: this.opts.now(),
+      waitingFor: waiting,
+      kind: clock.kind,
+      span: clock.span,
+      paused: clock.kind === 'discard' || clock.kind === 'trade' ? { player: game.currentPlayer, left: clock.left } : null,
+    };
   }
 
   private forEach(room: Room, fn: (conn: Connection, viewer: PlayerId | null) => void) {
@@ -975,7 +1087,7 @@ export class RoomManager {
       createdAt: room.createdAt,
       updatedAt: this.opts.now(),
       deadline: room.deadline,
-      segment: room.segment,
+      clock: room.clock,
     };
     this.opts.store.save(stored, appended);
   }
@@ -993,11 +1105,32 @@ export function formatDuration(ms: number): string {
   return hours === 1 ? 'nog 1 uur' : `nog ${hours} uur`;
 }
 
+/** Hoeveel spelers er in de kamer passen: het gekozen aantal, anders het maximum. */
+function capacity(room: Room): number {
+  return room.settings.playerCount ?? MAX_PLAYERS;
+}
+
 function newKey(): string {
   return randomBytes(8).toString('hex');
 }
 
-/** Een "beurtfase": de timer begint opnieuw zodra deze verandert (in de bouwronde per bouwer). */
-function segmentKey(game: GameState): string {
+/** De beurtfase van de oude klok per stap; alleen nog om opgeslagen spellen te herkennen. */
+function legacySegmentKey(game: GameState): string {
   return `${game.turn}|${game.phase}|${game.currentPlayer}|${game.buildQueue?.[0] ?? ''}`;
+}
+
+/**
+ * De klok na een herstart. Op je gemak blijft de bewaarde deadline gelden (een herstart
+ * geeft geen extra tijd), ook voor spellen van vóór de klok per beurt. Samen online
+ * begint de beurt opnieuw: het spel staat dan toch stil tot iemand terugkomt.
+ */
+function restoredClock(room: Room, stored: StoredRoom, now: number): TurnClock | null {
+  const game = room.game!;
+  const fresh = advanceClock(null, game, room.settings.turnSeconds, now);
+  if (!fresh || !isAsyncGame(room.settings)) return fresh;
+  if (stored.clock && stored.clock.turnKey === fresh.turnKey) return advanceClock(stored.clock, game, room.settings.turnSeconds, now);
+  if (!stored.clock && typeof stored.deadline === 'number' && stored.segment === legacySegmentKey(game)) {
+    return { ...fresh, deadline: stored.deadline };
+  }
+  return fresh;
 }

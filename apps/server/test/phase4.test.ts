@@ -46,7 +46,7 @@ describe('lobby: instellingen en bots', () => {
   it('de host stelt de beurttijd in en voegt bots toe of verwijdert ze', () => {
     const { conns, send } = setup({ humans: 2, bots: 2, turnSeconds: 90 });
     const room = conns[1]!.last('room')!.room;
-    expect(room.settings).toEqual({ turnSeconds: 90, victoryPoints: 10, discardLimit: 7, friendlyRobber: false, botLevel: 'normal', botSpeed: 'normal', chatFilter: true });
+    expect(room.settings).toEqual({ turnSeconds: 90, playerCount: null, victoryPoints: 10, discardLimit: 7, friendlyRobber: false, botLevel: 'normal', botSpeed: 'normal', chatFilter: true });
     expect(room.players.map((p) => [p.name, p.bot])).toEqual([
       ['Anna', false],
       ['Bram', false],
@@ -67,7 +67,7 @@ describe('lobby: instellingen en bots', () => {
   it('huisregels gaan mee in het spel', () => {
     const { conns, send, room } = setup({ humans: 2 });
     send(conns[0]!, { type: 'settings', settings: { victoryPoints: 12, discardLimit: 9, friendlyRobber: true } });
-    expect(conns[1]!.last('room')!.room.settings).toEqual({ turnSeconds: 60, victoryPoints: 12, discardLimit: 9, friendlyRobber: true, botLevel: 'normal', botSpeed: 'normal', chatFilter: true });
+    expect(conns[1]!.last('room')!.room.settings).toEqual({ turnSeconds: 60, playerCount: null, victoryPoints: 12, discardLimit: 9, friendlyRobber: true, botLevel: 'normal', botSpeed: 'normal', chatFilter: true });
     send(conns[0]!, { type: 'start' });
     expect(room().game!.config).toMatchObject({ victoryPointsToWin: 12, discardLimit: 9, friendlyRobber: true });
     expect(conns[1]!.last('game')!.view.config).toMatchObject({ victoryPointsToWin: 12, friendlyRobber: true });
@@ -99,32 +99,44 @@ describe('lobby: instellingen en bots', () => {
 });
 
 describe('beurttimer', () => {
-  it('na het verstrijken volgt een standaardactie; twee keer = automatische piloot', () => {
+  it('de tijd geldt voor de hele beurt; is die om, dan maakt een bot hem af; twee beurten = automatische piloot', () => {
     const { manager, conns, send, time, room } = setup({ humans: 2, turnSeconds: 60 });
     send(conns[0]!, { type: 'start' });
     const game = () => room().game!;
+    const member = (id: number) => room().members.find((m) => m.id === id)!;
     const first = game().currentPlayer;
     const timer = connFor(conns, first)!.last('game')!.timer!;
     expect(timer.deadline - timer.serverTime).toBe(60_000);
     expect(timer.waitingFor).toEqual([first]);
+    expect(timer.kind).toBe('turn');
 
-    time.advance(59_000);
-    manager.tick();
-    expect(game().phase).toBe('setupSettlement'); // nog niet verlopen
-
-    time.advance(2_000);
-    manager.tick(); // verlopen: de bot plaatst het dorp
+    // Zelf een dorp plaatsen: voor de weg komt er geen nieuwe minuut bij.
+    time.advance(40_000);
+    send(connFor(conns, first)!, { type: 'action', seq: 1, action: chooseBotAction(game(), first, createRandom(1))! });
     expect(game().phase).toBe('setupRoad');
-    expect(room().members.find((m) => m.id === first)!.timeouts).toBe(1);
+    const after = connFor(conns, first)!.last('game')!.timer!;
+    expect(after.deadline - after.serverTime).toBe(20_000);
 
+    time.advance(21_000);
+    manager.tick(); // verlopen: de bot plaatst de weg en de beurt is voorbij
+    expect(game().currentPlayer).not.toBe(first);
+    expect(member(first).timeouts).toBe(1);
+    expect(member(first).away).toBe(false);
+
+    // De ander laat twee beurten achter elkaar verlopen (in de opbouw komt die twee keer na elkaar).
+    const second = game().currentPlayer;
     time.advance(61_000);
-    manager.tick(); // tweede keer: weg plaatsen + automatische piloot aan
-    const info = conns[0]!.last('room')!.room.players.find((p) => p.id === first)!;
+    manager.tick();
+    expect(member(second).timeouts).toBe(1);
+    expect(game().currentPlayer).toBe(second);
+    time.advance(61_000);
+    manager.tick();
+    const info = conns[0]!.last('room')!.room.players.find((p) => p.id === second)!;
     expect(info.autopilot).toBe(true);
 
     // "Ik speel zelf weer"
-    send(connFor(conns, first)!, { type: 'back' });
-    expect(conns[0]!.last('room')!.room.players.find((p) => p.id === first)!.autopilot).toBe(false);
+    send(connFor(conns, second)!, { type: 'back' });
+    expect(conns[0]!.last('room')!.room.players.find((p) => p.id === second)!.autopilot).toBe(false);
   });
 
   it('in de hoofdfase: open aanbod intrekken en beurt beëindigen', () => {

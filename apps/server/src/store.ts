@@ -1,6 +1,7 @@
 import type { Action, GameEvent, GameState, PlayerId } from '@catan-online/engine';
 import type { ChatMessage, PushSubscriptionData, RoomSettings, RoomStatus } from '@catan-online/protocol';
 import pg from 'pg';
+import type { TurnClock } from './clock.js';
 
 /** Alles wat nodig is om een kamer na een herstart te herstellen. */
 export interface StoredRoom {
@@ -25,8 +26,11 @@ export interface StoredRoom {
   initialGame: GameState | null;
   createdAt: number;
   updatedAt: number;
-  /** Deadline van de beurttimer en de beurtfase waar die bij hoort (zodat een lange beurttijd een herstart overleeft). */
+  /** Einde van wat de beurtklok nu telt (ter info; de klok zelf staat in `clock`). */
   deadline?: number | null;
+  /** Beurtklok, zodat een lange beurttijd een herstart overleeft. */
+  clock?: TurnClock | null;
+  /** Beurtfase van de oude klok per stap (spellen opgeslagen vóór de klok per beurt). */
   segment?: string;
 }
 

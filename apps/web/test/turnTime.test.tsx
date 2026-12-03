@@ -1,0 +1,59 @@
+import { TURN_SECONDS_STEPS } from '@catan-online/protocol';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { exactSeconds, formatTurnTime, nearestStep, TurnTimePicker } from '../src/components/TurnTimePicker';
+
+describe('tijd per beurt: 1 minuut tot 24 uur', () => {
+  it('leesbare tijden', () => {
+    expect(formatTurnTime(null)).toBe('Geen limiet');
+    expect(formatTurnTime(60)).toBe('1 minuut');
+    expect(formatTurnTime(90)).toBe('1½ minuut');
+    expect(formatTurnTime(120)).toBe('2 minuten');
+    expect(formatTurnTime(45 * 60)).toBe('45 minuten');
+    expect(formatTurnTime(3600)).toBe('1 uur');
+    expect(formatTurnTime(7 * 3600 + 15 * 60)).toBe('7 uur 15 min');
+    expect(formatTurnTime(24 * 3600)).toBe('24 uur');
+  });
+
+  it('de schuif springt naar de dichtstbijzijnde stap', () => {
+    expect(TURN_SECONDS_STEPS[nearestStep(120)]).toBe(120);
+    expect(TURN_SECONDS_STEPS[nearestStep(24 * 3600)]).toBe(24 * 3600);
+    expect(TURN_SECONDS_STEPS[nearestStep(25 * 60)]).toBe(1800); // 25 min → 30 min
+    expect(TURN_SECONDS_STEPS[nearestStep(7 * 3600)]).toBe(8 * 3600);
+  });
+
+  it('precies invullen: uren en minuten, begrensd op 1 minuut tot 24 uur', () => {
+    expect(exactSeconds('0', '5')).toBe(300);
+    expect(exactSeconds('7', '15')).toBe(7 * 3600 + 15 * 60);
+    expect(exactSeconds('', '45')).toBe(45 * 60);
+    expect(exactSeconds('0', '0')).toBe(60);
+    expect(exactSeconds('30', '0')).toBe(24 * 3600);
+    expect(exactSeconds('1.5', '')).toBe(5400);
+    expect(exactSeconds('x', '1')).toBeNull();
+    expect(exactSeconds('-1', '1')).toBeNull();
+  });
+
+  it('de host krijgt een schuif en invulvelden; anderen zien alleen de keuze', () => {
+    const host = renderToStaticMarkup(<TurnTimePicker value={120} editable onChange={() => {}} />);
+    expect(host).toContain('2 minuten');
+    expect(host).toContain('Samen online');
+    expect(host).toContain('type="range"');
+    expect(host).toContain('aria-label="Uren per beurt"');
+    expect(host).toContain('aria-label="Minuten per beurt"');
+
+    const guest = renderToStaticMarkup(<TurnTimePicker value={12 * 3600} editable={false} onChange={() => {}} />);
+    expect(guest).toContain('12 uur');
+    expect(guest).toContain('Op je gemak');
+    expect(guest).not.toContain('type="range"');
+
+    const none = renderToStaticMarkup(<TurnTimePicker value={null} editable onChange={() => {}} />);
+    expect(none).toContain('Geen limiet');
+    expect(none).toMatch(/type="checkbox" checked=""/);
+    expect(none).not.toContain('type="range"');
+  });
+
+  it('vanaf 10 minuten is het op je gemak', () => {
+    expect(renderToStaticMarkup(<TurnTimePicker value={540} editable={false} onChange={() => {}} />)).toContain('Samen online');
+    expect(renderToStaticMarkup(<TurnTimePicker value={600} editable={false} onChange={() => {}} />)).toContain('Op je gemak');
+  });
+});

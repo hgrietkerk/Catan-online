@@ -33,14 +33,29 @@ export const ROOM_CODE_LENGTH = 5;
 // Client → server
 // ---------------------------------------------------------------------------
 
-/**
- * Keuzes voor de beurttijd in seconden; `null` = geen limiet. Vanaf een uur is
- * het een spel "op je gemak" (zie `isAsyncGame`).
- */
-export const TURN_SECONDS_OPTIONS: readonly (number | null)[] = [null, 60, 90, 120, 180, 3600, 4 * 3600, 12 * 3600, 24 * 3600];
+/** Beurttijd in seconden: van 1 minuut tot 24 uur (`null` = geen limiet). */
+export const MIN_TURN_SECONDS = 60;
+export const MAX_TURN_SECONDS = 24 * 3600;
 
-/** Vanaf deze beurttijd speel je "op je gemak" (offline). */
-export const ASYNC_TURN_SECONDS = 3600;
+/**
+ * Stappen voor de schuif in de lobby. Daartussen mag ook: elke beurttijd van
+ * 1 minuut tot 24 uur in hele halve minuten (zie `isValidTurnSeconds`).
+ */
+export const TURN_SECONDS_STEPS: readonly number[] = [
+  60, 90, 120, 180, 240, 300, 420, 600, 900, 1200, 1800, 2700,
+  3600, 5400, 2 * 3600, 3 * 3600, 4 * 3600, 6 * 3600, 8 * 3600, 12 * 3600, 16 * 3600, 20 * 3600, 24 * 3600,
+];
+
+/** Vanaf deze beurttijd (10 minuten) speel je "op je gemak" (offline). */
+export const ASYNC_TURN_SECONDS = 600;
+
+/** Bedenktijd per bouwer in de bouwronde (5–6 spelers), als er een beurttijd is. */
+export const BUILD_ROUND_SECONDS = 30;
+
+/** Geldige beurttijd: `null` of 1 minuut tot 24 uur, in hele halve minuten. */
+export function isValidTurnSeconds(v: unknown): v is number | null {
+  return v === null || (Number.isInteger(v) && (v as number) >= MIN_TURN_SECONDS && (v as number) <= MAX_TURN_SECONDS && (v as number) % 30 === 0);
+}
 
 /**
  * Op je gemak spelen: iedereen doet zijn zet wanneer het uitkomt (hooguit de
@@ -62,6 +77,12 @@ export const BOT_SPEED_OPTIONS: readonly BotSpeedSetting[] = ['fast', 'normal', 
 /** Instellingen van een kamer (gekozen door de host in de lobby). */
 export interface RoomSettings {
   turnSeconds: number | null;
+  /**
+   * Met hoeveel spelers (bots tellen mee) er gespeeld wordt. Is dat aantal
+   * bereikt door een nieuwe speler of bot, dan start het spel vanzelf; meer
+   * spelers kunnen er dan niet bij. `null` = de host start zelf (2 tot 6).
+   */
+  playerCount: number | null;
   /** Huisregels */
   victoryPoints: number;
   discardLimit: number;
@@ -76,6 +97,7 @@ export interface RoomSettings {
 
 export const DEFAULT_SETTINGS: RoomSettings = {
   turnSeconds: 120,
+  playerCount: null,
   victoryPoints: 10,
   discardLimit: 7,
   friendlyRobber: false,
@@ -95,8 +117,12 @@ export function cleanSettings(value: unknown): Partial<RoomSettings> | null {
   for (const [key, v] of Object.entries(value)) {
     switch (key) {
       case 'turnSeconds':
-        if (!TURN_SECONDS_OPTIONS.includes(v as number | null)) return null;
-        result.turnSeconds = v as number | null;
+        if (!isValidTurnSeconds(v)) return null;
+        result.turnSeconds = v;
+        break;
+      case 'playerCount':
+        if (v !== null && !(Number.isInteger(v) && (v as number) >= MIN_PLAYERS && (v as number) <= MAX_PLAYERS)) return null;
+        result.playerCount = v as number | null;
         break;
       case 'victoryPoints':
         if (!VICTORY_POINT_OPTIONS.includes(v as number)) return null;
@@ -134,6 +160,8 @@ export type ClientMessage =
   | { type: 'join'; code: string; name: string }
   | { type: 'resume'; code: string; token: string }
   | { type: 'leave' }
+  /** Het spel voor iedereen stoppen en de kamer opheffen (alleen de host). */
+  | { type: 'end' }
   | { type: 'start' }
   | { type: 'action'; seq: number; action: Action }
   | { type: 'chat'; text: string }
@@ -251,11 +279,67 @@ export interface RoomInfo {
   settings: RoomSettings;
 }
 
+/** Openbare samenvatting van een kamer voor wie een uitnodiging opent (`GET /api/kamer/CODE`). */
+export interface RoomPreview {
+  code: string;
+  status: RoomStatus;
+  /** Naam van de host (wie de kamer heeft ingesteld). */
+  host: string;
+  players: { name: string; bot: boolean }[];
+  settings: RoomSettings;
+}
+
+/** "1 minuut", "1½ minuut", "15 minuten", "1 uur", "7 uur 15 min", "24 uur"; `null` = "Geen limiet". */
+export function formatTurnTime(seconds: number | null): string {
+  if (seconds === null) return 'Geen limiet';
+  if (seconds < 3600) {
+    const minutes = Math.floor(seconds / 60);
+    if (seconds % 60 >= 30) return `${minutes}½ minuut`;
+    return minutes === 1 ? '1 minuut' : `${minutes} minuten`;
+  }
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  return minutes ? `${hours} uur ${minutes} min` : `${hours} uur`;
+}
+
+/** Kop van een uitnodiging: "Hans nodigt je uit voor een rondje Eiland". */
+export function inviteTitle(host: string): string {
+  return `${host} nodigt je uit voor een rondje Eiland`;
+}
+
+/** De instellingen in één regel, voor het voorbeeld van de link in WhatsApp en andere apps. */
+export function inviteDescription(preview: Pick<RoomPreview, 'status' | 'settings'>): string {
+  const { settings } = preview;
+  if (preview.status === 'playing') return 'Het spel is al begonnen: tik op de link om mee te kijken.';
+  if (preview.status === 'finished') return 'Dit spel is afgelopen.';
+  const parts = [
+    settings.playerCount ? `${settings.playerCount} spelers` : `${MIN_PLAYERS} tot ${MAX_PLAYERS} spelers`,
+    settings.turnSeconds === null
+      ? 'geen tijdslimiet'
+      : `${formatTurnTime(settings.turnSeconds)} per beurt${isAsyncGame(settings) ? ' (op je gemak)' : ''}`,
+    settings.chatFilter ? 'nette chat' : 'chat zonder filter (18+)',
+  ];
+  if (settings.victoryPoints !== DEFAULT_SETTINGS.victoryPoints) parts.push(`tot ${settings.victoryPoints} punten`);
+  return `${parts.join(' · ')}. Tik op de link om mee te doen.`;
+}
+
 /** Aftelklok: wie moet er handelen en tot wanneer (servertijd, ms). */
+/**
+ * Wat de klok nu telt. De tijd per beurt geldt voor je hele beurt (`turn`) en staat stil
+ * zolang het spel op anderen wacht; die krijgen een eigen termijn: afleggen bij een 7
+ * (`discard`), antwoorden op een ruilvoorstel (`trade`) of de bouwronde (`build`).
+ */
+export type TimerKind = 'turn' | 'discard' | 'trade' | 'build';
+
 export interface TurnTimer {
   deadline: number;
   serverTime: number;
   waitingFor: PlayerId[];
+  kind?: TimerKind;
+  /** Lengte van deze termijn in ms (voor de voortgangsbalk). */
+  span?: number;
+  /** Tijdens afleggen of ruilen: de beurtklok van `player` staat stil met nog `left` ms. */
+  paused?: { player: PlayerId; left: number } | null;
 }
 
 export interface ChatMessage {
@@ -282,6 +366,8 @@ export type ServerErrorCode =
   | 'SERVER_FULL'
   | 'INVALID_SETTINGS'
   | 'REMOVED'
+  /** Het spel is gestopt en de kamer bestaat niet meer. */
+  | 'ROOM_CLOSED'
   | 'TOO_SOON';
 
 export type ServerMessage =
@@ -396,6 +482,7 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return code && token ? { type: 'resume', code, token } : null;
     }
     case 'leave':
+    case 'end':
     case 'start':
     case 'addBot':
     case 'back':

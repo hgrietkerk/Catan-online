@@ -55,7 +55,7 @@ De tabellen (`rooms`, `room_events`, `room_actions`, `app_config`) maakt de serv
 
 ### Seintjes (pushmeldingen)
 
-Bij spellen *op je gemak* (1 tot 24 uur per zet) krijgt wie aan de beurt is een melding op telefoon of computer. Dat gaat via Web Push: gratis, zonder telefoonnummers of e-mailadressen, en zonder account bij een externe dienst. De browser van de speler geeft een abonnement bij de pushdienst van zijn maker (Google, Apple of Mozilla); de server stuurt daar een versleuteld bericht naartoe.
+Bij spellen *op je gemak* (10 minuten tot 24 uur per beurt) krijgt wie aan de beurt is een melding op telefoon of computer. Dat gaat via Web Push: gratis, zonder telefoonnummers of e-mailadressen, en zonder account bij een externe dienst. De browser van de speler geeft een abonnement bij de pushdienst van zijn maker (Google, Apple of Mozilla); de server stuurt daar een versleuteld bericht naartoe.
 
 - Er hoeft niets ingesteld te worden. De server maakt bij de eerste start een sleutelpaar (VAPID) en bewaart dat in de tabel `app_config`. **Met Postgres** blijven de sleutels (en dus alle abonnementen) geldig na een nieuwe uitrol. **Zonder database** komt er bij elke herstart een nieuw sleutelpaar en moeten spelers seintjes opnieuw aanzetten.
 - Liever vaste sleutels buiten de database? Maak ze met `npx web-push generate-vapid-keys` en zet ze in `VAPID_PUBLIC_KEY` en `VAPID_PRIVATE_KEY`. Wissel ze niet zomaar: oude abonnementen werken dan niet meer.

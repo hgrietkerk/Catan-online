@@ -63,6 +63,9 @@ export function actingPlayer(view: { phase: Phase; currentPlayer: number; buildQ
 
 export const PLAYER_COLORS = ['#d23f3f', '#2f66d0', '#e0861a', '#2a9d8f', '#8e5bd0', '#d8559b'];
 
+/** Tekstkleur op de spelerskleur (donker op oranje, anders wit). */
+export const PLAYER_INK = ['#fff', '#fff', '#2a2418', '#fff', '#fff', '#fff'];
+
 /** "2 hout, 1 erts" — of "niets". */
 export function formatResources(count: Partial<ResourceCount>): string {
   const parts = RESOURCES.filter((r) => (count[r] ?? 0) > 0).map((r) => `${count[r]} ${RESOURCE_LABEL[r]}`);

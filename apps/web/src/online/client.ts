@@ -10,6 +10,7 @@ import {
   type RoomSettings,
   type ServerMessage,
   type SignalData,
+  type TurnTimer,
 } from '@catan-online/protocol';
 import type { PlayerId } from '@catan-online/engine';
 import { forgetSession, saveSession } from './session';
@@ -28,6 +29,9 @@ export type LiveItem =
   | { id: number; at: number; kind: 'reaction'; player: PlayerId; emoji: Reaction }
   | { id: number; at: number; kind: 'poke'; by: PlayerId; player: PlayerId };
 
+/** De beurtklok van de server, met de deadline omgerekend naar de klok van deze browser. */
+export type LocalTimer = Omit<TurnTimer, 'serverTime'>;
+
 export interface OnlineSnapshot {
   status: ConnectionStatus;
   code: string | null;
@@ -35,7 +39,7 @@ export interface OnlineSnapshot {
   view: PlayerView | null;
   legal: Action[];
   /** Aftelklok in lokale tijd (gecorrigeerd voor het verschil met de serverklok). */
-  timer: { deadline: number; waitingFor: PlayerId[] } | null;
+  timer: LocalTimer | null;
   /** Alle (voor mij gefilterde) events van het spel, voor logboek en statistiek. */
   events: GameEvent[];
   chat: ChatMessage[];
@@ -49,6 +53,10 @@ export interface OnlineSnapshot {
   notice: string | null;
   /** Onherstelbaar: terug naar het startscherm. */
   fatal: string | null;
+  /** Je plek is op een ander apparaat of in een ander venster verder gegaan; hier kun je hem terugnemen. */
+  replaced: boolean;
+  /** Je sleutel voor deze plek (voor de link "Verder op je telefoon"); `null` voor toeschouwers. */
+  token: string | null;
 }
 
 const INITIAL: OnlineSnapshot = {
@@ -65,6 +73,8 @@ const INITIAL: OnlineSnapshot = {
   pushKey: null,
   notice: null,
   fatal: null,
+  replaced: false,
+  token: null,
 };
 
 export function socketUrl(): string {
@@ -164,6 +174,13 @@ export class OnlineClient {
     this.send({ type: 'back' });
   }
 
+  /** Het spel voor iedereen stoppen (alleen de host); de kamer verdwijnt. */
+  end() {
+    this.send({ type: 'end' });
+    forgetSession(this.code);
+    this.dispose();
+  }
+
   /** Kamer verlaten en de verbinding sluiten. */
   leave() {
     this.send({ type: 'leave' });
@@ -218,7 +235,7 @@ export class OnlineClient {
         // Spelers krijgen een token om te hervatten; een toeschouwer (geen token)
         // komt na verbindingsverlies gewoon opnieuw binnen via zijn `join`.
         if (msg.token) saveSession({ code: msg.code, token: msg.token });
-        this.update({ code: msg.code, iceServers: msg.iceServers ?? [], pushKey: msg.pushKey ?? null });
+        this.update({ code: msg.code, token: msg.token, iceServers: msg.iceServers ?? [], pushKey: msg.pushKey ?? null });
         return;
       case 'signal':
         this.signalHandler?.(msg.from, msg.data);
@@ -227,8 +244,14 @@ export class OnlineClient {
         this.update({ room: msg.room });
         return;
       case 'game': {
-        const timer = msg.timer
-          ? { deadline: Date.now() + (msg.timer.deadline - msg.timer.serverTime), waitingFor: msg.timer.waitingFor }
+        const timer: LocalTimer | null = msg.timer
+          ? {
+              deadline: Date.now() + (msg.timer.deadline - msg.timer.serverTime),
+              waitingFor: msg.timer.waitingFor,
+              kind: msg.timer.kind,
+              span: msg.timer.span,
+              paused: msg.timer.paused,
+            }
           : null;
         this.update({ view: msg.view, legal: msg.legal, timer });
         return;
@@ -252,12 +275,12 @@ export class OnlineClient {
         this.update({ notice: msg.error.message });
         return;
       case 'error':
-        if (msg.code === 'ROOM_NOT_FOUND' || msg.code === 'INVALID_SESSION' || msg.code === 'ROOM_FULL' || msg.code === 'REMOVED') {
+        if (msg.code === 'ROOM_NOT_FOUND' || msg.code === 'INVALID_SESSION' || msg.code === 'ROOM_FULL' || msg.code === 'REMOVED' || msg.code === 'ROOM_CLOSED') {
           forgetSession(this.code ?? (this.intent.kind === 'create' ? null : this.intent.code));
           this.update({ fatal: msg.message });
           this.dispose();
         } else if (msg.code === 'SESSION_REPLACED') {
-          this.update({ fatal: msg.message });
+          this.update({ fatal: msg.message, replaced: true });
           this.dispose();
         } else {
           this.update({ notice: msg.message });

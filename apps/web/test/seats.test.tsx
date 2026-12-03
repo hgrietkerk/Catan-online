@@ -21,7 +21,8 @@ describe('plekken aan tafel', () => {
       <Seat player={1} pos="left" name="Bram" view={view} media={{ inCall: true, cam: false, mic: false, speaking: true, stream: null }} bot={false} autopilot={false} connected />,
     );
     expect(html).toContain('class="seat seat-left speaking"');
-    expect(html).toContain('<span class="seat-avatar" aria-hidden="true">B</span>');
+    expect(html).toMatch(/<span class="avatar"[^>]*aria-hidden="true">B<\/span>/);
+    expect(html).toContain('Bram: 0 punten, 0 kaarten');
     expect(html).toContain('🔇');
     const bot = renderToStaticMarkup(<Seat player={2} pos="right" name="Bot Ada" view={view} media={null} bot autopilot={false} connected />);
     expect(bot).toContain('🤖');
