@@ -5,7 +5,7 @@ import { OnlineScreen } from './components/OnlineScreen';
 import { StartScreen } from './components/StartScreen';
 import { clearSavedGame, loadSavedGame, newHotseatGame, type HotseatGame } from './game/useHotseatGame';
 import type { Intent } from './online/client';
-import { loadSessions, roomFromUrl, sessionFor, setRoomInUrl } from './online/session';
+import { clearSeatFromUrl, loadSessions, roomFromUrl, seatFromUrl, sessionFor, setRoomInUrl } from './online/session';
 
 type Screen =
   | { kind: 'start'; message?: string }
@@ -15,9 +15,16 @@ type Screen =
 
 /**
  * Bij een link met `?kamer=CODE`: met een bewaarde sessie voor die kamer direct
- * hervatten, anders het welkomstscherm van de uitnodiging.
+ * hervatten, anders het welkomstscherm van de uitnodiging. Met `#plek=TOKEN`
+ * (persoonlijke link van een ander apparaat) hervat je op die plek.
  */
 function initialScreen(): Screen {
+  // Persoonlijke link van een ander apparaat: daar verder spelen op dezelfde plek.
+  const seat = seatFromUrl();
+  if (seat) {
+    clearSeatFromUrl();
+    return { kind: 'online', intent: { kind: 'resume', code: seat.code, token: seat.token } };
+  }
   const code = roomFromUrl();
   if (!code) return { kind: 'start' };
   const session = sessionFor(code);
@@ -75,6 +82,13 @@ export function App() {
         />
       );
     case 'online':
-      return <OnlineScreen key={key} intent={screen.intent} onExit={(message) => go({ kind: 'start', message })} />;
+      return (
+        <OnlineScreen
+          key={key}
+          intent={screen.intent}
+          onExit={(message) => go({ kind: 'start', message })}
+          onResume={(intent) => go({ kind: 'online', intent })}
+        />
+      );
   }
 }

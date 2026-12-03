@@ -4276,6 +4276,39 @@ a.button.whatsapp {
   min-height: 40px;
 }
 
+/* Verder op je telefoon: QR-code en persoonlijke link naar je plek. */
+.device-dialog {
+  width: min(420px, 100%);
+}
+
+.qr-frame {
+  align-self: center;
+  padding: 10px;
+  border-radius: 16px;
+  background: #fff;
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 0 var(--border-deep);
+}
+
+.qr {
+  display: block;
+  width: min(224px, 62vw);
+  height: auto;
+}
+
+.device-warning {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border-left: 4px solid var(--red);
+  color: var(--text-mid);
+}
+
+button.device-open {
+  align-self: flex-start;
+}
+
 /* Verlaten: even weg of het spel stoppen. */
 .leave-dialog {
   width: min(28rem, 100%);

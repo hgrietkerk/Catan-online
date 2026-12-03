@@ -82,6 +82,31 @@ export function setRoomInUrl(code: string | null) {
   history.replaceState(null, '', url);
 }
 
+/**
+ * Persoonlijke link om op een ander apparaat (bijv. je telefoon) verder te spelen op jouw plek.
+ * Het token staat achter `#`, zodat het niet naar de server of in voorbeelden van links gaat.
+ * Wie deze link heeft, kan voor jou spelen: niet delen met anderen.
+ */
+export function seatLink(code: string, token: string): string {
+  return `${inviteLink(code)}#plek=${encodeURIComponent(token)}`;
+}
+
+const TOKEN_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
+
+/** Plek uit een persoonlijke link (`?kamer=ABCDE#plek=TOKEN`), of `null`. */
+export function seatFromUrl(): { code: string; token: string } | null {
+  const code = roomFromUrl();
+  const token = new URLSearchParams(location.hash.slice(1)).get('plek');
+  return code && token && TOKEN_PATTERN.test(token) ? { code, token } : null;
+}
+
+/** De sleutel meteen uit de adresbalk (en de geschiedenis van dit tabblad) halen. */
+export function clearSeatFromUrl() {
+  const url = new URL(location.href);
+  url.hash = '';
+  history.replaceState(null, '', url);
+}
+
 export function inviteLink(code: string): string {
   const url = new URL(location.origin + location.pathname);
   url.searchParams.set('kamer', code);

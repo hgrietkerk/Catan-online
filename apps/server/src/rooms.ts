@@ -427,7 +427,7 @@ export class RoomManager {
     if (!member) return this.error(conn, 'INVALID_SESSION', 'Je plek in deze kamer is niet meer geldig.');
     if (member.conn && member.conn !== conn) {
       const old = member.conn;
-      old.send({ type: 'error', code: 'SESSION_REPLACED', message: 'Je bent in een ander venster verder gegaan.' });
+      old.send({ type: 'error', code: 'SESSION_REPLACED', message: 'Je speelt nu verder op een ander apparaat of in een ander venster.' });
       this.sessions.delete(old);
       old.close(4000, 'session replaced');
     }

@@ -10,6 +10,8 @@ interface Props {
   others: string[];
   onPause: () => void;
   onEnd: () => void;
+  /** Verder op je telefoon of een ander apparaat (alleen voor spelers). */
+  onOtherDevice?: () => void;
   onClose: () => void;
 }
 
@@ -19,15 +21,15 @@ export function pauseExplanation(async: boolean, others: number): string {
     return 'Het spel loopt gewoon door en je plek blijft bewaard. Laat je twee beurten achter elkaar de tijd verlopen, dan speelt een bot voor je tot je terug bent. Zonder spelers wordt een kamer na 21 dagen opgeruimd.';
   }
   return others > 0
-    ? 'Je plek blijft bewaard. Na 30 seconden speelt een bot voor je, tot je terugkomt via dezelfde link of "Je spellen" op het beginscherm. Is niemand meer online, dan pauzeert het spel; na 3 dagen zonder spelers wordt het opgeruimd.'
-    : 'Je plek blijft bewaard en het spel pauzeert tot je terugkomt via dezelfde link of "Je spellen" op het beginscherm. Na 3 dagen zonder spelers wordt het opgeruimd.';
+    ? 'Je plek blijft bewaard. Na 30 seconden speelt een bot voor je, tot je terugkomt via dezelfde link of "Verder spelen" op het beginscherm. Is niemand meer online, dan pauzeert het spel; na 3 dagen zonder spelers wordt het opgeruimd.'
+    : 'Je plek blijft bewaard en het spel pauzeert tot je terugkomt via dezelfde link of "Verder spelen" op het beginscherm. Na 3 dagen zonder spelers wordt het opgeruimd.';
 }
 
 /**
- * Kiezen bij "Verlaten": even weg (plek bewaren) of, voor de host, het spel
- * voor iedereen stoppen (met een tweede bevestiging).
+ * Kiezen bij "Verlaten": even weg (plek bewaren), verder op je telefoon of,
+ * voor de host, het spel voor iedereen stoppen (met een tweede bevestiging).
  */
-export function LeaveDialog({ async, isHost, hostName, others, onPause, onEnd, onClose }: Props) {
+export function LeaveDialog({ async, isHost, hostName, others, onPause, onEnd, onOtherDevice, onClose }: Props) {
   const [confirming, setConfirming] = useState(false);
   return (
     <div
@@ -47,6 +49,15 @@ export function LeaveDialog({ async, isHost, hostName, others, onPause, onEnd, o
           </button>
           <p className="muted small">{pauseExplanation(async, others.length)}</p>
         </div>
+
+        {onOtherDevice && (
+          <div className="group">
+            <button type="button" onClick={onOtherDevice}>
+              Verder op je telefoon
+            </button>
+            <p className="muted small">Scan een code en speel op je telefoon verder op dezelfde plek.</p>
+          </div>
+        )}
 
         <div className="group">
           {!isHost ? (
