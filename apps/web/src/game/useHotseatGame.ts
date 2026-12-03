@@ -12,6 +12,8 @@ export interface HotseatGame {
   state: GameState;
   /** Alle events van het spel: bron voor logboek, statistieken, animaties en geluid. */
   events: GameEvent[];
+  /** Trainingsmodus: de ultra-bot geeft wie aan zet is advies. */
+  training?: boolean;
 }
 
 const STORAGE_KEY = 'eiland.hotseat.v1';
@@ -22,7 +24,12 @@ export function loadSavedGame(): HotseatGame | null {
     if (!raw) return null;
     const saved = JSON.parse(raw) as HotseatGame;
     if (!saved?.state?.players) return null;
-    return { names: saved.names, state: saved.state, events: Array.isArray(saved.events) ? saved.events : [] };
+    return {
+      names: saved.names,
+      state: saved.state,
+      events: Array.isArray(saved.events) ? saved.events : [],
+      ...(saved.training === true ? { training: true } : {}),
+    };
   } catch {
     return null;
   }
@@ -48,13 +55,17 @@ export interface HouseRules {
   victoryPointsToWin?: number;
   discardLimit?: number;
   friendlyRobber?: boolean;
+  /** Geen spelregel: de ultra-bot geeft advies (trainingsmodus). */
+  training?: boolean;
 }
 
 export function newHotseatGame(names: string[], seed: string = randomSeed(), rules: HouseRules = {}): HotseatGame {
+  const { training, ...config } = rules;
   return {
     names,
-    state: createGame({ playerCount: names.length, seed, ...rules }),
+    state: createGame({ playerCount: names.length, seed, ...config }),
     events: [],
+    ...(training ? { training: true } : {}),
   };
 }
 

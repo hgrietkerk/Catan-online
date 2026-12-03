@@ -29,7 +29,7 @@ import { Chat } from './Chat';
 import { StartBackdrop } from './StartBackdrop';
 import { Pregame } from './StartScreen';
 import { Avatar } from './Avatar';
-import { settingPills, timeMode, timeNote } from '../game/settings';
+import { settingPills, timeMode, timeNote, TRAINING_NOTE } from '../game/settings';
 import { formatTurnTime, TurnTimePicker } from './TurnTimePicker';
 import { GameTable } from './GameTable';
 import { PlayerDot } from './Panels';
@@ -404,6 +404,16 @@ function Lobby({ snapshot, room, client, call, push, onLeave }: ScreenProps) {
                     value={settings.victoryPoints}
                     onChange={(victoryPoints) => update({ victoryPoints })}
                   />
+                  <SettingRow
+                    label="Training"
+                    options={[
+                      { value: 'uit', label: 'Uit' },
+                      { value: 'aan', label: 'Aan' },
+                    ]}
+                    value={settings.training ? 'aan' : 'uit'}
+                    onChange={(v) => update({ training: v === 'aan' })}
+                  />
+                  <p className="muted small setting-note">{TRAINING_NOTE}</p>
                   <button type="button" className="more-toggle" aria-expanded={more} onClick={() => setMore(!more)}>
                     {more ? 'Minder instellingen' : 'Meer instellingen'}
                   </button>
@@ -638,6 +648,7 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
         view={view}
         me={me}
         legal={snapshot.legal}
+        advice={snapshot.advice}
         names={names}
         events={snapshot.events}
         intro={`Spel gestart met ${names.join(', ')}.`}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanName, cleanPushSubscription, cleanRoomCode, cleanSettings, cleanSignal, filterProfanity, isAsyncGame, isValidTurnSeconds, MAX_CHAT_LENGTH, MAX_TURN_SECONDS, MIN_TURN_SECONDS, parseClientMessage, TURN_SECONDS_STEPS } from '../src/index.js';
+import { cleanName, cleanPushSubscription, cleanRoomCode, cleanSettings, cleanSignal, DEFAULT_SETTINGS, filterProfanity, isAsyncGame, isValidTurnSeconds, MAX_CHAT_LENGTH, MAX_TURN_SECONDS, MIN_TURN_SECONDS, parseClientMessage, TURN_SECONDS_STEPS } from '../src/index.js';
 
 const parse = (v: unknown) => parseClientMessage(JSON.stringify(v));
 
@@ -80,6 +80,12 @@ describe('nieuwe berichten', () => {
     expect(parseClientMessage(JSON.stringify({ type: 'rematch', ready: true }))).toEqual({ type: 'rematch', ready: true });
     expect(parseClientMessage(JSON.stringify({ type: 'rematch' }))).toBeNull();
     expect(cleanSettings({ chatFilter: false })).toEqual({ chatFilter: false });
+  });
+
+  it('trainingsmodus is een gewone kamerinstelling (standaard uit)', () => {
+    expect(DEFAULT_SETTINGS.training).toBe(false);
+    expect(cleanSettings({ training: true })).toEqual({ training: true });
+    expect(cleanSettings({ training: 'ja' })).toBeNull();
   });
 });
 

@@ -1,5 +1,6 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import {
+  adviseAction,
   applyAction,
   chooseBotAction,
   createGame,
@@ -1150,7 +1151,19 @@ export class RoomManager {
       view: viewFor(game, viewer),
       legal: viewer === null ? [] : legalActions(game, viewer),
       timer: this.timer(room),
+      ...(room.settings.training && viewer !== null ? { advice: this.advice(room, viewer) } : {}),
     });
+  }
+
+  /**
+   * Trainingsmodus: wat de ultra-bot nu zou doen. Die rekent alleen met wat de speler zelf ook ziet
+   * (eigen hand, open bord, aantallen kaarten), dus er lekt niets van de anderen uit.
+   */
+  private advice(room: Room, viewer: PlayerId) {
+    const game = room.game!;
+    if (game.phase === 'gameOver' || room.members.find((m) => m.id === viewer)?.bot) return null;
+    const names = game.players.map((pl) => room.members.find((m) => m.id === pl.id)?.name ?? `speler ${pl.id + 1}`);
+    return adviseAction(game, viewer, names);
   }
 
   private persist(room: Room, appended?: Appended) {

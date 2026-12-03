@@ -36,6 +36,7 @@ legalActions(state, state.currentPlayer); // alle legale acties met eindige para
 | `eventsFor(events, player \| null)` | Filtert privé-info uit events (gestolen kaart, gekochte ontwikkelingskaart). |
 | `STANDARD_GRAPH` | Bordgraaf: 19 tegels, 54 hoekpunten, 72 randen, met buren en posities voor de UI. |
 | `chooseBotAction(state, player, random, level)` | Heuristische bot met vier niveaus (`BotLevel`): **easy** maakt bewust foutjes en is mild bij ruilen, **normal** is de standaardbot, **hard** kiest het dichtstbijzijnde doel (rekening houdend met bankruil), houdt zijn hand onder de limiet, jaagt op de koploper en doet zelf één 1-op-1-ruilvoorstel per beurt (wacht op reacties: `null`), **ultra** speelt om te winnen (zie hieronder). Gemeten over 700 spellen tegen drie normale bots: easy wint ±1%, normal 25% (eerlijk), hard ±38%. Algemeen: bouwt op goede plekken, spaart voor steden, handelt met de bank, zet de rover bij de leider, reageert verstandig op ruilaanbiedingen. Gebruikt alleen informatie die een speler ook heeft. Vier bots spelen een spel in ±80 beurten en verslaan willekeurige spelers in vrijwel elk spel. |
+| `adviseAction(state, player, names?)` | Trainingsmodus: wat de ultra-bot nu zou doen (`action`, precies de zet van `chooseBotAction(…, 'ultra')`) met uitleg in gewone taal: `title`, `reasons` en `plan` (waarvoor je spaart). `null` als de speler niets hoeft te doen. Zie hieronder. |
 | `chooseRandomAction`, `simulateGame` | Random-bot en simulator (`bots`-optie per speler) voor tests. |
 
 ## 5–6 spelers
@@ -74,6 +75,14 @@ Gemeten over spellen die niet gebruikt zijn bij het afstellen (vier spelers, pla
 | ultra | 24% | eerlijk: 25% (controle) |
 
 Met dobbelstenen wint niemand altijd; tegen drie moeilijke bots wint ultra ruim een derde van de spellen.
+
+### Advies (trainingsmodus)
+
+`adviseAction` (`src/bots/advice.ts`) legt de zet van de ultra-bot uit met dezelfde afwegingen: kansstipjes van een plek,
+nieuwe grondstoffen en havens bij de opbouw; het doel waarvoor je spaart en wat je nog mist; de koploper bij rover en
+stelen; handbeheer (niet met te veel kaarten de beurt uit); waarom een ruil wel of niet. Net als de bot gebruikt het
+alleen wat de speler zelf ziet, dus de server kan het veilig per speler meesturen. Bij gelijke keuzes beslist een vaste
+toevalsbron per stand, zodat het advies niet verspringt.
 
 ## Acties
 

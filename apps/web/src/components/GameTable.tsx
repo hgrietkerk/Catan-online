@@ -3,6 +3,7 @@ import {
   RESOURCES,
   TERRAIN_RESOURCE,
   type Action,
+  type Advice,
   type GameEvent,
   type PlayerId,
   type PlayerView,
@@ -20,6 +21,7 @@ import type { LogEntry } from '../game/useHotseatGame';
 import { useMoments } from '../game/useMoments';
 import type { LocalTimer } from '../online/client';
 import { ActionSheet, type BuildMode, type DevPick, type Responder } from './ActionPanel';
+import { AdvicePanel, adviceTip, loadAdviceHidden, saveAdviceHidden } from './AdvicePanel';
 import { Avatar } from './Avatar';
 import { Board, type Highlights, type RollFlash } from './Board';
 import { DiceStats } from './DiceStats';
@@ -57,6 +59,8 @@ export interface GameTableProps {
   connected?: boolean[];
   bots?: boolean[];
   autopilot?: boolean[];
+  /** Trainingsmodus: wat de ultra-bot nu zou doen (paneel onder de beurtbalk en een ring op het bord). */
+  advice?: Advice | null;
   /** Online: aftelklok (lokale tijd) en de totale beurttijd in seconden. */
   timer?: LocalTimer | null;
   turnSeconds?: number | null;
@@ -255,6 +259,15 @@ export function GameTable(props: GameTableProps) {
     if (me !== null) dispatchAndReset(me, action);
   };
 
+  // Trainingsmodus: advies van de ultra-bot, in te klappen (onthouden op dit apparaat).
+  const advice = playing ? (props.advice ?? null) : null;
+  const [adviceHidden, setAdviceHidden] = useState(loadAdviceHidden);
+  const toggleAdvice = () => {
+    setAdviceHidden(!adviceHidden);
+    saveAdviceHidden(!adviceHidden);
+  };
+  const tip = useMemo(() => (adviceHidden ? null : adviceTip(advice)), [advice, adviceHidden]);
+
   // Aan één scherm is "jij" wie het apparaat vasthoudt; na afloop noemen we de winnaar bij naam.
   const status: TurnStatus = turnStatus(view, view.phase === 'gameOver' && !props.online ? null : me, playing ? legal : [], mode, names);
   const canRoll = playing && legal.some((a) => a.type === 'rollDice');
@@ -410,9 +423,17 @@ export function GameTable(props: GameTableProps) {
             )}
           </div>
 
-          {(props.banner || props.timer) && (
+          {(props.banner || props.timer || advice) && (
             <div className="notices">
               {props.banner}
+              {advice && (
+                <AdvicePanel
+                  advice={advice}
+                  hidden={adviceHidden}
+                  onToggle={toggleAdvice}
+                  onDo={advice.action ? () => act(advice.action!) : null}
+                />
+              )}
               {props.timer && props.turnSeconds && view.phase !== 'gameOver' && (
                 <ClockNotes timer={props.timer} me={me} total={props.turnSeconds} names={names} actor={status.actor} />
               )}
@@ -431,6 +452,7 @@ export function GameTable(props: GameTableProps) {
                 state={view}
                 highlights={highlights}
                 recent={recent}
+                tip={tip}
                 flash={flash}
                 onVertex={(vertex) => act(mode === 'city' ? { type: 'buildCity', vertex } : { type: 'placeSettlement', vertex })}
                 onEdge={(edge) => act({ type: 'placeRoad', edge })}

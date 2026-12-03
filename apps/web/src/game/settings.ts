@@ -26,5 +26,10 @@ export function settingPills(settings: RoomSettings): string[] {
   if (isAsyncGame(settings)) pills.splice(2, 0, 'Op je gemak');
   if (settings.discardLimit !== DEFAULT_SETTINGS.discardLimit) pills.push(`Afleggen vanaf ${settings.discardLimit + 1} kaarten`);
   if (settings.friendlyRobber) pills.push('Vriendelijke rover');
+  if (settings.training) pills.push('Training: advies van de ultra-bot');
   return pills;
 }
+
+/** Uitleg bij de instelling Training (wachtkamer en spelen op één apparaat). */
+export const TRAINING_NOTE =
+  'De ultra-bot kijkt mee en zegt bij elke zet wat hij zou doen, en waarom. Handig om het spel te leren of beter te worden.';
