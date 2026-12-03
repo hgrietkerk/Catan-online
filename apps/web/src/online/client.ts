@@ -10,6 +10,7 @@ import {
   type RoomSettings,
   type ServerMessage,
   type SignalData,
+  type TurnTimer,
 } from '@catan-online/protocol';
 import type { PlayerId } from '@catan-online/engine';
 import { forgetSession, saveSession } from './session';
@@ -28,6 +29,9 @@ export type LiveItem =
   | { id: number; at: number; kind: 'reaction'; player: PlayerId; emoji: Reaction }
   | { id: number; at: number; kind: 'poke'; by: PlayerId; player: PlayerId };
 
+/** De beurtklok van de server, met de deadline omgerekend naar de klok van deze browser. */
+export type LocalTimer = Omit<TurnTimer, 'serverTime'>;
+
 export interface OnlineSnapshot {
   status: ConnectionStatus;
   code: string | null;
@@ -35,7 +39,7 @@ export interface OnlineSnapshot {
   view: PlayerView | null;
   legal: Action[];
   /** Aftelklok in lokale tijd (gecorrigeerd voor het verschil met de serverklok). */
-  timer: { deadline: number; waitingFor: PlayerId[] } | null;
+  timer: LocalTimer | null;
   /** Alle (voor mij gefilterde) events van het spel, voor logboek en statistiek. */
   events: GameEvent[];
   chat: ChatMessage[];
@@ -234,8 +238,14 @@ export class OnlineClient {
         this.update({ room: msg.room });
         return;
       case 'game': {
-        const timer = msg.timer
-          ? { deadline: Date.now() + (msg.timer.deadline - msg.timer.serverTime), waitingFor: msg.timer.waitingFor }
+        const timer: LocalTimer | null = msg.timer
+          ? {
+              deadline: Date.now() + (msg.timer.deadline - msg.timer.serverTime),
+              waitingFor: msg.timer.waitingFor,
+              kind: msg.timer.kind,
+              span: msg.timer.span,
+              paused: msg.timer.paused,
+            }
           : null;
         this.update({ view: msg.view, legal: msg.legal, timer });
         return;

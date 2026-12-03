@@ -37,12 +37,12 @@ export function inviteRules(preview: RoomPreview): string[] {
       ? `👥 We spelen met ${settings.playerCount} spelers (bots tellen mee).`
       : `👥 We spelen met ${MIN_PLAYERS} tot ${MAX_PLAYERS} spelers; ${host} start het spel.`,
   );
-  if (settings.turnSeconds === null) lines.push('⏱ Er is geen tijdslimiet per zet.');
+  if (settings.turnSeconds === null) lines.push('⏱ Er is geen tijdslimiet per beurt.');
   else if (isAsyncGame(settings)) {
     lines.push(
-      `⏱ Iedereen heeft ${formatTurnTime(settings.turnSeconds)} per zet. Je speelt op je gemak: je kunt Eiland sluiten en krijgt een seintje als je aan de beurt bent.`,
+      `⏱ Iedereen heeft ${formatTurnTime(settings.turnSeconds)} per beurt. Je speelt op je gemak: je kunt Eiland sluiten en krijgt een seintje als je aan de beurt bent.`,
     );
-  } else lines.push(`⏱ Iedereen heeft ${formatTurnTime(settings.turnSeconds)} per zet; we spelen tegelijk online.`);
+  } else lines.push(`⏱ Iedereen heeft ${formatTurnTime(settings.turnSeconds)} per beurt; we spelen tegelijk online.`);
   lines.push(
     settings.chatFilter
       ? '💬 De chat is netjes: grove woorden worden sterretjes.'

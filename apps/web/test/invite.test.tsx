@@ -15,17 +15,17 @@ describe('welkomstscherm van een uitnodiging', () => {
   it('vertelt in gewone zinnen hoe de host het spel heeft ingesteld', () => {
     expect(inviteRules(preview({ playerCount: 4, turnSeconds: 24 * 3600, chatFilter: false }))).toEqual([
       '👥 We spelen met 4 spelers (bots tellen mee).',
-      '⏱ Iedereen heeft 24 uur per zet. Je speelt op je gemak: je kunt Eiland sluiten en krijgt een seintje als je aan de beurt bent.',
+      '⏱ Iedereen heeft 24 uur per beurt. Je speelt op je gemak: je kunt Eiland sluiten en krijgt een seintje als je aan de beurt bent.',
       '💬 De chat is niet gecensureerd (volwassenenversie, 18+).',
       '🏆 Wie het eerst 10 punten heeft, wint.',
     ]);
     expect(inviteRules(preview({ turnSeconds: 120, victoryPoints: 12, discardLimit: 9, friendlyRobber: true }))).toEqual([
       '👥 We spelen met 2 tot 6 spelers; Hans Guido start het spel.',
-      '⏱ Iedereen heeft 2 minuten per zet; we spelen tegelijk online.',
+      '⏱ Iedereen heeft 2 minuten per beurt; we spelen tegelijk online.',
       '💬 De chat is netjes: grove woorden worden sterretjes.',
       '🏆 Wie het eerst 12 punten heeft, wint; afleggen bij een 7 vanaf 10 kaarten; de rover is vriendelijk voor wie minder dan 3 punten heeft.',
     ]);
-    expect(inviteRules(preview({ turnSeconds: null }))[1]).toBe('⏱ Er is geen tijdslimiet per zet.');
+    expect(inviteRules(preview({ turnSeconds: null }))[1]).toBe('⏱ Er is geen tijdslimiet per beurt.');
   });
 
   it('laadt eerst de uitnodiging', () => {

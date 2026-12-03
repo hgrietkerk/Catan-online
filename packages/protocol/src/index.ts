@@ -313,7 +313,7 @@ export function inviteDescription(preview: Pick<RoomPreview, 'status' | 'setting
     settings.playerCount ? `${settings.playerCount} spelers` : `${MIN_PLAYERS} tot ${MAX_PLAYERS} spelers`,
     settings.turnSeconds === null
       ? 'geen tijdslimiet'
-      : `${formatTurnTime(settings.turnSeconds)} per zet${isAsyncGame(settings) ? ' (op je gemak)' : ''}`,
+      : `${formatTurnTime(settings.turnSeconds)} per beurt${isAsyncGame(settings) ? ' (op je gemak)' : ''}`,
     settings.chatFilter ? 'nette chat' : 'chat zonder filter (18+)',
   ];
   if (settings.victoryPoints !== DEFAULT_SETTINGS.victoryPoints) parts.push(`tot ${settings.victoryPoints} punten`);
@@ -321,10 +321,22 @@ export function inviteDescription(preview: Pick<RoomPreview, 'status' | 'setting
 }
 
 /** Aftelklok: wie moet er handelen en tot wanneer (servertijd, ms). */
+/**
+ * Wat de klok nu telt. De tijd per beurt geldt voor je hele beurt (`turn`) en staat stil
+ * zolang het spel op anderen wacht; die krijgen een eigen termijn: afleggen bij een 7
+ * (`discard`), antwoorden op een ruilvoorstel (`trade`) of de bouwronde (`build`).
+ */
+export type TimerKind = 'turn' | 'discard' | 'trade' | 'build';
+
 export interface TurnTimer {
   deadline: number;
   serverTime: number;
   waitingFor: PlayerId[];
+  kind?: TimerKind;
+  /** Lengte van deze termijn in ms (voor de voortgangsbalk). */
+  span?: number;
+  /** Tijdens afleggen of ruilen: de beurtklok van `player` staat stil met nog `left` ms. */
+  paused?: { player: PlayerId; left: number } | null;
 }
 
 export interface ChatMessage {

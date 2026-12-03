@@ -97,17 +97,25 @@ describe('op je gemak spelen (offline)', () => {
     expect(quick.room().paused).toBe(true); // samen online: niemand meer verbonden → pauze
   });
 
-  it('wie twee keer de tijd laat verlopen, krijgt (pas dan) een invaller', () => {
+  it('wie twee beurten achter elkaar de tijd laat verlopen, krijgt (pas dan) een invaller', () => {
     const { manager, conns, send, room, time } = setup();
     send(conns[0]!, { type: 'start' });
     for (const c of conns) manager.disconnect(c);
+    const member = (id: number) => room().members.find((m) => m.id === id)!;
     const first = room().game!.currentPlayer;
-    // Twee verlopen beurtfases van dezelfde speler (dorp, dan weg).
+    time.now += DAY * 1000 + 1000;
+    manager.tick(); // één verlopen beurt (dorp én weg door de bot): nog geen invaller
+    expect(member(first).timeouts).toBe(1);
+    expect(member(first).away).toBe(false);
+    const second = room().game!.currentPlayer;
+    expect(second).not.toBe(first);
+    // In de opbouw is de tweede speler twee keer na elkaar aan de beurt.
     for (let i = 0; i < 2; i++) {
       time.now += DAY * 1000 + 1000;
       manager.tick();
     }
-    expect(room().members.find((m) => m.id === first)!.away).toBe(true);
+    expect(member(second).away).toBe(true);
+    expect(member(first).away).toBe(false);
   });
 
   it('de deadline overleeft een herstart (geen extra tijd)', async () => {
@@ -119,6 +127,7 @@ describe('op je gemak spelen (offline)', () => {
     const restarted = new RoomManager({ now: () => time.now, store });
     restarted.restore(await store.load());
     expect(restarted.rooms.get(room().code)!.deadline).toBe(deadline);
+    expect(restarted.rooms.get(room().code)!.clock).toEqual(room().clock);
   });
 
   it('in de lobby blijven plekken en de kamer lang bewaard', () => {

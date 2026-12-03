@@ -390,16 +390,18 @@ function Lobby({ snapshot, room, client, call, push, onLeave }: ScreenProps) {
             </p>
           ) : isAsyncGame(room.settings) ? (
             <p className="muted small">
-              <strong>Op je gemak:</strong> iedereen doet zijn zet wanneer het uitkomt, binnen{' '}
-              {formatTurnTime(room.settings.turnSeconds)}. Je kunt Eiland gewoon sluiten; het spel loopt door en wie aan de beurt
-              is krijgt een seintje. Is de tijd om, dan doet een bot die zet voor je; na twee keer neemt de bot het over tot je
-              zelf weer speelt. Er is geen bouwronde.
+              <strong>Op je gemak:</strong> iedereen heeft {formatTurnTime(room.settings.turnSeconds)} voor zijn of haar hele
+              beurt en doet die wanneer het uitkomt. Je kunt Eiland gewoon sluiten; het spel loopt door en wie aan de beurt is
+              krijgt een seintje. Wacht je op anderen (afleggen bij een 7, antwoord op je ruilvoorstel), dan staat jouw klok stil.
+              Is je tijd om, dan maakt een bot je beurt af; na twee gemiste beurten achter elkaar speelt de bot voor je tot je terug bent. Er is
+              geen bouwronde.
             </p>
           ) : (
             <p className="muted small">
-              <strong>Samen online:</strong> is de tijd om, dan doet een bot een zet voor je (bijv. dobbelen of de beurt
-              beëindigen). Wie twee keer de tijd laat verlopen of 30 seconden de verbinding kwijt is, wordt door een bot vervangen
-              tot hij of zij terug is. Vanaf 10 minuten per beurt speel je op je gemak.
+              <strong>Samen online:</strong> de tijd geldt voor je hele beurt en staat stil zolang je op anderen wacht. Is je tijd
+              om, dan maakt een bot je beurt af (dobbelen, zo nodig de rover, beëindigen). Wie twee beurten achter elkaar de tijd
+              laat verlopen of 30 seconden de verbinding kwijt is, wordt door een bot vervangen tot hij of zij terug is. Vanaf 10
+              minuten per beurt speel je op je gemak.
             </p>
           )}
         </div>
@@ -577,7 +579,7 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
         subtitle={
           <>
             Kamer <strong className="code">{room.code}</strong> · {view.turn === 0 ? 'opbouwronde' : `beurt ${view.turn}`}
-            {async && ` · op je gemak (${formatTurnTime(room.settings.turnSeconds)} per zet)`}
+            {async && ` · op je gemak (${formatTurnTime(room.settings.turnSeconds)} per beurt)`}
             {room.spectators > 0 && ` · ${room.spectators} kijker${room.spectators === 1 ? '' : 's'}`}
           </>
         }

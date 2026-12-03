@@ -3,6 +3,7 @@ import { isAsyncGame } from '@catan-online/protocol';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { GameEvent } from '@catan-online/engine';
 import { describeEvent, PLAYER_COLORS } from '../game/labels';
+import type { LocalTimer } from '../online/client';
 import { computeAwards } from '../game/awards';
 import { buildRecaps, recapsSince } from '../game/recap';
 import { computeStats } from '../game/stats';
@@ -44,7 +45,7 @@ export interface GameTableProps {
   bots?: boolean[];
   autopilot?: boolean[];
   /** Online: aftelklok (lokale tijd) en de totale beurttijd in seconden. */
-  timer?: { deadline: number; waitingFor: PlayerId[] } | null;
+  timer?: LocalTimer | null;
   turnSeconds?: number | null;
   /** Vervangt actiepaneel en hand (bijv. "geef het apparaat door"). */
   cover?: ReactNode;

@@ -16,7 +16,7 @@ interface Props {
 /** Wat er gebeurt als je even weggaat, in gewone woorden. */
 export function pauseExplanation(async: boolean, others: number): string {
   if (async) {
-    return 'Het spel loopt gewoon door en je plek blijft bewaard. Laat je de tijd twee keer verlopen, dan speelt een bot voor je tot je terug bent. Zonder spelers wordt een kamer na 21 dagen opgeruimd.';
+    return 'Het spel loopt gewoon door en je plek blijft bewaard. Laat je twee beurten achter elkaar de tijd verlopen, dan speelt een bot voor je tot je terug bent. Zonder spelers wordt een kamer na 21 dagen opgeruimd.';
   }
   return others > 0
     ? 'Je plek blijft bewaard. Na 30 seconden speelt een bot voor je, tot je terugkomt via dezelfde link of "Je spellen" op het beginscherm. Is niemand meer online, dan pauzeert het spel; na 3 dagen zonder spelers wordt het opgeruimd.'

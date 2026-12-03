@@ -82,7 +82,7 @@ describe('uitnodiging via http', () => {
     const res = await get(`/?kamer=${code}`, { host: 'eiland.example.com', 'x-forwarded-proto': 'https' });
     expect(res.body).toContain('<meta property="og:title" content="Hans Guido nodigt je uit voor een rondje Eiland" />');
     expect(res.body).toContain(
-      '<meta property="og:description" content="4 spelers · 24 uur per zet (op je gemak) · chat zonder filter (18+). Tik op de link om mee te doen." />',
+      '<meta property="og:description" content="4 spelers · 24 uur per beurt (op je gemak) · chat zonder filter (18+). Tik op de link om mee te doen." />',
     );
     expect(res.body).toContain('<meta property="og:image" content="https://eiland.example.com/og-image.jpg" />');
     expect(res.body).toContain(`<meta property="og:url" content="https://eiland.example.com/?kamer=${code}" />`);
