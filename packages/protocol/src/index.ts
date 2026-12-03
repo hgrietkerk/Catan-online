@@ -49,6 +49,9 @@ export const TURN_SECONDS_STEPS: readonly number[] = [
 /** Vanaf deze beurttijd (10 minuten) speel je "op je gemak" (offline). */
 export const ASYNC_TURN_SECONDS = 600;
 
+/** Bedenktijd per bouwer in de bouwronde (5–6 spelers), als er een beurttijd is. */
+export const BUILD_ROUND_SECONDS = 30;
+
 /** Geldige beurttijd: `null` of 1 minuut tot 24 uur, in hele halve minuten. */
 export function isValidTurnSeconds(v: unknown): v is number | null {
   return v === null || (Number.isInteger(v) && (v as number) >= MIN_TURN_SECONDS && (v as number) <= MAX_TURN_SECONDS && (v as number) % 30 === 0);

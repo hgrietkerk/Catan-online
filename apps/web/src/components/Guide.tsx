@@ -6,7 +6,7 @@ import {
   type DevCardType,
   type ResourceCount,
 } from '@catan-online/engine';
-import { ASYNC_TURN_SECONDS, DEFAULT_SETTINGS, formatTurnTime, isAsyncGame } from '@catan-online/protocol';
+import { ASYNC_TURN_SECONDS, BUILD_ROUND_SECONDS, DEFAULT_SETTINGS, formatTurnTime, isAsyncGame } from '@catan-online/protocol';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { DEV_CARD_HELP, DEV_CARD_LABEL, RESOURCE_ICON, RESOURCE_LABEL } from '../game/labels';
@@ -46,6 +46,66 @@ export function modeNote(turnSeconds: number | null | undefined): string | null 
 }
 
 const DEV_CARD_ORDER: DevCardType[] = ['knight', 'roadBuilding', 'yearOfPlenty', 'monopoly', 'victoryPoint'];
+
+/** Spelregels over de tijd per beurt; met de tijd van dit spel als die er is. */
+function TimeRules({ turnSeconds }: { turnSeconds: number | null | undefined }) {
+  if (turnSeconds === null) {
+    return (
+      <>
+        <h3>Tijd per beurt</h3>
+        <p>In dit spel is er geen tijdslimiet: iedereen neemt de tijd die hij of zij nodig heeft.</p>
+      </>
+    );
+  }
+  // Aan één scherm (geen online spel) leggen we de regels algemeen uit.
+  const time = turnSeconds === undefined ? null : formatTurnTime(turnSeconds);
+  const async = turnSeconds !== undefined && isAsyncGame({ turnSeconds });
+  return (
+    <>
+      <h3>Tijd per beurt</h3>
+      <p>
+        {time === null ? (
+          'Aan één scherm is er geen klok. Online kiest de host een tijd per beurt (of geen limiet). Dan geldt:'
+        ) : (
+          <>
+            In dit spel heb je <strong>{time} per beurt</strong>.
+          </>
+        )}
+      </p>
+      <ul>
+        <li>
+          De tijd geldt voor je <strong>hele beurt</strong>: dobbelen, de rover, ruilen, bouwen en beëindigen. In de opbouw zijn
+          je dorp en de weg eraan samen één beurt.
+        </li>
+        <li>
+          <strong>Wacht je op anderen, dan staat jouw klok stil.</strong> Dat is zo bij een 7, tot iedereen met te veel kaarten
+          heeft afgelegd, en bij een ruilvoorstel, tot de anderen hebben geantwoord. Zij krijgen daarvoor elk{' '}
+          {time ?? 'net zoveel tijd als een beurt'}.
+        </li>
+        <li>
+          Legt iemand niet op tijd af, dan doet een bot dat. Wie niet op tijd op een ruilvoorstel antwoordt, zegt nee.
+        </li>
+        <li>
+          Voor ruilvoorstellen staat je klok per beurt samen hooguit {time ?? 'één beurttijd'} stil. Daarna loopt hij ook door terwijl je op
+          antwoord wacht.
+        </li>
+        {!async && (
+          <li>
+            In de bouwronde (5 of 6 spelers) heeft elke bouwer hooguit {BUILD_ROUND_SECONDS} seconden.
+          </li>
+        )}
+        <li>
+          <strong>Tijd om?</strong> Dan maakt een bot je beurt af: dobbelen als dat nog moest, zo nodig de rover zetten, een open
+          ruilvoorstel intrekken en de beurt beëindigen. Bouwen doet hij niet.
+        </li>
+        <li>
+          Laat je <strong>twee beurten achter elkaar</strong> de tijd verlopen, dan speelt de bot voor je tot je op{' '}
+          <strong>Zelf verder spelen</strong> tikt.
+        </li>
+      </ul>
+    </>
+  );
+}
 
 function Rules({ context }: { context: GuideContext }) {
   const points = context.victoryPoints ?? DEFAULT_SETTINGS.victoryPoints;
@@ -144,6 +204,8 @@ function Rules({ context }: { context: GuideContext }) {
         kopen, maar niet ruilen. Bij op je gemak is er geen bouwronde.
       </p>
 
+      <TimeRules turnSeconds={context.turnSeconds} />
+
       <p className="muted small">
         De host kan in de lobby onder Huisregels het aantal punten, de grens voor afleggen en de vriendelijke rover aanpassen.
       </p>
@@ -187,8 +249,8 @@ function Online({ context }: { context: GuideContext }) {
         <li>
           Wacht je op anderen, dan <strong>staat jouw klok stil</strong>: als ze moeten afleggen bij een 7, of tot ze op je
           ruilvoorstel antwoorden. Zij krijgen daarvoor hun eigen tijd. Wie niet op tijd op een ruilvoorstel antwoordt, zegt
-          nee. Wachten op antwoorden telt hooguit één beurttijd per beurt niet mee; daarna loopt je klok ook tijdens een
-          ruilvoorstel door.
+          nee. Voor ruilvoorstellen staat je klok per beurt samen hooguit één beurttijd stil; daarna loopt hij ook door
+          terwijl je op antwoord wacht.
         </li>
       </ul>
 

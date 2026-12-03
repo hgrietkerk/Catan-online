@@ -1,8 +1,8 @@
 import type { GameState } from '@catan-online/engine';
-import type { TimerKind } from '@catan-online/protocol';
+import { BUILD_ROUND_SECONDS, type TimerKind } from '@catan-online/protocol';
 
 /** Bedenktijd per speler in de bouwronde (als er een beurttijd is). */
-export const BUILD_PHASE_SECONDS = 30;
+export const BUILD_PHASE_SECONDS = BUILD_ROUND_SECONDS;
 
 /**
  * Beurtklok per beurt, als een schaakklok: de ingestelde tijd geldt voor je hele beurt
