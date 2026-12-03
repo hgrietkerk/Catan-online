@@ -267,7 +267,11 @@ function Rules({ context }: { context: GuideContext }) {
         </li>
         <li>
           Met <strong>Doe dit</strong> doe je zijn zet meteen; je mag natuurlijk ook iets anders kiezen. Met{' '}
-          <strong>Verbergen</strong> klap je het advies in (dat onthoudt dit apparaat).
+          <strong>Verbergen</strong> (of <strong>–</strong>) klap je het advies in (dat onthoudt dit apparaat).
+        </li>
+        <li>
+          Op een groot scherm zweeft het advies rechtsboven, net als de chat: sleep het aan de kopregel waarheen je wilt en
+          maak het aan het hoekje rechtsonder breder of smaller; met <strong>↺</strong> staat het weer op zijn plek.
         </li>
         <li>De bot kijkt alleen naar wat jij ook ziet: je eigen kaarten, het bord en hoeveel kaarten de anderen hebben.</li>
       </ul>

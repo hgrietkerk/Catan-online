@@ -326,6 +326,16 @@ export function GameTable(props: GameTableProps) {
       {props.chat}
     </TableChat>
   ) : null;
+  // Advies: op een groot scherm zwevend boven de tafel (zoals de chat), anders onder de beurtbalk.
+  const advicePanel = advice && (
+    <AdvicePanel
+      advice={advice}
+      hidden={adviceHidden}
+      onToggle={toggleAdvice}
+      onDo={advice.action ? () => act(advice.action!) : null}
+      floating={!stacked}
+    />
+  );
   const tabs: [DrawerTab, string][] = [
     ['players', 'Spelers'],
     ...(props.sideExtra ? [['chat', 'Gesprek'] as [DrawerTab, string]] : []),
@@ -423,17 +433,10 @@ export function GameTable(props: GameTableProps) {
             )}
           </div>
 
-          {(props.banner || props.timer || advice) && (
+          {(props.banner || props.timer || (advice && stacked)) && (
             <div className="notices">
               {props.banner}
-              {advice && (
-                <AdvicePanel
-                  advice={advice}
-                  hidden={adviceHidden}
-                  onToggle={toggleAdvice}
-                  onDo={advice.action ? () => act(advice.action!) : null}
-                />
-              )}
+              {stacked && advicePanel}
               {props.timer && props.turnSeconds && view.phase !== 'gameOver' && (
                 <ClockNotes timer={props.timer} me={me} total={props.turnSeconds} names={names} actor={status.actor} />
               )}
@@ -491,6 +494,7 @@ export function GameTable(props: GameTableProps) {
               )}
             </div>
             {!stacked && tableChat}
+            {!stacked && advicePanel}
           </div>
 
           {playing && (
