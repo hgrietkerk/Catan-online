@@ -119,6 +119,12 @@ describe('op je gemak en pushmeldingen', () => {
     expect(isAsyncGame({ turnSeconds: null })).toBe(false);
   });
 
+  it('aantal spelers: 2 tot 6, of null (de host start zelf)', () => {
+    const count = (playerCount: unknown) => parseClientMessage(JSON.stringify({ type: 'settings', settings: { playerCount } })) !== null;
+    for (const ok of [null, 2, 4, 6]) expect(count(ok)).toBe(true);
+    for (const bad of [0, 1, 7, 4.5, '4']) expect(count(bad)).toBe(false);
+  });
+
   it('pushabonnement: alleen https en geldige sleutels', () => {
     const subscription = { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: { p256dh: 'BNcRdreALRFX', auth: 'tBHItJI5svbpez7KI4CCXg' } };
     expect(parseClientMessage(JSON.stringify({ type: 'push', subscription }))).toEqual({ type: 'push', subscription });

@@ -1,22 +1,28 @@
 import { useState } from 'react';
 import { HotseatScreen } from './components/HotseatScreen';
+import { InviteScreen } from './components/InviteScreen';
 import { OnlineScreen } from './components/OnlineScreen';
 import { StartScreen } from './components/StartScreen';
 import { clearSavedGame, loadSavedGame, newHotseatGame, type HotseatGame } from './game/useHotseatGame';
 import type { Intent } from './online/client';
-import { loadSessions, roomFromUrl, sessionFor } from './online/session';
+import { loadSessions, roomFromUrl, sessionFor, setRoomInUrl } from './online/session';
 
 type Screen =
   | { kind: 'start'; message?: string }
+  | { kind: 'invite'; code: string }
   | { kind: 'hotseat'; game: HotseatGame }
   | { kind: 'online'; intent: Intent };
 
-/** Bij een link met `?kamer=CODE` en een bewaarde sessie voor die kamer: direct hervatten. */
+/**
+ * Bij een link met `?kamer=CODE`: met een bewaarde sessie voor die kamer direct
+ * hervatten, anders het welkomstscherm van de uitnodiging.
+ */
 function initialScreen(): Screen {
   const code = roomFromUrl();
-  const session = code ? sessionFor(code) : null;
+  if (!code) return { kind: 'start' };
+  const session = sessionFor(code);
   if (session) return { kind: 'online', intent: { kind: 'resume', code: session.code, token: session.token } };
-  return { kind: 'start' };
+  return { kind: 'invite', code };
 }
 
 export function App() {
@@ -43,6 +49,18 @@ export function App() {
             if (saved) go({ kind: 'hotseat', game: saved });
           }}
           onOnline={(intent) => go({ kind: 'online', intent })}
+        />
+      );
+    case 'invite':
+      return (
+        <InviteScreen
+          key={key}
+          code={screen.code}
+          onJoin={(name) => go({ kind: 'online', intent: { kind: 'join', code: screen.code, name } })}
+          onHome={() => {
+            setRoomInUrl(null);
+            go({ kind: 'start' });
+          }}
         />
       );
     case 'hotseat':

@@ -29,6 +29,7 @@ import {
   type PushSubscriptionData,
   type Reaction,
   type RoomInfo,
+  type RoomPreview,
   type RoomSettings,
   type RoomStatus,
   type ServerErrorCode,
@@ -227,15 +228,24 @@ export class RoomManager {
         return this.chat(conn, msg.text);
       case 'settings':
         return this.hostOnly(conn, (room) => {
+          const count = msg.settings.playerCount;
+          if (count !== undefined && count !== null && count < room.members.length) {
+            return this.error(conn, 'INVALID_SETTINGS', `Er zitten al ${room.members.length} spelers in de kamer.`);
+          }
           room.settings = { ...room.settings, ...msg.settings };
         });
-      case 'addBot':
-        return this.hostOnly(conn, (room) => {
-          if (room.members.length >= MAX_PLAYERS) return this.error(conn, 'ROOM_FULL', 'Deze kamer is vol.');
+      case 'addBot': {
+        let added = false;
+        this.hostOnly(conn, (room) => {
+          if (room.members.length >= capacity(room)) return this.error(conn, 'ROOM_FULL', 'Deze kamer is vol.');
           const taken = new Set(room.members.map((m) => m.name));
           const member = this.addMember(room, BOT_NAMES.find((n) => !taken.has(n)) ?? 'Bot');
           member.bot = true;
+          added = true;
         });
+        if (added && session) this.autoStart(session.room);
+        return;
+      }
       case 'removePlayer':
         return this.hostOnly(conn, (room, host) => {
           const target = room.member(msg.player);
@@ -392,10 +402,11 @@ export class RoomManager {
     const room = this.rooms.get(code);
     if (!room) return this.error(conn, 'ROOM_NOT_FOUND', `Kamer ${code} bestaat niet (meer).`);
     if (room.status === 'lobby') {
-      if (room.members.length >= MAX_PLAYERS) return this.error(conn, 'ROOM_FULL', 'Deze kamer is vol.');
+      if (room.members.length >= capacity(room)) return this.error(conn, 'ROOM_FULL', 'Deze kamer is vol.');
       this.detach(conn);
       this.attach(conn, room, this.addMember(room, name));
       this.persist(room);
+      this.autoStart(room);
       return;
     }
     // Spel is al begonnen: meekijken als toeschouwer.
@@ -450,7 +461,22 @@ export class RoomManager {
     if (room.members.length < MIN_PLAYERS) {
       return this.error(conn, 'NOT_ENOUGH_PLAYERS', `Er zijn minstens ${MIN_PLAYERS} spelers nodig.`);
     }
+    this.startGame(room);
+  }
 
+  /**
+   * Het gekozen aantal spelers is bereikt door iemand die net binnenkwam (of een
+   * bot): het spel begint vanzelf. Niet na "nog een potje" of het wijzigen van
+   * de instellingen, zodat de host dan nog rustig kan bijstellen.
+   */
+  private autoStart(room: Room) {
+    const target = room.settings.playerCount;
+    if (room.status !== 'lobby' || target === null || room.members.length < Math.max(target, MIN_PLAYERS)) return;
+    this.opts.log(`kamer ${room.code}: ${target} spelers aangemeld, spel start vanzelf`);
+    this.startGame(room);
+  }
+
+  private startGame(room: Room) {
     // Willekeurige beurtvolgorde en een geheime, onvoorspelbare seed.
     const lobbyIds = new Map(room.members.map((m) => [m, m.id]));
     for (let i = room.members.length - 1; i > 0; i--) {
@@ -900,6 +926,20 @@ export class RoomManager {
     }
   }
 
+  /** Openbare samenvatting voor de uitnodiging (welkomstscherm en linkvoorbeeld), of `null`. */
+  preview(code: string): RoomPreview | null {
+    const room = this.rooms.get(code);
+    if (!room) return null;
+    const host = room.members.find((m) => m.token === room.hostToken) ?? room.members.find((m) => !m.bot);
+    return {
+      code: room.code,
+      status: room.status,
+      host: host?.name ?? 'De host',
+      players: room.members.map((m) => ({ name: m.name, bot: m.bot })),
+      settings: { ...room.settings },
+    };
+  }
+
   private roomInfo(room: Room, you: PlayerId | null): RoomInfo {
     const now = this.opts.now();
     return {
@@ -991,6 +1031,11 @@ export function formatDuration(ms: number): string {
   if (minutes < 60) return minutes === 1 ? 'nog 1 minuut' : `nog ${minutes} minuten`;
   const hours = Math.ceil(minutes / 60);
   return hours === 1 ? 'nog 1 uur' : `nog ${hours} uur`;
+}
+
+/** Hoeveel spelers er in de kamer passen: het gekozen aantal, anders het maximum. */
+function capacity(room: Room): number {
+  return room.settings.playerCount ?? MAX_PLAYERS;
 }
 
 function newKey(): string {

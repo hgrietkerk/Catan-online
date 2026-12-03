@@ -1,4 +1,4 @@
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 
@@ -9,6 +9,7 @@ const MIME: Record<string, string> = {
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
   '.ico': 'image/x-icon',
   '.webmanifest': 'application/manifest+json',
   '.woff2': 'font/woff2',
@@ -20,7 +21,11 @@ const MIME: Record<string, string> = {
  * hun naam en mogen lang gecachet worden; `index.html` nooit. Onbekende paden
  * zonder extensie krijgen `index.html` (zodat links als `/?kamer=ABCDE` werken).
  */
-export function createStaticHandler(rootDir: string) {
+export function createStaticHandler(
+  rootDir: string,
+  /** Past `index.html` per verzoek aan (bijv. het linkvoorbeeld van een uitnodiging). */
+  renderIndex?: (req: IncomingMessage, html: string) => string,
+) {
   const root = resolve(rootDir);
   const indexFile = join(root, 'index.html');
   const available = existsSync(indexFile);
@@ -63,6 +68,10 @@ export function createStaticHandler(rootDir: string) {
     });
     if (req.method === 'HEAD') {
       res.end();
+      return true;
+    }
+    if (file === indexFile && renderIndex) {
+      res.end(renderIndex(req, readFileSync(indexFile, 'utf8')));
       return true;
     }
     createReadStream(file).pipe(res);

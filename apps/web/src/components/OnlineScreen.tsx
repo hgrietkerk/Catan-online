@@ -2,6 +2,7 @@ import type { Action, PlayerId, PlayerView } from '@catan-online/engine';
 import {
   BOT_LEVEL_OPTIONS,
   BOT_SPEED_OPTIONS,
+  inviteTitle,
   isAsyncGame,
   MAX_PLAYERS,
   MIN_PLAYERS,
@@ -153,6 +154,8 @@ const BOT_LEVEL_HELP: Record<BotLevelSetting, string> = {
     'Ultra-bots spelen om te winnen: sterke openingen, steden, ridders en de langste route. Ze ruilen alleen als het hen helpt en helpen nooit wie bijna wint.',
 };
 
+const PLAYER_COUNT_OPTIONS = Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => MIN_PLAYERS + i);
+
 function Centered({ children }: { children: ReactNode }) {
   return (
     <div className="start">
@@ -196,7 +199,11 @@ function Lobby({ snapshot, room, client, call, push, onLeave }: ScreenProps) {
   const [copied, setCopied] = useState(false);
   const link = inviteLink(room.code);
   const me = room.players.find((p) => p.id === room.you);
+  const host = room.players.find((p) => p.isHost);
   const canStart = me?.isHost && room.players.length >= MIN_PLAYERS;
+  const target = room.settings.playerCount;
+  const capacity = target ?? MAX_PLAYERS;
+  const missing = target === null ? 0 : Math.max(0, target - room.players.length);
 
   return (
     <div className="start">
@@ -223,15 +230,46 @@ function Lobby({ snapshot, room, client, call, push, onLeave }: ScreenProps) {
           <p className="muted small">
             Of laat ze de code <strong className="code">{room.code}</strong> invullen.
           </p>
-          <a className="button whatsapp" href={whatsappLink(`Doe je mee met Eiland? ${link}`)} target="_blank" rel="noopener noreferrer">
+          <a
+            className="button whatsapp"
+            href={whatsappLink(`${inviteTitle(host?.name ?? me?.name ?? 'Iemand')}! ${link}`)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             📲 Uitnodigen via WhatsApp
           </a>
         </div>
 
         <div className="group">
           <h3>
-            Spelers ({room.players.length}/{MAX_PLAYERS})
+            Spelers ({room.players.length}/{capacity})
           </h3>
+          <label className="field-inline">
+            Aantal spelers
+            {me?.isHost ? (
+              <select
+                aria-label="Aantal spelers"
+                value={target ?? ''}
+                onChange={(e) => client.updateSettings({ playerCount: e.target.value === '' ? null : Number(e.target.value) })}
+              >
+                <option value="">Ik start zelf</option>
+                {PLAYER_COUNT_OPTIONS.map((n) => (
+                  <option key={n} value={n} disabled={n < room.players.length}>
+                    {n} spelers
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <strong>{target === null ? `${MIN_PLAYERS} tot ${MAX_PLAYERS}` : target}</strong>
+            )}
+          </label>
+          <p className="muted small">
+            {target === null
+              ? `${host?.name ?? 'De host'} start het spel zodra iedereen er is (${MIN_PLAYERS} tot ${MAX_PLAYERS} spelers).`
+              : missing > 0
+                ? `Het spel begint vanzelf zodra er ${target} spelers zijn (bots tellen mee): nog ${missing} ${missing === 1 ? 'speler' : 'spelers'}. ${host?.name ?? 'De host'} kan ook eerder starten.`
+                : `Alle ${target} plekken zijn bezet.`}
+          </p>
           {room.players.length >= 5 && (
             <p className="hint small">
               Met {room.players.length} spelers: een groter eiland (30 tegels, 2 woestijnen, 11 havens), meer kaarten en
@@ -262,7 +300,7 @@ function Lobby({ snapshot, room, client, call, push, onLeave }: ScreenProps) {
               </li>
             ))}
           </ul>
-          {me?.isHost && room.players.length < MAX_PLAYERS && (
+          {me?.isHost && room.players.length < capacity && (
             <button type="button" onClick={() => client.addBot()}>
               + Bot toevoegen
             </button>
@@ -388,7 +426,11 @@ function Lobby({ snapshot, room, client, call, push, onLeave }: ScreenProps) {
             {canStart ? 'Start het spel' : `Wachten op spelers (minimaal ${MIN_PLAYERS})`}
           </button>
         ) : (
-          <p className="hint">Wachten tot de host het spel start…</p>
+          <p className="hint">
+            {missing > 0
+              ? `Wachten op nog ${missing} ${missing === 1 ? 'speler' : 'spelers'} (of tot ${host?.name ?? 'de host'} het spel start)…`
+              : `Wachten tot ${host?.name ?? 'de host'} het spel start…`}
+          </p>
         )}
 
         <CallPanel call={call} room={room} colors={false} />

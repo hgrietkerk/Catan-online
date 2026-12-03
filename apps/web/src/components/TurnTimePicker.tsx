@@ -1,5 +1,6 @@
 import {
   ASYNC_TURN_SECONDS,
+  formatTurnTime,
   isValidTurnSeconds,
   MAX_TURN_SECONDS,
   MIN_TURN_SECONDS,
@@ -7,18 +8,7 @@ import {
 } from '@catan-online/protocol';
 import { useEffect, useRef, useState } from 'react';
 
-/** "1 minuut", "1½ minuut", "15 minuten", "1 uur", "7 uur 15 min", "24 uur"; `null` = "Geen limiet". */
-export function formatTurnTime(seconds: number | null): string {
-  if (seconds === null) return 'Geen limiet';
-  if (seconds < 3600) {
-    const minutes = Math.floor(seconds / 60);
-    if (seconds % 60 >= 30) return `${minutes}½ minuut`;
-    return minutes === 1 ? '1 minuut' : `${minutes} minuten`;
-  }
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  return minutes ? `${hours} uur ${minutes} min` : `${hours} uur`;
-}
+export { formatTurnTime };
 
 /** De stap op de schuif die het dichtst bij een (vrij gekozen) beurttijd ligt. */
 export function nearestStep(seconds: number): number {
