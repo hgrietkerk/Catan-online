@@ -1,6 +1,7 @@
 import { cleanName, cleanPin, cleanRoomCode, MAX_NAME_LENGTH, ROOM_CODE_LENGTH } from '@catan-online/protocol';
 import { useState, type ReactNode } from 'react';
 import { PLAYER_COLORS } from '../game/labels';
+import { TRAINING_NOTE } from '../game/settings';
 import type { HotseatGame, HouseRules as HouseRulesOptions } from '../game/useHotseatGame';
 import type { Intent } from '../online/client';
 import { loadName, loadPin, saveName, savePin, type StoredSession } from '../online/session';
@@ -163,6 +164,7 @@ function HotseatStart({ onHotseat }: Props) {
   const [names, setNames] = useState(DEFAULT_NAMES);
   const [seed, setSeed] = useState('');
   const [rules, setRules] = useState<HouseRulesValue>(DEFAULT_RULES);
+  const [training, setTraining] = useState(false);
 
   return (
     <form
@@ -175,6 +177,7 @@ function HotseatStart({ onHotseat }: Props) {
           victoryPointsToWin: rules.victoryPoints,
           discardLimit: rules.discardLimit,
           friendlyRobber: rules.friendlyRobber,
+          training,
         });
       }}
     >
@@ -207,6 +210,11 @@ function HotseatStart({ onHotseat }: Props) {
           </label>
         ))}
       </fieldset>
+      <label className="checkbox">
+        <input type="checkbox" checked={training} onChange={(e) => setTraining(e.target.checked)} />
+        Training: advies van de ultra-bot
+      </label>
+      {training && <p className="muted small">{TRAINING_NOTE}</p>}
       <details className="more">
         <summary>Huisregels</summary>
         <HouseRules value={rules} onChange={(change) => setRules({ ...rules, ...change })} />

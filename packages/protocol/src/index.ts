@@ -9,7 +9,7 @@
  *   host   → `start` → iedereen ontvangt `room` + `game`
  *   speler → `action` → iedereen ontvangt `events` + `game`, of de speler krijgt `rejected`
  */
-import type { Action, GameEvent, PlayerId, PlayerView, RuleError } from '@catan-online/engine';
+import type { Action, Advice, GameEvent, PlayerId, PlayerView, RuleError } from '@catan-online/engine';
 
 export { filterProfanity } from './profanity.js';
 
@@ -122,6 +122,8 @@ export interface RoomSettings {
   botSpeed: BotSpeedSetting;
   /** Scheldwoorden in de chat vervangen door sterretjes. */
   chatFilter: boolean;
+  /** Trainingsmodus: de ultra-bot kijkt mee en geeft elke speler advies bij zijn of haar zet. */
+  training: boolean;
 }
 
 export const DEFAULT_SETTINGS: RoomSettings = {
@@ -133,6 +135,7 @@ export const DEFAULT_SETTINGS: RoomSettings = {
   botLevel: 'normal',
   botSpeed: 'normal',
   chatFilter: true,
+  training: false,
 };
 
 /** Emoji-reacties die spelers elkaar kunnen sturen (vaste lijst: geen willekeurige tekst). */
@@ -172,6 +175,10 @@ export function cleanSettings(value: unknown): Partial<RoomSettings> | null {
       case 'chatFilter':
         if (typeof v !== 'boolean') return null;
         result.chatFilter = v;
+        break;
+      case 'training':
+        if (typeof v !== 'boolean') return null;
+        result.training = v;
         break;
       case 'botLevel':
         if (!BOT_LEVEL_OPTIONS.includes(v as BotLevelSetting)) return null;
@@ -431,8 +438,11 @@ export type ServerMessage =
    */
   | { type: 'welcome'; code: string; token: string | null; protocol: number; iceServers?: IceServerConfig[]; pushKey?: string | null }
   | { type: 'room'; room: RoomInfo }
-  /** Gefilterde spelstatus voor deze ontvanger, plus de legale acties die hij/zij nu heeft. */
-  | { type: 'game'; view: PlayerView; legal: Action[]; timer: TurnTimer | null }
+  /**
+   * Gefilterde spelstatus voor deze ontvanger, plus de legale acties die hij/zij nu heeft.
+   * `advice`: in de trainingsmodus wat de ultra-bot nu zou doen (alleen voor spelers, `null` als je niets hoeft te doen).
+   */
+  | { type: 'game'; view: PlayerView; legal: Action[]; timer: TurnTimer | null; advice?: Advice | null }
   /** Nieuwe events (al gefilterd). `replay: true` = volledige geschiedenis na (her)verbinden. */
   | { type: 'events'; events: GameEvent[]; replay?: boolean }
   | { type: 'rejected'; seq: number; error: RuleError }

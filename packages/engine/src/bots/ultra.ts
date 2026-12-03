@@ -185,7 +185,7 @@ function mainPhase(s: GameState, p: PlayerId, legal: Action[], random: Random): 
 }
 
 /** Het doel dat het snelst haalbaar is, gewogen naar wat het oplevert (steden het meest). */
-function chooseGoal(s: GameState, p: PlayerId): Goal {
+export function chooseGoal(s: GameState, p: PlayerId): Goal {
   const me = s.players[p]!;
   const goals: Goal[] = [];
   const hasSettlement = s.vertices.some((b) => b?.owner === p && b.kind === 'settlement');
@@ -209,7 +209,7 @@ function chooseGoal(s: GameState, p: PlayerId): Goal {
 }
 
 /** Hoeveel "werk" een doel nog is: ontbrekende kaarten min wat met overschot te ruilen valt. */
-function distanceTo(s: GameState, p: PlayerId, goal: Goal): number {
+export function distanceTo(s: GameState, p: PlayerId, goal: Goal): number {
   const cost = COST[goal];
   const hand = s.players[p]!.hand;
   let missing = 0;
@@ -256,7 +256,7 @@ function yearOfPlenty(s: GameState, p: PlayerId, options: Extract<Action, { type
 }
 
 /** Monopolie op wat we nodig hebben, als de anderen daar (naar schatting) genoeg van hebben. */
-function monopolyChoice(s: GameState, p: PlayerId, goal: Goal): Resource | null {
+export function monopolyChoice(s: GameState, p: PlayerId, goal: Goal): Resource | null {
   const cost = COST[goal];
   const hand = s.players[p]!.hand;
   let bestR: Resource | null = null;
@@ -284,12 +284,12 @@ function monopolyChoice(s: GameState, p: PlayerId, goal: Goal): Resource | null 
 // Ruilen met andere spelers en afleggen
 // ---------------------------------------------------------------------------
 
-function nearWin(s: GameState, p: PlayerId): boolean {
+export function nearWin(s: GameState, p: PlayerId): boolean {
   return publicPoints(s, p) >= s.config.victoryPointsToWin - 3;
 }
 
 /** Maakt deze ruil (wij krijgen `gets`, geven `gives`) een stad of dorp betaalbaar? */
-function completesBuild(s: GameState, p: PlayerId, gets: ResourceCount, gives: ResourceCount): boolean {
+export function completesBuild(s: GameState, p: PlayerId, gets: ResourceCount, gives: ResourceCount): boolean {
   const before = s.players[p]!.hand;
   const hand = { ...before };
   for (const r of RESOURCES) hand[r] += gets[r] - gives[r];
@@ -337,7 +337,7 @@ function discard(s: GameState, p: PlayerId, count: number): Partial<ResourceCoun
  * Waarde van een bouwplek: opbrengst (kansstipjes × grondstofgewicht × schaarste),
  * meer voor grondstoffen die we nog niet hebben, plus havens die bij onze productie passen.
  */
-function spotValue(s: GameState, v: VertexId, p: PlayerId): number {
+export function spotValue(s: GameState, v: VertexId, p: PlayerId): number {
   const g = getGraph(s);
   const have = production(s, p);
   const rare = scarcity(s);
@@ -365,7 +365,7 @@ function spotValue(s: GameState, v: VertexId, p: PlayerId): number {
 }
 
 /** Opening: opbrengst, en bij het tweede dorp aanvullen wat het eerste mist (hout en baksteen!). */
-function openingValue(s: GameState, v: VertexId, p: PlayerId): number {
+export function openingValue(s: GameState, v: VertexId, p: PlayerId): number {
   let score = spotValue(s, v, p);
   if (!s.vertices.some((b) => b?.owner === p)) return score;
   const have = production(s, p);
@@ -381,7 +381,7 @@ function openingValue(s: GameState, v: VertexId, p: PlayerId): number {
 }
 
 /** Waarde van een weg: brengt hij ons bij een goede vrije plek, of verlengt hij de langste route? */
-function roadValue(s: GameState, e: EdgeId, p: PlayerId): number {
+export function roadValue(s: GameState, e: EdgeId, p: PlayerId): number {
   const g = getGraph(s);
   let bestValue = 0;
   for (const v of g.edges[e]!.vertices) {
@@ -397,7 +397,7 @@ function roadValue(s: GameState, e: EdgeId, p: PlayerId): number {
 }
 
 /** Hoeveel langer wordt onze langste route met deze weg? */
-function longestGain(s: GameState, e: EdgeId, p: PlayerId): number {
+export function longestGain(s: GameState, e: EdgeId, p: PlayerId): number {
   if (s.edges[e] !== null) return 0;
   const before = longestRoadLength(s, p);
   s.edges[e] = p; // tijdelijk, voor de berekening
@@ -407,7 +407,7 @@ function longestGain(s: GameState, e: EdgeId, p: PlayerId): number {
 }
 
 /** Is de langste route binnen bereik (of moeten we hem verdedigen)? */
-function roadRaceOpen(s: GameState, p: PlayerId): boolean {
+export function roadRaceOpen(s: GameState, p: PlayerId): boolean {
   const mine = longestRoadLength(s, p);
   const holder = s.longestRoadHolder;
   const others = Math.max(0, ...s.players.filter((pl) => pl.id !== p).map((pl) => longestRoadLength(s, pl.id)));
@@ -417,7 +417,7 @@ function roadRaceOpen(s: GameState, p: PlayerId): boolean {
 }
 
 /** Ridders spelen zodra het kan: elke ridder telt voor de riddermacht en zet de rover bij een ander. */
-function wantsKnight(s: GameState, p: PlayerId): boolean {
+export function wantsKnight(s: GameState, p: PlayerId): boolean {
   if (robberHurtsMe(s, p) || knightWinsArmy(s, p)) return true;
   if (s.largestArmyHolder === p) {
     // Al de grootste: alleen bijspelen als iemand dichtbij komt of het om de winst gaat.
@@ -428,7 +428,7 @@ function wantsKnight(s: GameState, p: PlayerId): boolean {
 }
 
 /** Rover: nooit bij onszelf, wel bij wie voorstaat en veel opbrengt. */
-function robberValue(s: GameState, hex: HexId, p: PlayerId): number {
+export function robberValue(s: GameState, hex: HexId, p: PlayerId): number {
   const g = getGraph(s);
   const tile = s.board.hexes[hex]!;
   if (tile.number === null) return -10;

@@ -1,4 +1,4 @@
-import { legalActions, viewFor, type PlayerId } from '@catan-online/engine';
+import { adviseAction, legalActions, viewFor, type PlayerId } from '@catan-online/engine';
 import { useMemo, useState } from 'react';
 import { useHotseatGame, type HotseatGame } from '../game/useHotseatGame';
 import type { Responder } from './ActionPanel';
@@ -40,12 +40,18 @@ export function HotseatScreen({ initial, onExit }: Props) {
 
   // Na de opbouw: afdekken tot de volgende speler bevestigt dat hij/zij het apparaat heeft.
   const hidden = privacy && state.turn > 0 && state.phase !== 'gameOver' && revealedFor !== actor;
+  // Trainingsmodus: advies voor wie het apparaat nu heeft (alleen met wat die speler zelf ziet).
+  const advice = useMemo(
+    () => (game.training && !hidden && state.phase !== 'gameOver' ? adviseAction(state, actor, names) : null),
+    [game.training, hidden, state, actor, names],
+  );
 
   return (
     <GameTable
       view={view}
       me={actor}
       legal={legal}
+      advice={advice}
       names={names}
       events={game.events}
       intro={`Nieuw spel met ${names.join(', ')}. ${names[0]} begint.`}

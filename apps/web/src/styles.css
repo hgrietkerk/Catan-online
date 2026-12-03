@@ -4854,3 +4854,161 @@ button.danger {
     max-width: 6.5rem;
   }
 }
+
+/* ---------- Trainingsmodus: advies van de ultra-bot ---------- */
+
+.advice {
+  background: var(--surface);
+  border: 2px solid var(--gold);
+  border-radius: var(--radius);
+  box-shadow: 0 2px 0 var(--gold-deep), 0 8px 20px rgb(0 0 0 / 0.25);
+  padding: 8px 10px 8px 12px;
+  color: var(--text);
+  text-align: left;
+}
+
+.advice-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.advice-bulb {
+  flex: none;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.advice-text {
+  flex: 1 1 14rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.advice-kicker {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.advice-title {
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.advice-buttons {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.advice-buttons button.primary {
+  min-height: 38px;
+  padding: 0 1rem;
+}
+
+button.advice-link {
+  min-height: 38px;
+  padding: 0 4px;
+  background: none;
+  border: 0;
+  font-size: 13px;
+  color: var(--text-mid);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+button.advice-link:hover:not(:disabled),
+button.advice-link[aria-expanded='true'] {
+  background: none;
+  color: var(--text);
+}
+
+.advice-why {
+  margin-top: 4px;
+  padding-left: 32px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-mid);
+}
+
+.advice-reasons {
+  margin: 0;
+  padding-left: 1.1em;
+}
+
+.advice-reasons li + li {
+  margin-top: 2px;
+}
+
+.advice-plan {
+  margin: 4px 0 0;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.notices > button.advice-show {
+  width: auto;
+  min-height: 34px;
+  padding: 0 0.9rem;
+  border-radius: 999px;
+  background: rgb(251 246 233 / 0.92);
+  font-size: 13px;
+}
+
+/* Op het bord: de aangeraden plek, wit gestreept en langzaam draaiend (anders dan de gele bouwplekken). */
+.tip {
+  pointer-events: none;
+}
+
+.tip-under,
+.tip-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tip-under {
+  stroke: rgb(30 18 8 / 0.6);
+  stroke-width: 9;
+}
+
+.tip-line {
+  stroke: #fff;
+  stroke-width: 4.5;
+  stroke-dasharray: 9 7;
+  animation: tip-march 1.2s linear infinite;
+}
+
+.tip.road .tip-under {
+  stroke-width: 22;
+}
+
+.tip.road .tip-line {
+  stroke-width: 10;
+  stroke-dasharray: 10 8;
+}
+
+@keyframes tip-march {
+  to {
+    stroke-dashoffset: -32;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tip-line {
+    animation: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .advice-why {
+    padding-left: 0;
+  }
+}

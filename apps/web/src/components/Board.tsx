@@ -48,9 +48,17 @@ interface BoardProps {
   highlights: Highlights;
   /** Wat anderen sinds jouw vorige beurt bouwden: licht even op. */
   recent?: { vertices: Set<number>; edges: Set<number> };
+  /** Trainingsmodus: de plek die de ultra-bot aanraadt (een ring die zachtjes pulseert, niet klikbaar). */
+  tip?: BoardTip | null;
   onVertex: (vertex: number) => void;
   onEdge: (edge: number) => void;
   onHex: (hex: number) => void;
+}
+
+export interface BoardTip {
+  vertex?: number;
+  edge?: number;
+  hex?: number;
 }
 
 /** Vaste maten per bordvorm (basisbord of groot bord), één keer berekend. */
@@ -146,7 +154,7 @@ function useFreshPieces(state: BoardData) {
   };
 }
 
-export const Board = memo(function Board({ state, highlights, recent, onVertex, onEdge, onHex, flash }: BoardProps) {
+export const Board = memo(function Board({ state, highlights, recent, tip, onVertex, onEdge, onHex, flash }: BoardProps) {
   const { graph, pos, bounds, hexPoints, sea } = layoutFor(graphForBoard(state.board));
   const robber = graph.hexes[state.robber]!.center;
   const fresh = useFreshPieces(state);
@@ -368,6 +376,8 @@ export const Board = memo(function Board({ state, highlights, recent, onVertex, 
           </g>
         );
       })}
+      {/* Trainingsmodus: hier raadt de ultra-bot je aan te bouwen of de rover te zetten */}
+      {tip && <TipMark tip={tip} graph={graph} pos={pos} hexPoints={hexPoints} />}
       {/* Na een worp: tegels lichten op en je oogst vliegt naar je hand */}
       {flash?.hexes.map((h) => {
         const c = graph.hexes[h]!.center;
@@ -405,3 +415,51 @@ export const Board = memo(function Board({ state, highlights, recent, onVertex, 
     </svg>
   );
 });
+
+/** De aangeraden plek: een wit gestreepte ring om een hoekpunt, langs een weg of binnen een tegel (met donkere rand voor contrast). */
+function TipMark({
+  tip,
+  graph,
+  pos,
+  hexPoints,
+}: {
+  tip: BoardTip;
+  graph: BoardGraph;
+  pos: (v: number) => { x: number; y: number };
+  hexPoints: string[];
+}) {
+  if (tip.vertex !== undefined && graph.vertices[tip.vertex]) {
+    const { x, y } = pos(tip.vertex);
+    return (
+      <g className="tip" data-tip-vertex={tip.vertex} aria-hidden>
+        <circle cx={x * S} cy={y * S} r={S * 0.42} className="tip-under" />
+        <circle cx={x * S} cy={y * S} r={S * 0.42} className="tip-line" />
+      </g>
+    );
+  }
+  if (tip.edge !== undefined && graph.edges[tip.edge]) {
+    const [a, b] = graph.edges[tip.edge]!.vertices.map(pos) as [{ x: number; y: number }, { x: number; y: number }];
+    return (
+      <g className="tip road" data-tip-edge={tip.edge} aria-hidden>
+        <line x1={a.x * S} y1={a.y * S} x2={b.x * S} y2={b.y * S} className="tip-under" />
+        <line x1={a.x * S} y1={a.y * S} x2={b.x * S} y2={b.y * S} className="tip-line" />
+      </g>
+    );
+  }
+  if (tip.hex !== undefined && graph.hexes[tip.hex]) {
+    const c = graph.hexes[tip.hex]!.center;
+    return (
+      <g className="tip" data-tip-hex={tip.hex} aria-hidden>
+        {['tip-under', 'tip-line'].map((cls) => (
+          <polygon
+            key={cls}
+            points={hexPoints[tip.hex!]}
+            transform={`translate(${c.x * S} ${c.y * S}) scale(0.86) translate(${-c.x * S} ${-c.y * S})`}
+            className={cls}
+          />
+        ))}
+      </g>
+    );
+  }
+  return null;
+}

@@ -254,12 +254,31 @@ function Rules({ context }: { context: GuideContext }) {
         kopen, maar niet ruilen. Bij op je gemak is er geen bouwronde.
       </p>
 
+      <h3>Leren met de ultra-bot (training)</h3>
+      <ul>
+        <li>
+          Zet <strong>Training</strong> aan in de wachtkamer (of bij <em>Aan één scherm</em> op het startscherm). De ultra-bot, de
+          sterkste bot van Eiland, kijkt dan met iedereen mee.
+        </li>
+        <li>
+          Moet je iets doen, dan staat onder de beurtbalk <strong>💡 wat hij zou doen en waarom</strong>: waar je het best bouwt,
+          waar de rover heen moet, wat je aflegt, of je een ruil aanneemt, en waarvoor je spaart. Op het bord staat een wit
+          gestreepte ring om de plek die hij aanraadt.
+        </li>
+        <li>
+          Met <strong>Doe dit</strong> doe je zijn zet meteen; je mag natuurlijk ook iets anders kiezen. Met{' '}
+          <strong>Verbergen</strong> klap je het advies in (dat onthoudt dit apparaat).
+        </li>
+        <li>De bot kijkt alleen naar wat jij ook ziet: je eigen kaarten, het bord en hoeveel kaarten de anderen hebben.</li>
+      </ul>
+
       <PlayerIcons />
 
       <TimeRules turnSeconds={context.turnSeconds} />
 
       <p className="muted small">
-        De host kiest in de wachtkamer het aantal punten, en onder Meer instellingen de grens voor afleggen en de vriendelijke rover.
+        De host kiest in de wachtkamer het aantal punten en training, en onder Meer instellingen de grens voor afleggen en de
+        vriendelijke rover.
       </p>
     </>
   );

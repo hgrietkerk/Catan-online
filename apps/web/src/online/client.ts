@@ -1,4 +1,4 @@
-import type { Action, GameEvent, PlayerView } from '@catan-online/engine';
+import type { Action, Advice, GameEvent, PlayerView } from '@catan-online/engine';
 import {
   WS_PATH,
   type ChatMessage,
@@ -38,6 +38,8 @@ export interface OnlineSnapshot {
   room: RoomInfo | null;
   view: PlayerView | null;
   legal: Action[];
+  /** Trainingsmodus: wat de ultra-bot nu zou doen (`null` als je niets hoeft te doen of training uit staat). */
+  advice: Advice | null;
   /** Aftelklok in lokale tijd (gecorrigeerd voor het verschil met de serverklok). */
   timer: LocalTimer | null;
   /** Alle (voor mij gefilterde) events van het spel, voor logboek en statistiek. */
@@ -69,6 +71,7 @@ const INITIAL: OnlineSnapshot = {
   room: null,
   view: null,
   legal: [],
+  advice: null,
   timer: null,
   events: [],
   chat: [],
@@ -279,7 +282,7 @@ export class OnlineClient {
               paused: msg.timer.paused,
             }
           : null;
-        this.update({ view: msg.view, legal: msg.legal, timer });
+        this.update({ view: msg.view, legal: msg.legal, timer, advice: msg.advice ?? null });
         return;
       }
       case 'events':
