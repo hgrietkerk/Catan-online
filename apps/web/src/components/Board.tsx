@@ -1,8 +1,15 @@
-import { graphForBoard, TERRAIN_RESOURCE, type BoardGraph, type GameState, type PortType, type Terrain } from '@catan-online/engine';
+import {
+  graphForBoard,
+  type BoardGraph,
+  type GameState,
+  type PortType,
+  type Resource,
+  type Terrain,
+} from '@catan-online/engine';
 
 /** Wat het bord nodig heeft; zowel `GameState` als `PlayerView` voldoen hieraan. */
 export type BoardData = Pick<GameState, 'board' | 'robber' | 'vertices' | 'edges'>;
-import { memo } from 'react';
+import { memo, useRef } from 'react';
 import { PLAYER_COLORS, RESOURCE_ICON, RESOURCE_LABEL, TERRAIN_LABEL } from '../game/labels';
 import { ResourceIcon, TerrainIcon } from './BoardIcons';
 import { patternId, TERRAIN_BASE, TerrainDefs } from './TerrainPatterns';
@@ -26,10 +33,18 @@ export interface Highlights {
   hexes: Set<number>;
 }
 
+/** Na een worp: welke tegels oplichten en welke kaartjes naar jouw hand vliegen. `id` wisselt per worp. */
+export interface RollFlash {
+  id: number;
+  /** Tegels met het gegooide getal (zonder de rover). */
+  hexes: number[];
+  /** Per eigen dorp of stad aan zo'n tegel: een kaartje van de tegel naar je hand. */
+  cards: { hex: number; resource: Resource }[];
+}
+
 interface BoardProps {
   state: BoardData;
-  /** Tegels die zojuist iets opbrachten (zwevende "+"); `id` wisselt per worp. */
-  flash?: { id: number; hexes: number[] };
+  flash?: RollFlash;
   highlights: Highlights;
   /** Wat anderen sinds jouw vorige beurt bouwden: licht even op. */
   recent?: { vertices: Set<number>; edges: Set<number> };
@@ -44,6 +59,30 @@ interface Layout {
   pos: (v: number) => { x: number; y: number };
   bounds: { x: number; y: number; w: number; h: number };
   hexPoints: string[];
+  /** Zeshoek van zee rond het eiland (in pixels). */
+  sea: { x: number; y: number }[];
+}
+
+/** Zoveel zee (in bordeenheden) tussen de buitenste hoek van het eiland en de rand van de zee. */
+const SEA_MARGIN = 1.37;
+
+/**
+ * De zee: een zeshoek met platte boven- en onderkant die het eiland op gelijke
+ * afstand omsluit (bij het grote bord een uitgerekte zeshoek).
+ */
+export function seaPolygon(points: { x: number; y: number }[], margin = SEA_MARGIN): { x: number; y: number }[] {
+  const normals = [30, 90, 150, 210, 270, 330].map((deg) => {
+    const a = (deg * Math.PI) / 180;
+    return { x: Math.cos(a), y: Math.sin(a) };
+  });
+  const reach = normals.map((n) => Math.max(...points.map((p) => p.x * n.x + p.y * n.y)) + margin);
+  return normals.map((n, k) => {
+    const m = normals[(k + 1) % 6]!;
+    const d = reach[k]!;
+    const e = reach[(k + 1) % 6]!;
+    const det = n.x * m.y - n.y * m.x;
+    return { x: (d * m.y - e * n.y) / det, y: (n.x * e - m.x * d) / det };
+  });
 }
 
 const layouts = new Map<BoardGraph, Layout>();
@@ -52,19 +91,22 @@ function layoutFor(graph: BoardGraph): Layout {
   let layout = layouts.get(graph);
   if (layout) return layout;
   const pos = (v: number) => graph.vertices[v]!.position;
-  const xs = graph.vertices.map((v) => v.position.x);
-  const ys = graph.vertices.map((v) => v.position.y);
-  const margin = 1.3;
+  const sea = seaPolygon(graph.vertices.map((v) => v.position)).map((p) => ({ x: p.x * S, y: p.y * S }));
+  const xs = sea.map((p) => p.x);
+  const ys = sea.map((p) => p.y);
+  // Ruimte voor de rand en de schaduw van de zee.
+  const pad = 12;
   layout = {
     graph,
     pos,
     bounds: {
-      x: (Math.min(...xs) - margin) * S,
-      y: (Math.min(...ys) - margin) * S,
-      w: (Math.max(...xs) - Math.min(...xs) + 2 * margin) * S,
-      h: (Math.max(...ys) - Math.min(...ys) + 2 * margin) * S,
+      x: Math.min(...xs) - pad,
+      y: Math.min(...ys) - pad,
+      w: Math.max(...xs) - Math.min(...xs) + 2 * pad,
+      h: Math.max(...ys) - Math.min(...ys) + 2 * pad,
     },
     hexPoints: graph.hexes.map((hex) => hex.vertices.map((v) => `${pos(v).x * S},${pos(v).y * S}`).join(' ')),
+    sea,
   };
   layouts.set(graph, layout);
   return layout;
@@ -76,9 +118,39 @@ function portLabel(type: PortType) {
   return type === 'generic' ? { ratio: '3:1', icon: '?' } : { ratio: '2:1', icon: RESOURCE_ICON[type] };
 }
 
+/** Hoe lang een net gebouwd stuk zijn animatie houdt (ms). */
+const FRESH_MS = 1400;
+
+/**
+ * Welke stukken zijn net bijgekomen? Die vallen op hun plek (dorp, stad) of
+ * tekenen zichzelf (weg). Bij het openen van het bord is niets nieuw.
+ */
+function useFreshPieces(state: BoardData) {
+  const seen = useRef<Pick<BoardData, 'vertices' | 'edges'> | null>(null);
+  const born = useRef(new Map<string, number>());
+  const now = Date.now();
+  const prev = seen.current;
+  if (prev && (prev.vertices !== state.vertices || prev.edges !== state.edges)) {
+    state.vertices.forEach((b, v) => {
+      const old = prev.vertices[v];
+      if (b && (!old || old.kind !== b.kind || old.owner !== b.owner)) born.current.set(`v${v}-${b.kind}`, now);
+    });
+    state.edges.forEach((owner, e) => {
+      if (owner !== null && (prev.edges[e] === null || prev.edges[e] === undefined)) born.current.set(`e${e}`, now);
+    });
+  }
+  seen.current = { vertices: state.vertices, edges: state.edges };
+  return (key: string) => {
+    const t = born.current.get(key);
+    return t !== undefined && now - t < FRESH_MS;
+  };
+}
+
 export const Board = memo(function Board({ state, highlights, recent, onVertex, onEdge, onHex, flash }: BoardProps) {
-  const { graph, pos, bounds, hexPoints } = layoutFor(graphForBoard(state.board));
+  const { graph, pos, bounds, hexPoints, sea } = layoutFor(graphForBoard(state.board));
   const robber = graph.hexes[state.robber]!.center;
+  const fresh = useFreshPieces(state);
+  const seaPoints = sea.map((p) => `${p.x},${p.y}`).join(' ');
   return (
     <svg
       className="board"
@@ -88,7 +160,11 @@ export const Board = memo(function Board({ state, highlights, recent, onVertex, 
     >
       <TerrainDefs />
 
-      {/* Branding en zandstrand rond het eiland (de zee zelf is de achtergrond van de pagina) */}
+      {/* Zee met schaduw op de tafel */}
+      <polygon points={seaPoints} transform="translate(0 7)" className="sea-shadow" aria-hidden />
+      <polygon points={seaPoints} className="sea" aria-hidden />
+
+      {/* Branding en zandstrand rond het eiland */}
       <g className="foam" aria-hidden>
         {hexPoints.map((points, i) => (
           <polygon key={i} points={points} />
@@ -146,10 +222,7 @@ export const Board = memo(function Board({ state, highlights, recent, onVertex, 
             onClick={clickable ? () => onHex(hex.id) : undefined}
             data-hex={hex.id}
           >
-            <title>
-              {TERRAIN_LABEL[tile.terrain]}
-              {tile.number ? ` (${tile.number})` : ''}
-            </title>
+            <title>{`${TERRAIN_LABEL[tile.terrain]}${tile.number ? ` (${tile.number})` : ''}`}</title>
             {/* Losse tegel: iets kleiner dan het rooster, zodat er zandvoegen ontstaan */}
             <g transform={`translate(${cx} ${cy}) scale(0.93) translate(${-cx} ${-cy})`}>
               <polygon points={points} fill={`url(#${patternId(tile.terrain)})`} className="hex-tile" />
@@ -213,7 +286,7 @@ export const Board = memo(function Board({ state, highlights, recent, onVertex, 
         const x2 = (b.x + (a.x - b.x) * t) * S;
         const y2 = (b.y + (a.y - b.y) * t) * S;
         return (
-          <g key={e} className="road">
+          <g key={e} className={fresh(`e${e}`) ? 'road draw' : 'road'}>
             <line x1={x1} y1={y1} x2={x2} y2={y2} className="road-outline" />
             <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={PLAYER_COLORS[owner]} className="road-fill" />
           </g>
@@ -245,9 +318,11 @@ export const Board = memo(function Board({ state, highlights, recent, onVertex, 
         const py = y * S;
         const k = S * 0.2;
         const color = PLAYER_COLORS[b.owner];
+        const isNew = fresh(`v${v}-${b.kind}`);
         return (
-          <g key={`${v}-${b.kind}-${b.owner}`} className="building">
+          <g key={`${v}-${b.kind}-${b.owner}`} className={isNew ? 'building drop' : 'building'}>
             <title>{b.kind === 'settlement' ? 'Dorp' : 'Stad'}</title>
+            {isNew && <circle cx={px} cy={py} r={S * 0.27} className="ripple" aria-hidden />}
             <ellipse cx={px} cy={py + k * 0.95} rx={k * (b.kind === 'city' ? 1.6 : 1.1)} ry={k * 0.28} className="building-shadow" />
             {b.kind === 'settlement' ? (
               <>
@@ -293,16 +368,38 @@ export const Board = memo(function Board({ state, highlights, recent, onVertex, 
           </g>
         );
       })}
-      {/* Opbrengst na een worp */}
+      {/* Na een worp: tegels lichten op en je oogst vliegt naar je hand */}
       {flash?.hexes.map((h) => {
-        const tile = state.board.hexes[h]!;
-        const resource = TERRAIN_RESOURCE[tile.terrain];
-        if (!resource) return null;
         const c = graph.hexes[h]!.center;
         return (
-          <text key={`${flash.id}-${h}`} x={c.x * S} y={c.y * S - S * 0.2} className="gain-float" aria-hidden>
-            +{RESOURCE_ICON[resource]}
-          </text>
+          <polygon
+            key={`f${flash.id}-${h}`}
+            points={hexPoints[h]}
+            transform={`translate(${c.x * S} ${c.y * S}) scale(0.93) translate(${-c.x * S} ${-c.y * S})`}
+            className="hex-flash"
+            aria-hidden
+          />
+        );
+      })}
+      {flash?.cards.map((card, i) => {
+        const c = graph.hexes[card.hex]!.center;
+        const cx = c.x * S;
+        const cy = c.y * S;
+        const target = bounds.y + bounds.h + 40;
+        return (
+          <g
+            key={`c${flash.id}-${i}`}
+            className="fly-card"
+            aria-hidden
+            style={{
+              ['--tx' as string]: `${-cx}px`,
+              ['--ty' as string]: `${target - cy}px`,
+              animationDelay: `${0.3 + i * 0.12}s`,
+            }}
+          >
+            <rect x={cx - 13} y={cy - 18} width={26} height={36} rx={4} className={`fly-face card-${card.resource}`} />
+            <ResourceIcon resource={card.resource} x={cx} y={cy} size={18} />
+          </g>
         );
       })}
     </svg>

@@ -1,17 +1,9 @@
-import {
-  cleanName,
-  DEFAULT_SETTINGS,
-  formatTurnTime,
-  isAsyncGame,
-  MAX_NAME_LENGTH,
-  MAX_PLAYERS,
-  MIN_PLAYERS,
-  type RoomPreview,
-} from '@catan-online/protocol';
+import { cleanName, isAsyncGame, MAX_NAME_LENGTH, MAX_PLAYERS, type RoomPreview } from '@catan-online/protocol';
 import { useEffect, useState } from 'react';
+import { settingPills } from '../game/settings';
 import { loadName, saveName } from '../online/session';
 import { GuideButton } from './Guide';
-import { StartBackdrop } from './StartBackdrop';
+import { Pregame } from './StartScreen';
 
 type Loaded = { kind: 'loading' } | { kind: 'found'; preview: RoomPreview } | { kind: 'missing' } | { kind: 'error' };
 
@@ -26,33 +18,6 @@ async function fetchPreview(code: string): Promise<Loaded> {
   } catch {
     return { kind: 'error' };
   }
-}
-
-/** De instellingen van de host in gewone zinnen, voor het welkomstscherm. */
-export function inviteRules(preview: RoomPreview): string[] {
-  const { settings, host } = preview;
-  const lines: string[] = [];
-  lines.push(
-    settings.playerCount
-      ? `👥 We spelen met ${settings.playerCount} spelers (bots tellen mee).`
-      : `👥 We spelen met ${MIN_PLAYERS} tot ${MAX_PLAYERS} spelers; ${host} start het spel.`,
-  );
-  if (settings.turnSeconds === null) lines.push('⏱ Er is geen tijdslimiet per zet.');
-  else if (isAsyncGame(settings)) {
-    lines.push(
-      `⏱ Iedereen heeft ${formatTurnTime(settings.turnSeconds)} per zet. Je speelt op je gemak: je kunt Eiland sluiten en krijgt een seintje als je aan de beurt bent.`,
-    );
-  } else lines.push(`⏱ Iedereen heeft ${formatTurnTime(settings.turnSeconds)} per zet; we spelen tegelijk online.`);
-  lines.push(
-    settings.chatFilter
-      ? '💬 De chat is netjes: grove woorden worden sterretjes.'
-      : '💬 De chat is niet gecensureerd (volwassenenversie, 18+).',
-  );
-  const rules = [`🏆 Wie het eerst ${settings.victoryPoints} punten heeft, wint`];
-  if (settings.discardLimit !== DEFAULT_SETTINGS.discardLimit) rules.push(`afleggen bij een 7 vanaf ${settings.discardLimit + 1} kaarten`);
-  if (settings.friendlyRobber) rules.push('de rover is vriendelijk voor wie minder dan 3 punten heeft');
-  lines.push(`${rules.join('; ')}.`);
-  return lines;
 }
 
 interface Props {
@@ -91,25 +56,20 @@ export function InviteScreen({ code, onJoin, onHome }: Props) {
   const canJoin = loaded.kind === 'error' || (preview !== null && preview.status !== 'finished' && !full);
 
   return (
-    <div className="start start-home">
-      <StartBackdrop />
-      <header className="hero">
-        <h1 className="hero-title">Eiland</h1>
-        <p className="hero-tagline">voor supermannen</p>
-      </header>
-      <div className="dialog invite-welcome" aria-live="polite">
+    <Pregame small>
+      <section className="panel start-panel invite-panel" aria-live="polite">
         {loaded.kind === 'loading' && <p className="muted">Uitnodiging laden…</p>}
 
         {loaded.kind === 'missing' && (
           <>
-            <h2>Kamer {code} bestaat niet (meer)</h2>
+            <h2 className="invite-lead">Kamer {code} bestaat niet (meer)</h2>
             <p className="muted">Misschien is het spel al afgelopen of is de code verkeerd overgenomen.</p>
           </>
         )}
 
         {loaded.kind === 'error' && (
           <>
-            <h2>Welkom bij Eiland!</h2>
+            <h2 className="invite-lead">Welkom bij Eiland!</h2>
             <p className="muted">
               Je bent uitgenodigd voor kamer <strong className="code">{code}</strong>. De details konden niet geladen worden, maar
               meedoen kan gewoon.
@@ -119,28 +79,31 @@ export function InviteScreen({ code, onJoin, onHome }: Props) {
 
         {preview && (
           <>
-            <h2>Welkom bij dit spel!</h2>
-            <p className="invite-lead">
+            <h2 className="invite-lead">
               <strong>{preview.host}</strong> nodigt je uit voor een rondje Eiland.
-            </p>
-            {preview.status === 'playing' && <p className="hint">Het spel is al begonnen. Je kunt meekijken.</p>}
-            {preview.status === 'finished' && <p className="hint">Dit spel is al afgelopen.</p>}
+            </h2>
+            {preview.status === 'playing' && <p className="notice">Het spel is al begonnen. Je kunt meekijken.</p>}
+            {preview.status === 'finished' && <p className="notice">Dit spel is al afgelopen.</p>}
             {preview.status === 'lobby' && (
               <>
-                <p>{preview.host} heeft het zo ingesteld:</p>
-                <ul className="invite-rules">
-                  {inviteRules(preview).map((line) => (
-                    <li key={line}>{line}</li>
+                <ul className="pills" aria-label={`Zo heeft ${preview.host} het ingesteld`}>
+                  {settingPills(preview.settings).map((pill) => (
+                    <li key={pill} className="pill">
+                      {pill}
+                    </li>
                   ))}
                 </ul>
-                <p className="invite-players">
+                {isAsyncGame(preview.settings) && (
+                  <p className="muted small">Op je gemak: je kunt Eiland sluiten en krijgt een seintje als je aan de beurt bent.</p>
+                )}
+                <p className="small">
                   <strong>
                     Al aangemeld ({preview.players.length}
                     {preview.settings.playerCount ? `/${preview.settings.playerCount}` : ''}):
                   </strong>{' '}
                   {preview.players.map((p) => p.name).join(', ')}
                 </p>
-                {full && <p className="hint">Alle plekken zijn bezet. Vraag {preview.host} om je een plek te geven.</p>}
+                {full && <p className="notice">Alle plekken zijn bezet. Vraag {preview.host} om je een plek te geven.</p>}
               </>
             )}
           </>
@@ -148,7 +111,7 @@ export function InviteScreen({ code, onJoin, onHome }: Props) {
 
         {canJoin && (
           <form
-            className="group"
+            className="join-form"
             onSubmit={(e) => {
               e.preventDefault();
               join();
@@ -157,6 +120,7 @@ export function InviteScreen({ code, onJoin, onHome }: Props) {
             <label className="field">
               {preview?.status === 'playing' ? 'Jouw naam' : 'Meld je aan met je naam'}
               <input
+                className="big-input"
                 value={name}
                 maxLength={MAX_NAME_LENGTH}
                 onChange={(e) => setName(e.target.value)}
@@ -177,9 +141,10 @@ export function InviteScreen({ code, onJoin, onHome }: Props) {
             )}
           </form>
         )}
+      </section>
 
+      <nav className="wood-links" aria-label="Meer">
         <GuideButton
-          className="text-button"
           context={
             preview
               ? {
@@ -191,12 +156,12 @@ export function InviteScreen({ code, onJoin, onHome }: Props) {
               : undefined
           }
         >
-          📖 Nog nooit gespeeld? Zo werkt Eiland
+          Nog nooit gespeeld? Zo werkt Eiland
         </GuideButton>
-        <button type="button" className="text-button" onClick={onHome}>
+        <button type="button" onClick={onHome}>
           {loaded.kind === 'missing' || preview?.status === 'finished' || full ? 'Naar het beginscherm' : 'Liever zelf een kamer maken'}
         </button>
-      </div>
-    </div>
+      </nav>
+    </Pregame>
   );
 }

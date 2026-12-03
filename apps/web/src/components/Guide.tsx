@@ -6,7 +6,7 @@ import {
   type DevCardType,
   type ResourceCount,
 } from '@catan-online/engine';
-import { ASYNC_TURN_SECONDS, DEFAULT_SETTINGS, formatTurnTime, isAsyncGame } from '@catan-online/protocol';
+import { ASYNC_TURN_SECONDS, BUILD_ROUND_SECONDS, DEFAULT_SETTINGS, formatTurnTime, isAsyncGame } from '@catan-online/protocol';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { DEV_CARD_HELP, DEV_CARD_LABEL, RESOURCE_ICON, RESOURCE_LABEL } from '../game/labels';
@@ -22,7 +22,7 @@ export const GUIDE_TOPICS: { id: GuideTopic; label: string }[] = [
 
 /** Wat de uitleg over het huidige spel weet (alles optioneel: op het beginscherm is er nog geen spel). */
 export interface GuideContext {
-  /** Tijd per zet van dit online spel; `undefined` = geen online spel (beginscherm, aan één scherm). */
+  /** Tijd per beurt van dit online spel; `undefined` = geen online spel (beginscherm, aan één scherm). */
   turnSeconds?: number | null;
   victoryPoints?: number;
   discardLimit?: number;
@@ -41,11 +41,71 @@ export function modeNote(turnSeconds: number | null | undefined): string | null 
   if (turnSeconds === undefined) return null;
   if (turnSeconds === null) return 'In dit spel is er geen tijdslimiet: jullie spelen samen online, zonder klok.';
   return isAsyncGame({ turnSeconds })
-    ? `Dit spel: ${formatTurnTime(turnSeconds)} per zet, dus je speelt op je gemak.`
-    : `Dit spel: ${formatTurnTime(turnSeconds)} per zet, dus jullie spelen samen online.`;
+    ? `Dit spel: ${formatTurnTime(turnSeconds)} per beurt, dus je speelt op je gemak.`
+    : `Dit spel: ${formatTurnTime(turnSeconds)} per beurt, dus jullie spelen samen online.`;
 }
 
 const DEV_CARD_ORDER: DevCardType[] = ['knight', 'roadBuilding', 'yearOfPlenty', 'monopoly', 'victoryPoint'];
+
+/** Spelregels over de tijd per beurt; met de tijd van dit spel als die er is. */
+function TimeRules({ turnSeconds }: { turnSeconds: number | null | undefined }) {
+  if (turnSeconds === null) {
+    return (
+      <>
+        <h3>Tijd per beurt</h3>
+        <p>In dit spel is er geen tijdslimiet: iedereen neemt de tijd die hij of zij nodig heeft.</p>
+      </>
+    );
+  }
+  // Aan één scherm (geen online spel) leggen we de regels algemeen uit.
+  const time = turnSeconds === undefined ? null : formatTurnTime(turnSeconds);
+  const async = turnSeconds !== undefined && isAsyncGame({ turnSeconds });
+  return (
+    <>
+      <h3>Tijd per beurt</h3>
+      <p>
+        {time === null ? (
+          'Aan één scherm is er geen klok. Online kiest de host een tijd per beurt (of geen limiet). Dan geldt:'
+        ) : (
+          <>
+            In dit spel heb je <strong>{time} per beurt</strong>.
+          </>
+        )}
+      </p>
+      <ul>
+        <li>
+          De tijd geldt voor je <strong>hele beurt</strong>: dobbelen, de rover, ruilen, bouwen en beëindigen. In de opbouw zijn
+          je dorp en de weg eraan samen één beurt.
+        </li>
+        <li>
+          <strong>Wacht je op anderen, dan staat jouw klok stil.</strong> Dat is zo bij een 7, tot iedereen met te veel kaarten
+          heeft afgelegd, en bij een ruilvoorstel, tot de anderen hebben geantwoord. Zij krijgen daarvoor elk{' '}
+          {time ?? 'net zoveel tijd als een beurt'}.
+        </li>
+        <li>
+          Legt iemand niet op tijd af, dan doet een bot dat. Wie niet op tijd op een ruilvoorstel antwoordt, zegt nee.
+        </li>
+        <li>
+          Voor ruilvoorstellen staat je klok per beurt samen hooguit {time ?? 'één beurttijd'} stil. Daarna loopt hij ook door terwijl je op
+          antwoord wacht.
+        </li>
+        {!async && (
+          <li>
+            In de bouwronde (5 of 6 spelers) heeft elke bouwer hooguit {BUILD_ROUND_SECONDS} seconden.
+          </li>
+        )}
+        <li>
+          <strong>Tijd om?</strong> Dan maakt een bot je beurt af: dobbelen als dat nog moest, zo nodig de rover zetten, een open
+          ruilvoorstel intrekken en de beurt beëindigen. Bouwen doet hij niet.
+        </li>
+        <li>
+          Laat je <strong>twee beurten achter elkaar</strong> de tijd verlopen, dan speelt de bot voor je tot je op{' '}
+          <strong>Zelf verder spelen</strong> tikt.
+        </li>
+      </ul>
+    </>
+  );
+}
 
 function Rules({ context }: { context: GuideContext }) {
   const points = context.victoryPoints ?? DEFAULT_SETTINGS.victoryPoints;
@@ -144,8 +204,10 @@ function Rules({ context }: { context: GuideContext }) {
         kopen, maar niet ruilen. Bij op je gemak is er geen bouwronde.
       </p>
 
+      <TimeRules turnSeconds={context.turnSeconds} />
+
       <p className="muted small">
-        De host kan in de lobby onder Huisregels het aantal punten, de grens voor afleggen en de vriendelijke rover aanpassen.
+        De host kiest in de wachtkamer het aantal punten, en onder Meer instellingen de grens voor afleggen en de vriendelijke rover.
       </p>
     </>
   );
@@ -172,8 +234,8 @@ function Online({ context }: { context: GuideContext }) {
         <li>Is het spel al begonnen, dan kun je met de link meekijken.</li>
       </ul>
 
-      <h3>Tijd per zet</h3>
-      <p>De host kiest hoeveel tijd iedereen per zet heeft: van 1 minuut tot 24 uur, of geen limiet.</p>
+      <h3>Tijd per beurt</h3>
+      <p>De host kiest hoeveel tijd iedereen per beurt heeft: van 1 minuut tot 24 uur, of geen limiet.</p>
       <ul>
         <li>
           Korter dan {threshold}: jullie spelen <strong>samen online</strong>, tegelijk aan tafel.
@@ -182,16 +244,25 @@ function Online({ context }: { context: GuideContext }) {
           Vanaf {threshold}: jullie spelen <strong>op je gemak</strong> (zie het tabblad Op je gemak).
         </li>
         <li>
-          De klok loopt <strong>per stap</strong>, niet per beurt. Dobbelen is één stap; ruilen, bouwen en beëindigen samen de
-          volgende. Elke stap krijgt de volle tijd.
+          De tijd geldt voor je <strong>hele beurt</strong>: dobbelen, de rover, ruilen, bouwen en beëindigen.
+        </li>
+        <li>
+          Wacht je op anderen, dan <strong>staat jouw klok stil</strong>: als ze moeten afleggen bij een 7, of tot ze op je
+          ruilvoorstel antwoorden. Zij krijgen daarvoor hun eigen tijd. Wie niet op tijd op een ruilvoorstel antwoordt, zegt
+          nee. Voor ruilvoorstellen staat je klok per beurt samen hooguit één beurttijd stil; daarna loopt hij ook door
+          terwijl je op antwoord wacht.
         </li>
       </ul>
 
       <h3>Samen online</h3>
       <ul>
-        <li>Is de tijd om, dan doet een bot de zet voor je, bijvoorbeeld dobbelen of je beurt beëindigen. Bouwen doet hij niet.</li>
         <li>
-          Laat je de tijd twee keer verlopen, dan speelt de bot voor je tot je op <strong>Zelf verder spelen</strong> tikt.
+          Is je tijd om, dan maakt een bot je beurt af: dobbelen als dat nog moest, zo nodig de rover, en dan beëindigen.
+          Bouwen doet hij niet.
+        </li>
+        <li>
+          Laat je twee beurten achter elkaar de tijd verlopen, dan speelt de bot voor je tot je op{' '}
+          <strong>Zelf verder spelen</strong> tikt.
         </li>
         <li>Ben je 30 seconden de verbinding kwijt, dan speelt een bot voor je tot je terug bent.</li>
         <li>Is niemand meer online, dan pauzeert het spel tot iemand terugkomt.</li>
@@ -200,8 +271,9 @@ function Online({ context }: { context: GuideContext }) {
       <h3>Samen aan tafel</h3>
       <ul>
         <li>
-          In de zijbalk zitten de chat en <strong>🎙️ Spraak en video</strong>. Met <strong>🪑 Rond het bord</strong> zet je de
-          anderen (en hun camera) rondom het bord.
+          Onder <strong>Spelers, chat en log</strong> zitten de chat en <strong>🎙️ Spraak en video</strong>. Met{' '}
+          <strong>Rond het bord</strong> zitten de anderen (en hun camera) rondom het bord, met <strong>Groot bord</strong>{' '}
+          krijgt het bord alle ruimte.
         </li>
         <li>
           Stuur een emoji-reactie, of geef iemand die lang nadenkt een seintje met <strong>👉 Por</strong>.
@@ -221,8 +293,8 @@ function Async({ context }: { context: GuideContext }) {
     <>
       {note && <p className="hint">{note}</p>}
       <p className="guide-lead">
-        Vanaf {formatTurnTime(ASYNC_TURN_SECONDS)} per zet speel je op je gemak: iedereen doet zijn zet wanneer het uitkomt, ook
-        als dat pas later op de dag is. Je kunt Eiland gewoon sluiten; het spel loopt door.
+        Vanaf {formatTurnTime(ASYNC_TURN_SECONDS)} per beurt speel je op je gemak: iedereen doet zijn beurt wanneer het uitkomt,
+        ook als dat pas later op de dag is. Je kunt Eiland gewoon sluiten; het spel loopt door.
       </p>
 
       <h3>Wat is er anders?</h3>
@@ -233,11 +305,12 @@ function Async({ context }: { context: GuideContext }) {
           <strong>🔔 Seintje als je aan de beurt bent</strong>.
         </li>
         <li>
-          Bovenaan het spel staat "op je gemak" met de tijd per zet. De klok telt in uren en zegt tot wanneer je hebt,
-          bijvoorbeeld <em>23 u 59 m · tot do 23:16</em>.
+          Bovenaan het spel staat "op je gemak" met de tijd per beurt. De klok telt in uren en zegt tot wanneer je hebt,
+          bijvoorbeeld <em>23 u 59 m · tot do 23:16</em>. Wacht je op anderen, dan staat eronder dat jouw klok stilstaat en
+          hoeveel tijd je nog hebt.
         </li>
         <li>
-          In de zijbalk staat het seintjespaneel. Wacht het spel op iemand die offline is, dan verschijnt de knop{' '}
+          Onder <strong>Spelers, chat en log</strong> (tabblad Chat) staat het seintjespaneel. Wacht het spel op iemand die offline is, dan verschijnt de knop{' '}
           <strong>📲 Seintje aan … via WhatsApp</strong>.
         </li>
         <li>Wie weg is, staat op "offline", maar er neemt geen bot over: de plek wacht.</li>
@@ -252,32 +325,34 @@ function Async({ context }: { context: GuideContext }) {
           seintjes hoor je alleen iets als iemand je via WhatsApp port.
         </li>
         <li>
-          <strong>De klok loopt per stap, niet per beurt.</strong> Dobbelen is één stap; ruilen, bouwen en beëindigen samen de
-          volgende. Elke stap krijgt de volle tijd.
+          <strong>De tijd geldt voor je hele beurt.</strong> Dobbelen, ruilen, bouwen en beëindigen vallen samen onder één
+          tijd. Wacht je op anderen (afleggen bij een 7, antwoord op je ruilvoorstel), dan staat jouw klok stil.
         </li>
         <li>
           <strong>Vergeet Beurt beëindigen niet.</strong> Sluit je Eiland na het bouwen zonder te beëindigen, dan wacht iedereen
-          tot je tijd om is. Pas dan beëindigt een bot je beurt.
+          tot je tijd om is. Pas dan beëindigt een bot je beurt. Ben je vergeten te dobbelen, dan gooit de bot voor je en
+          eindigt je beurt meteen.
         </li>
         <li>
-          <strong>Ruilen met spelers gaat trager.</strong> De anderen krijgen een seintje over je voorstel, maar jij krijgt geen
-          seintje als ze antwoorden: kijk zelf even terug. Ruilen met de bank of een haven gaat altijd meteen.
+          <strong>Ruilen met spelers gaat trager.</strong> De anderen krijgen een seintje over je voorstel en jouw klok staat
+          stil tot ze antwoorden; wie niet op tijd antwoordt, zegt nee. Jij krijgt geen seintje als ze antwoorden: kijk zelf
+          even terug. Ruilen met de bank of een haven gaat altijd meteen.
         </li>
         <li>
           <strong>Bij een 7</strong> wacht het spel tot iedereen met te veel kaarten heeft afgelegd. Wie moet afleggen, krijgt een
-          seintje.
+          seintje en daar dezelfde tijd voor als een beurt; jouw klok staat zolang stil.
         </li>
         <li>
-          <strong>Tempo.</strong> Met 4 spelers en 24 uur per stap kan één ronde meer dan een week duren als iedereen de volle tijd
-          neemt. Kies liever 4 tot 12 uur, of spreek een vast moment per dag af.
+          <strong>Tempo.</strong> Met 4 spelers en 24 uur per beurt duurt één ronde hooguit zo'n 4 dagen (plus wachten op
+          afleggen of ruilen). Wil je sneller, kies dan 4 tot 12 uur of spreek een vast moment per dag af.
         </li>
         <li>
           <strong>Spraak, video, emoji en porren</strong> werken alleen als je tegelijk online bent. De chat blijft staan: die lees
           je later terug.
         </li>
         <li>
-          <strong>Laat je de tijd twee keer verlopen</strong>, dan speelt een bot voor je tot je terug bent en op Zelf verder
-          spelen tikt.
+          <strong>Laat je twee beurten achter elkaar de tijd verlopen</strong>, dan speelt een bot voor je tot je terug bent en op
+          Zelf verder spelen tikt.
         </li>
       </ol>
     </>

@@ -106,7 +106,7 @@ describe('uitnodiging', () => {
     expect(manager.preview('ZZZZZ')).toBeNull();
     expect(inviteTitle(preview.host)).toBe('Hans Guido nodigt je uit voor een rondje Eiland');
     expect(inviteDescription(preview)).toBe(
-      '4 spelers · 24 uur per zet (op je gemak) · chat zonder filter (18+). Tik op de link om mee te doen.',
+      '4 spelers · 24 uur per beurt (op je gemak) · chat zonder filter (18+). Tik op de link om mee te doen.',
     );
   });
 
@@ -114,7 +114,7 @@ describe('uitnodiging', () => {
     const { manager, send, host, code, join } = setup();
     send(host, { type: 'settings', settings: { victoryPoints: 12 } });
     expect(inviteDescription(manager.preview(code)!)).toBe(
-      '2 tot 6 spelers · 2 minuten per zet · nette chat · tot 12 punten. Tik op de link om mee te doen.',
+      '2 tot 6 spelers · 2 minuten per beurt · nette chat · tot 12 punten. Tik op de link om mee te doen.',
     );
     join('Anna');
     send(host, { type: 'start' });

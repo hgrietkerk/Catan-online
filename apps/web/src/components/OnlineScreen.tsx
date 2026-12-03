@@ -2,6 +2,7 @@ import type { Action, PlayerId, PlayerView } from '@catan-online/engine';
 import {
   BOT_LEVEL_OPTIONS,
   BOT_SPEED_OPTIONS,
+  DISCARD_LIMIT_OPTIONS,
   inviteTitle,
   isAsyncGame,
   MAX_PLAYERS,
@@ -9,6 +10,7 @@ import {
   type BotLevelSetting,
   type BotSpeedSetting,
   type RoomInfo,
+  VICTORY_POINT_OPTIONS,
 } from '@catan-online/protocol';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Intent, OnlineClient, OnlineSnapshot } from '../online/client';
@@ -22,8 +24,10 @@ import { NotifyPanel, whatsappLink } from './NotifyPanel';
 import { CallPanel } from './CallPanel';
 import type { Responder } from './ActionPanel';
 import { Chat } from './Chat';
-import { HouseRules } from './HouseRules';
 import { StartBackdrop } from './StartBackdrop';
+import { Pregame } from './StartScreen';
+import { Avatar } from './Avatar';
+import { settingPills, timeMode, timeNote } from '../game/settings';
 import { formatTurnTime, TurnTimePicker } from './TurnTimePicker';
 import { GameTable } from './GameTable';
 import { PlayerDot } from './Panels';
@@ -167,10 +171,9 @@ const PLAYER_COUNT_OPTIONS = Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 
 
 function Centered({ children }: { children: ReactNode }) {
   return (
-    <div className="start">
-      <StartBackdrop />
-      <div className="dialog">{children}</div>
-    </div>
+    <Pregame small>
+      <section className="panel start-panel">{children}</section>
+    </Pregame>
   );
 }
 
@@ -205,38 +208,90 @@ interface ScreenProps {
   onEnd?: () => void;
 }
 
+const TIME_PRESETS: { seconds: number | null; label: string }[] = [
+  { seconds: 60, label: '1 min' },
+  { seconds: 120, label: '2 min' },
+  { seconds: 300, label: '5 min' },
+  { seconds: 3600, label: '1 uur' },
+  { seconds: null, label: 'Geen limiet' },
+];
+
+/** Eén rij in de instellingen: label links, segmentknoppen eronder of ernaast. */
+function SettingRow<T extends string | number | null>({
+  label,
+  badge,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  badge?: string;
+  options: { value: T; label: string; disabled?: boolean }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  const id = `setting-${label.replace(/\W+/g, '-').toLowerCase()}`;
+  return (
+    <div className="setting-row">
+      <span className="setting-label" id={id}>
+        {label}
+        {badge && <span className="mode-badge">{badge}</span>}
+      </span>
+      <div className="seg" role="group" aria-labelledby={id}>
+        {options.map((o) => (
+          <button key={String(o.value)} type="button" aria-pressed={o.value === value} disabled={o.disabled} onClick={() => onChange(o.value)}>
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Lobby({ snapshot, room, client, call, push, onLeave }: ScreenProps) {
   const [copied, setCopied] = useState(false);
+  const [more, setMore] = useState(false);
   const link = inviteLink(room.code);
   const me = room.players.find((p) => p.id === room.you);
   const host = room.players.find((p) => p.isHost);
-  const canStart = me?.isHost && room.players.length >= MIN_PLAYERS;
-  const target = room.settings.playerCount;
+  const hostName = host?.name ?? 'de host';
+  const isHost = Boolean(me?.isHost);
+  const canStart = isHost && room.players.length >= MIN_PLAYERS;
+  const settings = room.settings;
+  const target = settings.playerCount;
   const capacity = target ?? MAX_PLAYERS;
   const missing = target === null ? 0 : Math.max(0, target - room.players.length);
+  const update = (change: Partial<RoomInfo['settings']>) => client.updateSettings(change);
+  const othersInCall = room.players.some((p) => p.call && p.id !== room.you);
+
+  // Vrije plekken: tot het gekozen aantal, of (zonder aantal) één extra plek zolang er ruimte is.
+  const empty = Math.max(0, target !== null ? target - room.players.length : room.players.length < MAX_PLAYERS ? 1 : 0);
+
+  const status =
+    target === null
+      ? isHost
+        ? `Start het spel zodra iedereen er is (${MIN_PLAYERS} tot ${MAX_PLAYERS} spelers).`
+        : `${hostName} start het spel zodra iedereen er is.`
+      : missing > 0
+        ? `Het spel begint vanzelf zodra er ${target} spelers zijn (bots tellen mee): nog ${missing}. ${isHost ? 'Je kunt ook eerder starten.' : `${hostName} kan ook eerder starten.`}`
+        : `Alle ${target} plekken zijn bezet.`;
+
+  const timeOptions = TIME_PRESETS.map((t) => ({ value: t.seconds, label: t.label }));
+  if (!TIME_PRESETS.some((t) => t.seconds === settings.turnSeconds)) {
+    timeOptions.splice(4, 0, { value: settings.turnSeconds, label: formatTurnTime(settings.turnSeconds) });
+  }
 
   return (
-    <div className="start">
+    <div className="pregame">
       <StartBackdrop />
-      <div className="dialog lobby">
-        <div className="lobby-head">
-          <h1>Kamer {room.code}</h1>
-          <GuideButton
-            className="guide-open"
-            topic={isAsyncGame(room.settings) ? 'async' : 'online'}
-            context={{
-              turnSeconds: room.settings.turnSeconds,
-              victoryPoints: room.settings.victoryPoints,
-              discardLimit: room.settings.discardLimit,
-              friendlyRobber: room.settings.friendlyRobber,
-            }}
-          />
-        </div>
+      <div className="lobby-col">
+        <span className="wordmark small">Eiland</span>
         <ConnectionBanner snapshot={snapshot} client={client} />
-        <div className="group">
-          <p>Stuur deze link naar je medespelers:</p>
-          <div className="invite">
-            <input readOnly value={link} aria-label="Uitnodigingslink" onFocus={(e) => e.target.select()} />
+        <section className="panel lobby-panel" aria-label={`Wachtkamer van kamer ${room.code}`}>
+          <div className="lobby-top">
+            <h1 className="lobby-code">
+              <span>Kamer</span> <strong className="code">{room.code}</strong>
+            </h1>
             <button
               type="button"
               onClick={() => {
@@ -246,220 +301,197 @@ function Lobby({ snapshot, room, client, call, push, onLeave }: ScreenProps) {
                 });
               }}
             >
-              {copied ? 'Gekopieerd ✓' : 'Kopieer'}
+              {copied ? 'Link gekopieerd' : 'Kopieer link'}
             </button>
+            <a
+              className="button whatsapp"
+              href={whatsappLink(`${inviteTitle(host?.name ?? me?.name ?? 'Iemand')}! ${link}`)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Uitnodigen via WhatsApp
+            </a>
           </div>
-          <p className="muted small">
-            Of laat ze de code <strong className="code">{room.code}</strong> invullen.
-          </p>
-          <a
-            className="button whatsapp"
-            href={whatsappLink(`${inviteTitle(host?.name ?? me?.name ?? 'Iemand')}! ${link}`)}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            📲 Uitnodigen via WhatsApp
-          </a>
-        </div>
 
-        <div className="group">
-          <h3>
-            Spelers ({room.players.length}/{capacity})
-          </h3>
-          <label className="field-inline">
-            Aantal spelers
-            {me?.isHost ? (
-              <select
-                aria-label="Aantal spelers"
-                value={target ?? ''}
-                onChange={(e) => client.updateSettings({ playerCount: e.target.value === '' ? null : Number(e.target.value) })}
-              >
-                <option value="">Ik start zelf</option>
-                {PLAYER_COUNT_OPTIONS.map((n) => (
-                  <option key={n} value={n} disabled={n < room.players.length}>
-                    {n} spelers
-                  </option>
+          <div className="lobby-cols">
+            <div className="lobby-seats">
+              <h2 className="lobby-h">
+                Aan tafel ({room.players.length}/{capacity})
+              </h2>
+              <ul className="seat-grid">
+                {room.players.map((p) => (
+                  <li key={p.id} className={`lobby-seat${p.connected ? '' : ' away'}`}>
+                    <Avatar name={p.name}>{p.bot ? '🤖' : undefined}</Avatar>
+                    <span className="lobby-seat-text">
+                      <strong>{p.name}</strong>
+                      <span className="muted">
+                        {[p.id === room.you && 'jij', p.isHost && 'host', p.bot && 'bot', !p.connected && 'offline'].filter(Boolean).join(' · ') ||
+                          'speler'}
+                      </span>
+                    </span>
+                    {isHost && p.id !== room.you && (
+                      <button
+                        type="button"
+                        className="seat-remove"
+                        aria-label={`${p.name} verwijderen`}
+                        title="Verwijderen"
+                        onClick={() => client.removePlayer(p.id)}
+                      >
+                        ×
+                      </button>
+                    )}
+                  </li>
                 ))}
-              </select>
-            ) : (
-              <strong>{target === null ? `${MIN_PLAYERS} tot ${MAX_PLAYERS}` : target}</strong>
-            )}
-          </label>
-          <p className="muted small">
-            {target === null
-              ? `${host?.name ?? 'De host'} start het spel zodra iedereen er is (${MIN_PLAYERS} tot ${MAX_PLAYERS} spelers).`
-              : missing > 0
-                ? `Het spel begint vanzelf zodra er ${target} spelers zijn (bots tellen mee): nog ${missing} ${missing === 1 ? 'speler' : 'spelers'}. ${host?.name ?? 'De host'} kan ook eerder starten.`
-                : `Alle ${target} plekken zijn bezet.`}
-          </p>
-          {room.players.length >= 5 && (
-            <p className="hint small">
-              Met {room.players.length} spelers: een groter eiland (30 tegels, 2 woestijnen, 11 havens), meer kaarten en
-              na elke beurt een <strong>bouwronde</strong> waarin de anderen mogen bouwen.
-              {room.settings.discardLimit === 7 && ' Tip: zet "Afleggen bij een 7" op 10 kaarten; je krijgt tussen je beurten meer kaarten.'}
-            </p>
-          )}
-          <ul className="lobby-players">
-            {room.players.map((p) => (
-              <li key={p.id}>
-                <span className="player-dot neutral" aria-hidden />
-                {p.name}
-                {p.id === room.you && <span className="muted small"> (jij)</span>}
-                {p.isHost && <span className="badge">host</span>}
-                {p.bot && <span className="badge muted-badge">bot</span>}
-                {!p.connected && <span className="offline small">offline</span>}
-                {me?.isHost && p.id !== room.you && (
-                  <button
-                    type="button"
-                    className="link-button"
-                    aria-label={`${p.name} verwijderen`}
-                    title="Verwijderen"
-                    onClick={() => client.removePlayer(p.id)}
-                  >
-                    ×
+                {Array.from({ length: empty }, (_, i) => (
+                  <li key={`leeg-${i}`} className="lobby-seat empty">
+                    <span>Vrije plek</span>
+                    {isHost && (
+                      <button type="button" onClick={() => client.addBot()}>
+                        + Bot
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <p className="muted small">Bij de start worden de beurtvolgorde en de kleuren geloot.</p>
+              {room.players.length >= 5 && (
+                <p className="notice small">
+                  Met {room.players.length} spelers: een groter eiland, meer kaarten en na elke beurt een <strong>bouwronde</strong>.
+                  {settings.discardLimit === 7 && ' Tip: zet "Afleggen bij een 7" op 10 kaarten.'}
+                </p>
+              )}
+            </div>
+
+            <div className="lobby-settings">
+              <h2 className="lobby-h">Instellingen</h2>
+              {isHost ? (
+                <>
+                  <SettingRow
+                    label="Spelers"
+                    options={[
+                      ...PLAYER_COUNT_OPTIONS.map((n) => ({ value: n as number | null, label: String(n), disabled: n < room.players.length })),
+                      { value: null, label: 'Ik start zelf' },
+                    ]}
+                    value={target}
+                    onChange={(playerCount) => update({ playerCount })}
+                  />
+                  <SettingRow
+                    label="Tijd per beurt"
+                    badge={timeMode(settings.turnSeconds)}
+                    options={timeOptions}
+                    value={settings.turnSeconds}
+                    onChange={(turnSeconds) => update({ turnSeconds })}
+                  />
+                  <p className="muted small setting-note">{timeNote(settings.turnSeconds)}</p>
+                  <SettingRow
+                    label="Punten om te winnen"
+                    options={VICTORY_POINT_OPTIONS.map((n) => ({ value: n, label: String(n) }))}
+                    value={settings.victoryPoints}
+                    onChange={(victoryPoints) => update({ victoryPoints })}
+                  />
+                  <button type="button" className="more-toggle" aria-expanded={more} onClick={() => setMore(!more)}>
+                    {more ? 'Minder instellingen' : 'Meer instellingen'}
                   </button>
-                )}
-              </li>
-            ))}
-          </ul>
-          {me?.isHost && room.players.length < capacity && (
-            <button type="button" onClick={() => client.addBot()}>
-              + Bot toevoegen
+                  {more && (
+                    <div className="more-settings">
+                      <div className="setting-row">
+                        <span className="setting-label">Tijd per beurt, precies</span>
+                        <TurnTimePicker value={settings.turnSeconds} editable onChange={(turnSeconds) => update({ turnSeconds })} />
+                      </div>
+                      <SettingRow
+                        label="Chat"
+                        options={[
+                          { value: 'netjes', label: 'Netjes' },
+                          { value: 'vrij', label: 'Zonder filter (18+)' },
+                        ]}
+                        value={settings.chatFilter ? 'netjes' : 'vrij'}
+                        onChange={(v) => update({ chatFilter: v === 'netjes' })}
+                      />
+                      <SettingRow
+                        label="Afleggen bij een 7 vanaf"
+                        options={DISCARD_LIMIT_OPTIONS.map((n) => ({ value: n, label: `${n + 1} kaarten` }))}
+                        value={settings.discardLimit}
+                        onChange={(discardLimit) => update({ discardLimit })}
+                      />
+                      <SettingRow
+                        label="Vriendelijke rover"
+                        options={[
+                          { value: 'uit', label: 'Uit' },
+                          { value: 'aan', label: 'Aan' },
+                        ]}
+                        value={settings.friendlyRobber ? 'aan' : 'uit'}
+                        onChange={(v) => update({ friendlyRobber: v === 'aan' })}
+                      />
+                      <p className="muted small setting-note">Vriendelijk: de rover mag niet naast spelers met minder dan 3 punten.</p>
+                      <SettingRow
+                        label="Niveau van de bots"
+                        options={BOT_LEVEL_OPTIONS.map((l) => ({ value: l, label: BOT_LEVEL_LABEL[l] }))}
+                        value={settings.botLevel}
+                        onChange={(botLevel) => update({ botLevel })}
+                      />
+                      <p className="muted small setting-note">{BOT_LEVEL_HELP[settings.botLevel]}</p>
+                      <SettingRow
+                        label="Tempo van de bots"
+                        options={BOT_SPEED_OPTIONS.map((sp) => ({ value: sp, label: BOT_SPEED_LABEL[sp] }))}
+                        value={settings.botSpeed}
+                        onChange={(botSpeed) => update({ botSpeed })}
+                      />
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  <ul className="pills" aria-label="Instellingen">
+                    {settingPills(settings).map((pill) => (
+                      <li key={pill} className="pill">
+                        {pill}
+                      </li>
+                    ))}
+                    {room.players.some((p) => p.bot) && <li className="pill">Bots: {BOT_LEVEL_LABEL[settings.botLevel].toLowerCase()}</li>}
+                  </ul>
+                  <p className="muted small">{hostName} heeft het spel zo ingesteld. {timeNote(settings.turnSeconds)}</p>
+                </>
+              )}
+              {isAsyncGame(settings) && <NotifyPanel push={push} isPlayer={room.you !== null} />}
+            </div>
+          </div>
+
+          <div className="lobby-foot">
+            <p role="status">{status}</p>
+            {isHost && (
+              <button type="button" className="primary lobby-start" disabled={!canStart} onClick={() => client.start()}>
+                Start het spel
+              </button>
+            )}
+          </div>
+        </section>
+
+        <nav className="wood-links" aria-label="Meer">
+          {!call.state.joined && (
+            <button type="button" disabled={call.state.busy} onClick={call.join}>
+              {call.state.busy ? 'Toestemming vragen…' : othersInCall ? 'Meedoen met het gesprek' : 'Start spraakgesprek'}
             </button>
           )}
-          {(me?.isHost || room.players.some((p) => p.bot)) && (
-            <label className="field-inline">
-              Niveau van de bots
-              {me?.isHost ? (
-                <select
-                  aria-label="Niveau van de bots"
-                  value={room.settings.botLevel}
-                  onChange={(e) => client.updateSettings({ botLevel: e.target.value as BotLevelSetting })}
-                >
-                  {BOT_LEVEL_OPTIONS.map((l) => (
-                    <option key={l} value={l}>
-                      {BOT_LEVEL_LABEL[l]}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <strong>{BOT_LEVEL_LABEL[room.settings.botLevel]}</strong>
-              )}
-            </label>
-          )}
-          {(me?.isHost || room.players.some((p) => p.bot)) && (
-            <label className="field-inline">
-              Tempo van de bots
-              {me?.isHost ? (
-                <select
-                  aria-label="Tempo van de bots"
-                  value={room.settings.botSpeed}
-                  onChange={(e) => client.updateSettings({ botSpeed: e.target.value as BotSpeedSetting })}
-                >
-                  {BOT_SPEED_OPTIONS.map((sp) => (
-                    <option key={sp} value={sp}>
-                      {BOT_SPEED_LABEL[sp]}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <strong>{BOT_SPEED_LABEL[room.settings.botSpeed]}</strong>
-              )}
-            </label>
-          )}
-          {room.players.some((p) => p.bot) && (
-            <p className="muted small">
-              {BOT_LEVEL_HELP[room.settings.botLevel]} Wat bots en andere spelers doen, zie je bovenaan het bord en onder
-              "Sinds jouw vorige beurt".
-            </p>
-          )}
-          <p className="muted small">Bij de start worden de beurtvolgorde en de kleuren geloot.</p>
-        </div>
-
-        <div className="group">
-          <h3>Tijd per beurt</h3>
-          <TurnTimePicker
-            value={room.settings.turnSeconds}
-            editable={!!me?.isHost}
-            onChange={(turnSeconds) => client.updateSettings({ turnSeconds })}
-          />
-          {room.settings.turnSeconds === null ? (
-            <p className="muted small">
-              Iedereen neemt de tijd die hij of zij nodig heeft. Wie 30 seconden de verbinding kwijt is, wordt door een bot
-              vervangen tot hij of zij terug is.
-            </p>
-          ) : isAsyncGame(room.settings) ? (
-            <p className="muted small">
-              <strong>Op je gemak:</strong> iedereen doet zijn zet wanneer het uitkomt, binnen{' '}
-              {formatTurnTime(room.settings.turnSeconds)}. Je kunt Eiland gewoon sluiten; het spel loopt door en wie aan de beurt
-              is krijgt een seintje. Is de tijd om, dan doet een bot die zet voor je; na twee keer neemt de bot het over tot je
-              zelf weer speelt. Er is geen bouwronde.
-            </p>
-          ) : (
-            <p className="muted small">
-              <strong>Samen online:</strong> is de tijd om, dan doet een bot een zet voor je (bijv. dobbelen of de beurt
-              beëindigen). Wie twee keer de tijd laat verlopen of 30 seconden de verbinding kwijt is, wordt door een bot vervangen
-              tot hij of zij terug is. Vanaf 10 minuten per beurt speel je op je gemak.
-            </p>
-          )}
-        </div>
-
-        {isAsyncGame(room.settings) && <NotifyPanel push={push} isPlayer={room.you !== null} />}
-
-        <div className="group" role="radiogroup" aria-labelledby="chat-mode-title">
-          <h3 id="chat-mode-title">Chat</h3>
-          <label className="check">
-            <input
-              type="radio"
-              name="chat-mode"
-              checked={room.settings.chatFilter}
-              disabled={!me?.isHost}
-              onChange={() => client.updateSettings({ chatFilter: true })}
-            />
-            <span>
-              <strong>Netjes</strong>: grove woorden worden vervangen door sterretjes
-            </span>
-          </label>
-          <label className="check">
-            <input
-              type="radio"
-              name="chat-mode"
-              checked={!room.settings.chatFilter}
-              disabled={!me?.isHost}
-              onChange={() => client.updateSettings({ chatFilter: false })}
-            />
-            <span>
-              <strong>Volwassenenversie (18+)</strong>: niets wordt weggesterd
-            </span>
-          </label>
-          <p className="muted small">
-            {me?.isHost ? 'Jij als host kiest dit voor de hele kamer. ' : 'De host kiest dit voor de hele kamer. '}
-            Iedereen kan in het spel ook een speler dempen (🔈 bij de spelers).
-          </p>
-        </div>
-
-        <div className="group">
-          <h3>Huisregels</h3>
-          <HouseRules value={room.settings} onChange={me?.isHost ? (change) => client.updateSettings(change) : undefined} />
-        </div>
-
-        {me?.isHost ? (
-          <button type="button" className="primary big" disabled={!canStart} onClick={() => client.start()}>
-            {canStart ? 'Start het spel' : `Wachten op spelers (minimaal ${MIN_PLAYERS})`}
+          <GuideButton
+            topic={isAsyncGame(settings) ? 'async' : 'online'}
+            context={{
+              turnSeconds: settings.turnSeconds,
+              victoryPoints: settings.victoryPoints,
+              discardLimit: settings.discardLimit,
+              friendlyRobber: settings.friendlyRobber,
+            }}
+          >
+            Uitleg
+          </GuideButton>
+          <button type="button" onClick={onLeave}>
+            Kamer verlaten
           </button>
-        ) : (
-          <p className="hint">
-            {missing > 0
-              ? `Wachten op nog ${missing} ${missing === 1 ? 'speler' : 'spelers'} (of tot ${host?.name ?? 'de host'} het spel start)…`
-              : `Wachten tot ${host?.name ?? 'de host'} het spel start…`}
-          </p>
-        )}
+        </nav>
 
-        <CallPanel call={call} room={room} colors={false} />
-        <Chat messages={snapshot.chat} onSend={(t) => client.sendChat(t)} adult={!room.settings.chatFilter} />
-        <button type="button" onClick={onLeave}>
-          Kamer verlaten
-        </button>
+        <section className="panel lobby-extra" aria-label="Chat">
+          {call.state.joined && <CallPanel call={call} room={room} colors={false} />}
+          <Chat messages={snapshot.chat} onSend={(t) => client.sendChat(t)} adult={!settings.chatFilter} />
+        </section>
       </div>
     </div>
   );
@@ -489,9 +521,9 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
   const onAutopilot = me !== null && autopilot[me] === true && view.phase !== 'gameOver';
   // De anderen rondom het bord, of (uit) alles in de zijbalk zodat het bord groter wordt.
   const [around, setAround] = useState(loadSeatsAround);
-  const toggleAround = () => {
-    setAround(!around);
-    saveSeatsAround(!around);
+  const setSeatsAround = (next: boolean) => {
+    setAround(next);
+    saveSeatsAround(next);
   };
 
   const responders = useMemo<Responder[]>(() => {
@@ -576,29 +608,23 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
         turnSeconds={room.settings.turnSeconds}
         subtitle={
           <>
-            Kamer <strong className="code">{room.code}</strong> · {view.turn === 0 ? 'opbouwronde' : `beurt ${view.turn}`}
-            {async && ` · op je gemak (${formatTurnTime(room.settings.turnSeconds)} per zet)`}
+            Kamer <strong className="code">{room.code}</strong>
+          </>
+        }
+        info={
+          <>
+            {view.turn === 0 ? 'Opbouwronde' : `Beurt ${view.turn}`}
+            {async && ` · op je gemak (${formatTurnTime(room.settings.turnSeconds)} per beurt)`}
             {room.spectators > 0 && ` · ${room.spectators} kijker${room.spectators === 1 ? '' : 's'}`}
           </>
         }
+        onAroundChange={setSeatsAround}
+        call={call.state.joined ? { mic: call.state.mic, cam: call.state.cam, toggleMic: call.toggleMic, toggleCam: call.toggleCam } : null}
+        chatCount={snapshot.chat.length}
         headerActions={
-          <>
           <button
             type="button"
-            className="around-toggle"
-            aria-pressed={around}
-            aria-label="Spelers rond het bord"
-            title={
-              around
-                ? 'Spelers en camera\'s staan rondom het bord. Klik om ze naar de zijbalk te verplaatsen (groter bord).'
-                : 'Spelers en camera\'s staan in de zijbalk. Klik om ze rondom het bord te zetten, zoals aan een echte tafel.'
-            }
-            onClick={toggleAround}
-          >
-            <span aria-hidden>🪑</span> <span className="around-label">Rond het bord</span>
-          </button>
-          <button
-            type="button"
+            className="bar-button"
             onClick={() => {
               // Toeschouwers en na afloop: gewoon weg. Spelers kiezen: even weg of (host) stoppen.
               if (view.phase === 'gameOver' || me === null) onLeave();
@@ -607,7 +633,6 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
           >
             Verlaten
           </button>
-          </>
         }
         banner={
           <>
@@ -657,24 +682,26 @@ export function Rematch({ room, client, onLeave }: { room: RoomInfo; client: Onl
   return (
     <div className="rematch">
       {me && (
-        <>
-          <button type="button" className="primary" aria-pressed={me.rematch} onClick={() => client.rematch(!me.rematch)}>
-            {me.rematch ? '✓ Jij doet mee — toch niet' : 'Nog een potje!'}
-          </button>
-          <p className="small" aria-live="polite">
-            {humans.map((p, i) => (
-              <span key={p.id}>
-                {i > 0 && ' · '}
-                <PlayerDot player={p.id} /> {p.name} {p.rematch ? '✓' : '…'}
-              </span>
-            ))}
-          </p>
-          <p className="muted small">Doet iedereen mee, dan ga je samen terug naar de lobby (zelfde spelers en instellingen).</p>
-        </>
+        <p className="small" aria-live="polite">
+          {humans.map((p, i) => (
+            <span key={p.id}>
+              {i > 0 && ' · '}
+              <PlayerDot player={p.id} /> {p.name} {p.rematch ? '✓' : '…'}
+            </span>
+          ))}
+          <span className="muted"> — doet iedereen mee, dan ga je samen terug naar de wachtkamer.</span>
+        </p>
       )}
-      <button type="button" onClick={onLeave}>
-        Terug naar het begin
-      </button>
+      <div className="button-row">
+        {me && (
+          <button type="button" className="primary big" aria-pressed={me.rematch} onClick={() => client.rematch(!me.rematch)}>
+            {me.rematch ? '✓ Jij doet mee — toch niet' : 'Nog een potje'}
+          </button>
+        )}
+        <button type="button" className="big" onClick={onLeave}>
+          Naar het beginscherm
+        </button>
+      </div>
     </div>
   );
 }

@@ -33,23 +33,49 @@ describe('uitleg', () => {
     expect(house).toContain('Vriendelijke rover');
   });
 
+  it('spelregels: de tijd per beurt, met de tijd van dit spel', () => {
+    const live = text(renderToStaticMarkup(<GuideDialog topic="rules" context={{ turnSeconds: 120 }} onClose={noop} />));
+    expect(live).toContain('In dit spel heb je 2 minuten per beurt.');
+    expect(live).toContain('De tijd geldt voor je hele beurt');
+    expect(live).toContain('Wacht je op anderen, dan staat jouw klok stil.');
+    expect(live).toContain('Zij krijgen daarvoor elk 2 minuten.');
+    expect(live).toContain('Wie niet op tijd op een ruilvoorstel antwoordt, zegt nee.');
+    expect(live).toContain('heeft elke bouwer hooguit 30 seconden');
+    expect(live).toContain('samen hooguit 2 minuten stil');
+    expect(live).toContain('Dan maakt een bot je beurt af');
+    expect(live).toContain('twee beurten achter elkaar');
+    const async = text(renderToStaticMarkup(<GuideDialog topic="rules" context={{ turnSeconds: 86400 }} onClose={noop} />));
+    expect(async).toContain('In dit spel heb je 24 uur per beurt.');
+    expect(async).not.toContain('elke bouwer');
+    const none = text(renderToStaticMarkup(<GuideDialog topic="rules" context={{ turnSeconds: null }} onClose={noop} />));
+    expect(none).toContain('In dit spel is er geen tijdslimiet');
+    expect(none).not.toContain('Tijd om?');
+    const table = text(renderToStaticMarkup(<GuideDialog topic="rules" onClose={noop} />));
+    expect(table).toContain('Aan één scherm is er geen klok.');
+    expect(table).toContain('Zij krijgen daarvoor elk net zoveel tijd als een beurt.');
+    expect(table).toContain('hooguit één beurttijd stil');
+  });
+
   it('op je gemak: wat er anders is en waar je op let', () => {
     const html = text(renderToStaticMarkup(<GuideDialog topic="async" context={{ turnSeconds: 86400 }} onClose={noop} />));
-    expect(html).toContain('Dit spel: 24 uur per zet, dus je speelt op je gemak.');
+    expect(html).toContain('Dit spel: 24 uur per beurt, dus je speelt op je gemak.');
     expect(html).toContain('Wat is er anders?');
     expect(html).toContain('Zet seintjes aan.');
     expect(html).toContain('Zet op beginscherm');
-    expect(html).toContain('De klok loopt per stap, niet per beurt.');
+    expect(html).toContain('De tijd geldt voor je hele beurt.');
+    expect(html).toContain('jouw klok staat stil tot ze antwoorden');
     expect(html).toContain('Vergeet Beurt beëindigen niet.');
-    expect(html).toContain('jij krijgt geen seintje als ze antwoorden');
+    expect(html).toContain('Jij krijgt geen seintje als ze antwoorden');
     expect(html).toContain('Seintje aan … via WhatsApp');
   });
 
   it('online spelen en weggaan of stoppen', () => {
     const online = text(renderToStaticMarkup(<GuideDialog topic="online" context={{ turnSeconds: 120 }} onClose={noop} />));
-    expect(online).toContain('Dit spel: 2 minuten per zet, dus jullie spelen samen online.');
+    expect(online).toContain('Dit spel: 2 minuten per beurt, dus jullie spelen samen online.');
     expect(online).toContain('Vanaf 10 minuten: jullie spelen op je gemak');
     expect(online).toContain('Ben je 30 seconden de verbinding kwijt');
+    expect(online).toContain('Wacht je op anderen, dan staat jouw klok stil');
+    expect(online).toContain('Laat je twee beurten achter elkaar de tijd verlopen');
     const leave = text(renderToStaticMarkup(<GuideDialog topic="leave" onClose={noop} />));
     expect(leave).toContain('Even weg — plek bewaren');
     expect(leave).toContain('Alleen de host kan dat.');

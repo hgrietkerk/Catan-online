@@ -46,7 +46,8 @@ export function DiceTray({ dice, rollId, canRoll, onRoll, stale }: Props) {
     };
   }, [rollId]);
 
-  const faces = rolling ?? dice ?? [0, 0];
+  // Nog niet gegooid: twee stenen ter versiering.
+  const faces = rolling ?? dice ?? [3, 5];
   const total = dice ? dice[0] + dice[1] : null;
   const classes = ['dice-tray', canRoll && 'can-roll', stale && !canRoll && !rolling && 'stale', rolling && 'rolling']
     .filter(Boolean)
