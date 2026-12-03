@@ -14,7 +14,7 @@ import {
 } from '@catan-online/protocol';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Intent, OnlineClient, OnlineSnapshot } from '../online/client';
-import { inviteLink, loadSeatsAround, saveSeatsAround, setRoomInUrl } from '../online/session';
+import { inviteLink, loadSeatsAround, saveSeatsAround, setRoomInUrl, turnLink } from '../online/session';
 import { useOnlineGame } from '../online/useOnlineGame';
 import { useCall, type CallControls } from '../online/useCall';
 import { usePush, type PushControls } from '../online/usePush';
@@ -577,7 +577,7 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
     async && offline !== undefined && view.phase !== 'gameOver'
       ? {
           label: `Seintje aan ${names[offline]} via WhatsApp`,
-          text: `${names[offline]}, je bent aan de beurt in Eiland (kamer ${room.code})! ${inviteLink(room.code)}`,
+          text: `${names[offline]}, je bent aan de beurt in Eiland (kamer ${room.code})! ${turnLink(room.code, offline)}`,
         }
       : null;
 

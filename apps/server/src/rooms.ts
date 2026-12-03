@@ -988,6 +988,14 @@ export class RoomManager {
     }
   }
 
+  /** Naam van een speler (geen bot) in een lopend spel, voor het linkvoorbeeld van een seintje; anders `null`. */
+  playerName(code: string, id: PlayerId): string | null {
+    const room = this.rooms.get(code);
+    if (!room || room.status !== 'playing') return null;
+    const member = room.member(id);
+    return member && !member.bot ? member.name : null;
+  }
+
   /** Openbare samenvatting voor de uitnodiging (welkomstscherm en linkvoorbeeld), of `null`. */
   preview(code: string): RoomPreview | null {
     const room = this.rooms.get(code);

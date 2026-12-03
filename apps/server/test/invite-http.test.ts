@@ -45,6 +45,14 @@ function get(path: string, headers: Record<string, string> = {}) {
 
 /** Maakt via de WebSocket een kamer met deze host en instellingen; geeft de code. */
 async function createRoom(host: string, settings: Record<string, unknown>): Promise<string> {
+  return (await openRoom(host, settings)).code;
+}
+
+/**
+ * Kamer met deze host en instellingen. Met `start`: plus een bot, en het spel begint; `seat` is dan
+ * de plek van de host (bij de start krijgt iedereen een willekeurige plek).
+ */
+async function openRoom(host: string, settings: Record<string, unknown>, start = false): Promise<{ code: string; seat: number }> {
   const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
   const messages: ServerMessage[] = [];
   ws.on('message', (d) => messages.push(JSON.parse(d.toString())));
@@ -57,7 +65,12 @@ async function createRoom(host: string, settings: Record<string, unknown>): Prom
   const welcome = (await wait((m) => m.type === 'welcome')) as Extract<ServerMessage, { type: 'welcome' }>;
   ws.send(JSON.stringify({ type: 'settings', settings }));
   await wait((m) => m.type === 'room' && m.room.settings.playerCount === settings.playerCount);
-  return welcome.code;
+  if (!start) return { code: welcome.code, seat: 0 };
+  ws.send(JSON.stringify({ type: 'addBot' }));
+  await wait((m) => m.type === 'room' && m.room.players.length === 2);
+  ws.send(JSON.stringify({ type: 'start' }));
+  const playing = (await wait((m) => m.type === 'room' && m.room.status === 'playing')) as Extract<ServerMessage, { type: 'room' }>;
+  return { code: welcome.code, seat: playing.room.you! };
 }
 
 describe('uitnodiging via http', () => {
@@ -92,6 +105,28 @@ describe('uitnodiging via http', () => {
     const plain = await get('/?kamer=ZZZZZ', { host: 'eiland.example.com' });
     expect(plain.body).toContain('<meta property="og:title" content="Eiland — voor supermannen" />');
     expect(plain.body).toContain('content="http://eiland.example.com/og-image.jpg"');
+  });
+
+  it('seintje aan wie aan zet is (&beurt=…): eigen titel in plaats van de uitnodiging', async () => {
+    const { code, seat } = await openRoom('Hermen', { playerCount: null, turnSeconds: 86400 }, true);
+    const res = await get(`/?kamer=${code}&beurt=${seat}`, { host: 'eiland.example.com', 'x-forwarded-proto': 'https' });
+    expect(res.body).toContain('<meta property="og:title" content="Hermen, je bent aan zet in Eiland" />');
+    expect(res.body).toContain(
+      `<meta property="og:description" content="Kamer ${code}: het spel wacht op jou. Tik op de link om verder te spelen." />`,
+    );
+    expect(res.body).toContain(`<meta property="og:url" content="https://eiland.example.com/?kamer=${code}&amp;beurt=${seat}" />`);
+
+    // De bot, een plek die niet bestaat of onzin: gewoon het voorbeeld van de kamer.
+    for (const other of [String(1 - seat), '5', 'Erik', '-1', '10']) {
+      const res = await get(`/?kamer=${code}&beurt=${other}`);
+      expect(res.body).toContain('<meta property="og:title" content="Hermen nodigt je uit voor een rondje Eiland" />');
+    }
+  });
+
+  it('seintje-link terwijl de kamer nog in de wachtkamer is: de uitnodiging', async () => {
+    const code = await createRoom('Hans Guido', { playerCount: 3 });
+    const res = await get(`/?kamer=${code}&beurt=0`);
+    expect(res.body).toContain('<meta property="og:title" content="Hans Guido nodigt je uit voor een rondje Eiland" />');
   });
 
   it('namen worden veilig in de HTML gezet', async () => {

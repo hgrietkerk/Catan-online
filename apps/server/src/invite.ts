@@ -1,5 +1,5 @@
 import type { IncomingMessage } from 'node:http';
-import { inviteDescription, inviteTitle, type RoomPreview } from '@catan-online/protocol';
+import { inviteDescription, inviteTitle, turnNudgeDescription, turnNudgeTitle, type RoomPreview } from '@catan-online/protocol';
 
 /** Tekst veilig in een HTML-attribuut zetten. */
 export function escapeHtml(text: string): string {
@@ -27,16 +27,18 @@ function setMeta(html: string, attr: 'name' | 'property', key: string, value: st
  * Vult het linkvoorbeeld (Open Graph) in `index.html` in. WhatsApp, Signal,
  * iMessage en Telegram halen bij het versturen van een link deze tags op en
  * tonen dan titel, beschrijving en plaatje. Voor een uitnodiging (`?kamer=…`)
- * wordt dat "Hans nodigt je uit voor een rondje Eiland" met de instellingen.
+ * wordt dat "Hans nodigt je uit voor een rondje Eiland" met de instellingen; voor een seintje
+ * aan wie aan zet is (`&beurt=…`, `turn` is dan diens naam) "Hermen, je bent aan zet in Eiland".
  */
 export function renderLinkPreview(
   html: string,
-  { origin, path, preview }: { origin: string | null; path: string; preview: RoomPreview | null },
+  { origin, path, preview, turn = null }: { origin: string | null; path: string; preview: RoomPreview | null; turn?: string | null },
 ): string {
   let out = html;
   if (preview && preview.status !== 'finished') {
-    const title = inviteTitle(preview.host);
-    const description = inviteDescription(preview);
+    const nudge = turn !== null && preview.status === 'playing';
+    const title = nudge ? turnNudgeTitle(turn) : inviteTitle(preview.host);
+    const description = nudge ? turnNudgeDescription(preview.code) : inviteDescription(preview);
     out = setMeta(out, 'property', 'og:title', title);
     out = setMeta(out, 'property', 'og:description', description);
     out = setMeta(out, 'name', 'description', description);

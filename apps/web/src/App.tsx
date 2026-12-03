@@ -5,7 +5,7 @@ import { OnlineScreen } from './components/OnlineScreen';
 import { StartScreen } from './components/StartScreen';
 import { clearSavedGame, loadSavedGame, newHotseatGame, type HotseatGame } from './game/useHotseatGame';
 import type { Intent } from './online/client';
-import { clearSeatFromUrl, loadSessions, roomFromUrl, seatFromUrl, sessionFor, setRoomInUrl } from './online/session';
+import { clearSeatFromUrl, clearTurnFromUrl, loadSessions, roomFromUrl, seatFromUrl, sessionFor, setRoomInUrl } from './online/session';
 
 type Screen =
   | { kind: 'start'; message?: string }
@@ -19,6 +19,7 @@ type Screen =
  * (persoonlijke link van een ander apparaat) hervat je op die plek.
  */
 function initialScreen(): Screen {
+  clearTurnFromUrl();
   // Persoonlijke link van een ander apparaat: daar verder spelen op dezelfde plek.
   const seat = seatFromUrl();
   if (seat) {

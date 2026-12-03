@@ -1,5 +1,5 @@
 import type { ClientMessage, ServerMessage } from '@catan-online/protocol';
-import { inviteDescription, inviteTitle } from '@catan-online/protocol';
+import { inviteDescription, inviteTitle, turnNudgeDescription, turnNudgeTitle } from '@catan-online/protocol';
 import { describe, expect, it } from 'vitest';
 import { RoomManager, type Connection } from '../src/rooms.js';
 
@@ -119,5 +119,25 @@ describe('uitnodiging', () => {
     join('Anna');
     send(host, { type: 'start' });
     expect(inviteDescription(manager.preview(code)!)).toBe('Het spel is al begonnen: tik op de link om mee te kijken.');
+  });
+});
+
+describe('seintje aan wie aan zet is', () => {
+  it('naam van een speler in een lopend spel; geen bots, geen wachtkamer', () => {
+    const { manager, send, host, code, room, join } = setup();
+    join('Anna');
+    send(host, { type: 'addBot' });
+    expect(manager.playerName(code, 0)).toBeNull(); // nog in de wachtkamer
+    send(host, { type: 'start' });
+    // Bij de start krijgt iedereen een plek; de volgorde is willekeurig.
+    const id = (name: string) => room().members.find((m) => m.name === name)!.id;
+    const bot = room().members.find((m) => m.bot)!.id;
+    expect(manager.playerName(code, id('Hans Guido'))).toBe('Hans Guido');
+    expect(manager.playerName(code, id('Anna'))).toBe('Anna');
+    expect(manager.playerName(code, bot)).toBeNull();
+    expect(manager.playerName(code, 3)).toBeNull();
+    expect(manager.playerName('ZZZZZ', 0)).toBeNull();
+    expect(turnNudgeTitle('Anna')).toBe('Anna, je bent aan zet in Eiland');
+    expect(turnNudgeDescription(code)).toBe(`Kamer ${code}: het spel wacht op jou. Tik op de link om verder te spelen.`);
   });
 });

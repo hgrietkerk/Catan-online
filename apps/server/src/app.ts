@@ -1,5 +1,5 @@
 import { createServer, type Server } from 'node:http';
-import { cleanRoomCode } from '@catan-online/protocol';
+import { cleanRoomCode, TURN_PARAM } from '@catan-online/protocol';
 import { clientAddress, createLookupLimiter, publicOrigin, renderLinkPreview } from './invite.js';
 import { RoomManager, type RoomManagerOptions } from './rooms.js';
 import { attachSockets, type SocketOptions } from './sockets.js';
@@ -44,7 +44,10 @@ export function createApp(options: AppOptions): { server: Server; manager: RoomM
     const url = new URL(req.url ?? '/', 'http://localhost');
     const { code, allowed } = lookup(req, url.searchParams.get('kamer'));
     const preview = code && allowed ? manager.preview(code) : null;
-    return renderLinkPreview(html, { origin: publicOrigin(req), path: url.pathname + url.search, preview });
+    // Seintje aan wie aan zet is: `&beurt=<plek>`.
+    const seat = url.searchParams.get(TURN_PARAM);
+    const turn = code && preview && seat && /^[0-9]$/.test(seat) ? manager.playerName(code, Number(seat)) : null;
+    return renderLinkPreview(html, { origin: publicOrigin(req), path: url.pathname + url.search, preview, turn });
   });
   const startedAt = Date.now();
 
