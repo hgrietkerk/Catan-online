@@ -625,8 +625,9 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
         sideExtra={
           <>
             {async && <NotifyPanel push={push} isPlayer={me !== null} whatsapp={nudge} />}
-            <CallPanel call={call} room={room} muted={mutedNames} showVideos={!around} />
+            {/* Chat eerst: die gebruik je het meest; spraak en video staan eronder. */}
             <Chat messages={snapshot.chat} onSend={(t) => client.sendChat(t)} muted={mutedNames} adult={!room.settings.chatFilter} />
+            <CallPanel call={call} room={room} muted={mutedNames} showVideos={!around} />
           </>
         }
         social={social}
