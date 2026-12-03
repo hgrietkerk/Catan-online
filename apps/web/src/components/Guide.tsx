@@ -363,7 +363,8 @@ function Leave() {
   return (
     <>
       <p className="guide-lead">
-        Tik je tijdens het spel op <strong>Verlaten</strong>, dan kies je tussen even weggaan en het spel stoppen.
+        Tik je tijdens het spel op <strong>Verlaten</strong>, dan kies je tussen even weggaan, verder spelen op je telefoon en
+        het spel stoppen.
       </p>
 
       <h3>Even weg — plek bewaren</h3>
@@ -376,8 +377,20 @@ function Leave() {
           <strong>Op je gemak</strong>: het spel loopt gewoon door. Met seintjes aan hoor je wanneer je aan de beurt bent.
         </li>
         <li>
-          Terugkomen: open dezelfde link, of kies je kamer bij <strong>Je spellen</strong> op het beginscherm.
+          Terugkomen: open dezelfde link op hetzelfde apparaat, of kies je kamer bij <strong>Verder spelen</strong> op het
+          beginscherm.
         </li>
+      </ul>
+
+      <h3>Verder op je telefoon</h3>
+      <ul>
+        <li>
+          Je plek hoort bij het apparaat waarop je meedeed. Wil je verder op je telefoon, kies dan{' '}
+          <strong>Verder op je telefoon</strong> (bij Verlaten, in de wachtkamer of onder Spelers, chat en log) en scan de code
+          met de camera van je telefoon.
+        </li>
+        <li>Je telefoon neemt je plek over, met dezelfde kaarten. Op het andere scherm kun je hem terugnemen met <strong>Hier verder spelen</strong>.</li>
+        <li>De code en de link zijn je persoonlijke sleutel: wie ze heeft, speelt op jouw plek. Deel ze niet met anderen.</li>
       </ul>
 
       <h3>Spel stoppen voor iedereen</h3>

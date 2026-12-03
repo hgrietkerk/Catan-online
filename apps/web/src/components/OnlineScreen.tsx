@@ -21,6 +21,7 @@ import { usePush, type PushControls } from '../online/usePush';
 import { GuideButton } from './Guide';
 import { LeaveDialog } from './LeaveDialog';
 import { NotifyPanel, whatsappLink } from './NotifyPanel';
+import { OtherDeviceDialog } from './OtherDevice';
 import { CallPanel } from './CallPanel';
 import type { Responder } from './ActionPanel';
 import { Chat } from './Chat';
@@ -78,9 +79,11 @@ function useMuted(code: string) {
 interface Props {
   intent: Intent;
   onExit: (message?: string) => void;
+  /** Opnieuw verbinden met een nieuwe bedoeling (bijv. je plek hier terugnemen). */
+  onResume: (intent: Intent) => void;
 }
 
-export function OnlineScreen({ intent, onExit }: Props) {
+export function OnlineScreen({ intent, onExit, onResume }: Props) {
   const { snapshot, client } = useOnlineGame(intent);
   // Eén gesprek voor lobby én spel: het loopt door als het spel begint.
   const call = useCall(client, snapshot);
@@ -107,12 +110,21 @@ export function OnlineScreen({ intent, onExit }: Props) {
   if (!snapshot || !client) return <Centered>Verbinden met de server…</Centered>;
 
   if (snapshot.fatal) {
+    // Je plek ging verder op een ander apparaat: hier kun je hem met dezelfde sleutel terugnemen.
+    const back = snapshot.replaced && snapshot.code && snapshot.token ? { code: snapshot.code, token: snapshot.token } : null;
     return (
       <Centered>
         <p>{snapshot.fatal}</p>
-        <button type="button" className="primary" onClick={() => onExit()}>
-          Terug naar het begin
-        </button>
+        <div className="button-row">
+          {back && (
+            <button type="button" className="primary" onClick={() => onResume({ kind: 'resume', ...back })}>
+              Hier verder spelen
+            </button>
+          )}
+          <button type="button" className={back ? undefined : 'primary'} onClick={() => onExit()}>
+            Terug naar het begin
+          </button>
+        </div>
       </Centered>
     );
   }
@@ -250,6 +262,7 @@ function SettingRow<T extends string | number | null>({
 
 function Lobby({ snapshot, room, client, call, push, onLeave }: ScreenProps) {
   const [copied, setCopied] = useState(false);
+  const [device, setDevice] = useState(false);
   const [more, setMore] = useState(false);
   const link = inviteLink(room.code);
   const me = room.players.find((p) => p.id === room.you);
@@ -483,10 +496,18 @@ function Lobby({ snapshot, room, client, call, push, onLeave }: ScreenProps) {
           >
             Uitleg
           </GuideButton>
+          {snapshot.token && me && (
+            <button type="button" onClick={() => setDevice(true)}>
+              Verder op je telefoon
+            </button>
+          )}
           <button type="button" onClick={onLeave}>
             Kamer verlaten
           </button>
         </nav>
+        {device && snapshot.token && me && (
+          <OtherDeviceDialog code={room.code} token={snapshot.token} name={me.name} onClose={() => setDevice(false)} />
+        )}
 
         <section className="panel lobby-extra" aria-label="Chat">
           {call.state.joined && <CallPanel call={call} room={room} colors={false} />}
@@ -501,6 +522,9 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
   const view = snapshot.view!;
   const me: PlayerId | null = room.you;
   const [leaving, setLeaving] = useState(false);
+  const [device, setDevice] = useState(false);
+  const myName = room.players.find((p) => p.id === me)?.name ?? '';
+  const canMove = snapshot.token !== null && me !== null;
   const { muted: mutedNames, toggle: toggleMutedName } = useMuted(room.code);
   const names = useMemo(() => {
     const list: string[] = [];
@@ -618,6 +642,13 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
             {room.spectators > 0 && ` · ${room.spectators} kijker${room.spectators === 1 ? '' : 's'}`}
           </>
         }
+        playersExtra={
+          canMove && (
+            <button type="button" className="device-open" onClick={() => setDevice(true)}>
+              📱 Verder op je telefoon
+            </button>
+          )
+        }
         onAroundChange={setSeatsAround}
         call={call.state.joined ? { mic: call.state.mic, cam: call.state.cam, toggleMic: call.toggleMic, toggleCam: call.toggleCam } : null}
         chatCount={snapshot.chat.length}
@@ -667,9 +698,18 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
           others={room.players.filter((p) => p.id !== me && !p.bot).map((p) => p.name)}
           onPause={() => onPause?.()}
           onEnd={() => onEnd?.()}
+          onOtherDevice={
+            canMove
+              ? () => {
+                  setLeaving(false);
+                  setDevice(true);
+                }
+              : undefined
+          }
           onClose={() => setLeaving(false)}
         />
       )}
+      {device && canMove && <OtherDeviceDialog code={room.code} token={snapshot.token!} name={myName} onClose={() => setDevice(false)} />}
     </>
   );
 }

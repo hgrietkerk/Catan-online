@@ -53,6 +53,10 @@ export interface OnlineSnapshot {
   notice: string | null;
   /** Onherstelbaar: terug naar het startscherm. */
   fatal: string | null;
+  /** Je plek is op een ander apparaat of in een ander venster verder gegaan; hier kun je hem terugnemen. */
+  replaced: boolean;
+  /** Je sleutel voor deze plek (voor de link "Verder op je telefoon"); `null` voor toeschouwers. */
+  token: string | null;
 }
 
 const INITIAL: OnlineSnapshot = {
@@ -69,6 +73,8 @@ const INITIAL: OnlineSnapshot = {
   pushKey: null,
   notice: null,
   fatal: null,
+  replaced: false,
+  token: null,
 };
 
 export function socketUrl(): string {
@@ -229,7 +235,7 @@ export class OnlineClient {
         // Spelers krijgen een token om te hervatten; een toeschouwer (geen token)
         // komt na verbindingsverlies gewoon opnieuw binnen via zijn `join`.
         if (msg.token) saveSession({ code: msg.code, token: msg.token });
-        this.update({ code: msg.code, iceServers: msg.iceServers ?? [], pushKey: msg.pushKey ?? null });
+        this.update({ code: msg.code, token: msg.token, iceServers: msg.iceServers ?? [], pushKey: msg.pushKey ?? null });
         return;
       case 'signal':
         this.signalHandler?.(msg.from, msg.data);
@@ -274,7 +280,7 @@ export class OnlineClient {
           this.update({ fatal: msg.message });
           this.dispose();
         } else if (msg.code === 'SESSION_REPLACED') {
-          this.update({ fatal: msg.message });
+          this.update({ fatal: msg.message, replaced: true });
           this.dispose();
         } else {
           this.update({ notice: msg.message });

@@ -66,6 +66,8 @@ export interface GameTableProps {
   subtitle: ReactNode;
   /** Extra regel bovenaan het tabblad Spelers (bijv. "op je gemak", kijkers). */
   info?: ReactNode;
+  /** Onderaan het tabblad Spelers (bijv. "Verder op je telefoon"). */
+  playersExtra?: ReactNode;
   /** Knoppen rechts in de kopbalk, bijv. "Verlaten". */
   headerActions: ReactNode;
   /** Tabblad Chat in de zijlade (online: chat, spraak en video). */
@@ -512,6 +514,7 @@ export function GameTable(props: GameTableProps) {
                     {rules && ` Huisregels: ${rules}.`}
                   </p>
                   <BankInfo view={view} />
+                  {props.playersExtra}
                 </>
               )}
               {tab === 'chat' && props.sideExtra}
