@@ -33,6 +33,17 @@ describe('uitleg', () => {
     expect(house).toContain('Vriendelijke rover');
   });
 
+  it('spelregels: wat de icoontjes bij de spelers betekenen', () => {
+    const rules = text(renderToStaticMarkup(<GuideDialog topic="rules" onClose={noop} />));
+    expect(rules).toContain('Bij de spelers');
+    expect(rules).toContain('🂠 3Grondstofkaarten in de hand');
+    expect(rules).toContain('🃏 0Ontwikkelingskaarten die nog niet gespeeld zijn');
+    expect(rules).toContain('⚔️ 0Gespeelde ridders. Vanaf 3 kan iemand de grootste riddermacht krijgen.');
+    expect(rules).toContain('🛤️ 2De langste aaneengesloten route, in wegen. Vanaf 5 telt die mee');
+    expect(rules).toContain('offlineHeeft Eiland nu niet open.');
+    expect(rules).toContain('🔈Dempen: de chat, reacties en spraak van deze speler');
+  });
+
   it('spelregels: de tijd per beurt, met de tijd van dit spel', () => {
     const live = text(renderToStaticMarkup(<GuideDialog topic="rules" context={{ turnSeconds: 120 }} onClose={noop} />));
     expect(live).toContain('In dit spel heb je 2 minuten per beurt.');

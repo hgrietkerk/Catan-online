@@ -9,7 +9,7 @@ import {
 import { ASYNC_TURN_SECONDS, BUILD_ROUND_SECONDS, DEFAULT_SETTINGS, formatTurnTime, isAsyncGame } from '@catan-online/protocol';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { DEV_CARD_HELP, DEV_CARD_LABEL, RESOURCE_ICON, RESOURCE_LABEL } from '../game/labels';
+import { DEV_CARD_HELP, DEV_CARD_LABEL, PLAYER_COLORS, RESOURCE_ICON, RESOURCE_LABEL } from '../game/labels';
 
 export type GuideTopic = 'rules' | 'online' | 'async' | 'leave';
 
@@ -102,6 +102,56 @@ function TimeRules({ turnSeconds }: { turnSeconds: number | null | undefined }) 
           Laat je <strong>twee beurten achter elkaar</strong> de tijd verlopen, dan speelt de bot voor je tot je op{' '}
           <strong>Zelf verder spelen</strong> tikt.
         </li>
+      </ul>
+    </>
+  );
+}
+
+/** Wat de icoontjes bij de spelers betekenen (in de zijlade en op de plekken rond het bord). */
+function PlayerIcons() {
+  const row = (icon: ReactNode, text: ReactNode) => (
+    <li>
+      <span className="guide-icon">{icon}</span>
+      <span>{text}</span>
+    </li>
+  );
+  return (
+    <>
+      <h3>Bij de spelers</h3>
+      <p>
+        Dit staat bij elke speler, in de zijlade onder <strong>Spelers</strong> en op de kaartjes rond het bord:
+      </p>
+      <ul className="guide-icons">
+        {row(
+          <span className="player-dot" style={{ background: PLAYER_COLORS[1] }} />,
+          'De kleur van de speler: zijn of haar wegen, dorpen en steden op het bord.',
+        )}
+        {row('★ 2', 'Punten die iedereen kan zien. Een overwinningspuntkaart blijft geheim en telt pas zichtbaar mee als iemand wint.')}
+        {row(
+          '🂠 3',
+          'Grondstofkaarten in de hand (op de kaartjes rond het bord: het getal naast het kaartje). Welke het zijn, zie je niet.',
+        )}
+        {row('🃏 0', 'Ontwikkelingskaarten die nog niet gespeeld zijn. Die blijven geheim.')}
+        {row('⚔️ 0', <>Gespeelde ridders. Vanaf {LARGEST_ARMY_MINIMUM} kan iemand de grootste riddermacht krijgen.</>)}
+        {row('🛤️ 2', <>De langste aaneengesloten route, in wegen. Vanaf {LONGEST_ROAD_MINIMUM} telt die mee voor de langste handelsroute.</>)}
+        {row(
+          <>
+            <span className="badge">Langste route</span> <span className="badge">Riddermacht</span>
+          </>,
+          'Wie die 2 punten nu heeft.',
+        )}
+      </ul>
+      <p>Online kun je ook dit zien:</p>
+      <ul className="guide-icons">
+        {row(<span className="seat-turn-sample">aan zet</span>, 'Deze speler is aan de beurt (of "bouwt" in de bouwronde bij 5 of 6 spelers).')}
+        {row(<span className="offline small">offline</span>, 'Heeft Eiland nu niet open.')}
+        {row(<span className="badge muted-badge">bot speelt</span>, 'Een bot speelt even voor deze speler, bijvoorbeeld omdat de tijd op was of de verbinding weg is.')}
+        {row('🎙️', 'Doet mee met spraak en video. Op de kaartjes rond het bord betekent 🔇 dat de microfoon uit staat.')}
+        {row('👉 Por', 'Geef iemand die lang nadenkt een seintje.')}
+        {row(
+          '🔈',
+          'Dempen: de chat, reacties en spraak van deze speler zie en hoor je niet meer. Alleen voor jou; de knop wordt dan 🔇. Tik nog een keer om het terug te zetten.',
+        )}
       </ul>
     </>
   );
@@ -203,6 +253,8 @@ function Rules({ context }: { context: GuideContext }) {
         Een groter eiland met meer kaarten. Na elke beurt volgt een korte bouwronde: de anderen mogen dan nog bouwen of een kaart
         kopen, maar niet ruilen. Bij op je gemak is er geen bouwronde.
       </p>
+
+      <PlayerIcons />
 
       <TimeRules turnSeconds={context.turnSeconds} />
 
