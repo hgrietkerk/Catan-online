@@ -1,5 +1,5 @@
-import { createServer, type Server } from 'node:http';
-import { cleanRoomCode, TURN_PARAM } from '@catan-online/protocol';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { cleanPin, cleanRoomCode, TURN_PARAM, type ClaimResult } from '@catan-online/protocol';
 import { clientAddress, createLookupLimiter, publicOrigin, renderLinkPreview } from './invite.js';
 import { RoomManager, type RoomManagerOptions } from './rooms.js';
 import { attachSockets, type SocketOptions } from './sockets.js';
@@ -30,6 +30,53 @@ const SECURITY_HEADERS: Record<string, string> = {
     "frame-ancestors 'none'",
   ].join('; '),
 };
+
+const CLAIM_STATUS: Record<Exclude<ClaimResult, { token: string }>['reason'], number> = {
+  wrong: 403,
+  locked: 429,
+  'no-pin': 409,
+  unknown: 404,
+  'not-found': 404,
+  invalid: 400,
+};
+
+function sendJson(res: ServerResponse, status: number, body: unknown) {
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+  res.end(JSON.stringify(body));
+}
+
+/** Een klein JSON-bericht lezen (hooguit 1 kB); `null` als het niet klopt. */
+function readJson(req: IncomingMessage): Promise<Record<string, unknown> | null> {
+  return new Promise((resolve) => {
+    let body = '';
+    let done = false;
+    const finish = (value: Record<string, unknown> | null) => {
+      if (done) return;
+      done = true;
+      resolve(value);
+    };
+    req.setEncoding('utf8');
+    const onData = (chunk: string) => {
+      body += chunk;
+      if (body.length > 1024) {
+        // Te groot: meteen antwoorden en de rest ongelezen laten wegvloeien.
+        req.off('data', onData);
+        req.resume();
+        finish(null);
+      }
+    };
+    req.on('data', onData);
+    req.on('end', () => {
+      try {
+        const data: unknown = JSON.parse(body);
+        finish(typeof data === 'object' && data !== null && !Array.isArray(data) ? (data as Record<string, unknown>) : null);
+      } catch {
+        finish(null);
+      }
+    });
+    req.on('error', () => finish(null));
+  });
+}
 
 export function createApp(options: AppOptions): { server: Server; manager: RoomManager; close: () => Promise<void> } {
   const manager = new RoomManager(options.rooms);
@@ -71,6 +118,20 @@ export function createApp(options: AppOptions): { server: Server; manager: RoomM
       const status = !allowed ? 429 : preview ? 200 : 404;
       res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
       res.end(JSON.stringify(preview ?? { error: status === 429 ? 'Te veel verzoeken, probeer het zo opnieuw.' : 'Deze kamer bestaat niet (meer).' }));
+      return;
+    }
+    const apiClaim = /^\/api\/kamer\/([^/]+)\/plek$/.exec(path ?? '');
+    if (apiClaim) {
+      if (req.method !== 'POST') return sendJson(res, 405, { error: 'Alleen POST.', reason: 'invalid' });
+      const { code, allowed } = lookup(req, apiClaim[1]!);
+      if (!allowed) return sendJson(res, 429, { error: 'Te veel verzoeken, probeer het zo opnieuw.', reason: 'locked', retryIn: 60_000 });
+      if (!code) return sendJson(res, 404, { error: 'Deze kamer bestaat niet (meer).', reason: 'not-found' });
+      void readJson(req).then((body) => {
+        const pin = cleanPin(body?.pin);
+        if (!pin || typeof body?.name !== 'string') return sendJson(res, 400, { error: 'Vul je naam en een pincode van 4 cijfers in.', reason: 'invalid' });
+        const result = manager.claim(code, body.name, pin);
+        sendJson(res, 'token' in result ? 200 : CLAIM_STATUS[result.reason], result);
+      });
       return;
     }
     if (serveStatic(req, res)) return;

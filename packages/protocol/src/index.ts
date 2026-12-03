@@ -5,6 +5,7 @@
  * Verloop:
  *   client → `create` of `join`  → server → `welcome` (met sessietoken) + `room`
  *   client → `resume` (na herladen of verbindingsverlies) → idem + `game` + `events` (replay)
+ *   andere browser: `POST /api/kamer/CODE/plek` met naam en pincode → token → `resume`
  *   host   → `start` → iedereen ontvangt `room` + `game`
  *   speler → `action` → iedereen ontvangt `events` + `game`, of de speler krijgt `rejected`
  */
@@ -28,6 +29,34 @@ export const MAX_CANDIDATES_PER_MESSAGE = 30;
 /** Kamercodes zonder verwarrende tekens (geen 0/O, 1/I/L). */
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const ROOM_CODE_LENGTH = 5;
+
+/**
+ * Pincode (4 cijfers) waarmee je je plek terugkrijgt in een andere browser of op een ander apparaat:
+ * open de kamerlink, kies je naam en vul je pincode in. Na `PIN_FREE_TRIES` foute pogingen moet je
+ * voor elke volgende poging `PIN_RETRY_MS` wachten (tot het een keer lukt).
+ */
+export const PIN_LENGTH = 4;
+export const PIN_FREE_TRIES = 10;
+export const PIN_RETRY_MS = 5 * 60_000;
+
+/** Een geldige pincode (precies 4 cijfers), of `null`. */
+export function cleanPin(value: unknown): string | null {
+  return typeof value === 'string' && /^[0-9]{4}$/.test(value) ? value : null;
+}
+
+/** Pad om met naam en pincode je plek terug te nemen (`POST`, body `{ name, pin }`). */
+export function claimPath(code: string): string {
+  return `/api/kamer/${encodeURIComponent(code)}/plek`;
+}
+
+/**
+ * Antwoord op het terugnemen van je plek. `token` bij succes; anders `error` met `reason`:
+ * `wrong` (nog `left` vrije pogingen; bij 0 moet je `retryIn` ms wachten), `locked` (wacht `retryIn` ms),
+ * `no-pin` (deze speler heeft geen pincode) of `unknown` (geen speler met die naam).
+ */
+export type ClaimResult =
+  | { token: string }
+  | { error: string; reason: 'wrong' | 'locked' | 'no-pin' | 'unknown' | 'not-found' | 'invalid'; left?: number; retryIn?: number };
 
 // ---------------------------------------------------------------------------
 // Client → server
@@ -156,8 +185,9 @@ export function cleanSettings(value: unknown): Partial<RoomSettings> | null {
 }
 
 export type ClientMessage =
-  | { type: 'create'; name: string }
-  | { type: 'join'; code: string; name: string }
+  /** `pin`: om later op een ander apparaat terug te komen (zie `PIN_LENGTH`). */
+  | { type: 'create'; name: string; pin?: string }
+  | { type: 'join'; code: string; name: string; pin?: string }
   | { type: 'resume'; code: string; token: string }
   | { type: 'leave' }
   /** Het spel voor iedereen stoppen en de kamer opheffen (alleen de host). */
@@ -183,7 +213,11 @@ export type ClientMessage =
   /** WebRTC-signalering naar één andere speler (via de server doorgegeven). `to` = de `key` van die speler. */
   | { type: 'signal'; to: string; data: SignalData }
   /** Pushmeldingen voor deze kamer aan (met het abonnement van de browser) of uit (`null`). */
-  | { type: 'push'; subscription: PushSubscriptionData | null };
+  | { type: 'push'; subscription: PushSubscriptionData | null }
+  /** Je eigen pincode instellen of wijzigen. */
+  | { type: 'setPin'; pin: string }
+  /** Host: een nieuwe pincode maken voor een speler die de zijne kwijt is (alleen de host krijgt hem te zien). */
+  | { type: 'resetPin'; player: PlayerId };
 
 // ---------------------------------------------------------------------------
 // Pushmeldingen (Web Push)
@@ -267,6 +301,8 @@ export interface RoomPlayer {
   key: string;
   /** Doet mee met spraak/video (`null` = niet), met de stand van microfoon en camera. */
   call: { mic: boolean; cam: boolean } | null;
+  /** Heeft een pincode (kan dus op een ander apparaat terugkomen). */
+  pin: boolean;
 }
 
 export interface RoomInfo {
@@ -285,7 +321,8 @@ export interface RoomPreview {
   status: RoomStatus;
   /** Naam van de host (wie de kamer heeft ingesteld). */
   host: string;
-  players: { name: string; bot: boolean }[];
+  /** In volgorde van speler-id. `pin`: kan met naam en pincode terugkomen. */
+  players: { name: string; bot: boolean; pin?: boolean }[];
   settings: RoomSettings;
 }
 
@@ -405,6 +442,10 @@ export type ServerMessage =
   | { type: 'poked'; by: PlayerId; player: PlayerId }
   /** WebRTC-signalering van een andere speler (`from` = diens `key`). */
   | { type: 'signal'; from: string; data: SignalData }
+  /** Alleen voor de host: de nieuwe pincode die hij/zij voor `player` heeft gemaakt (om door te geven). */
+  | { type: 'pinIssued'; player: PlayerId; pin: string }
+  /** Je eigen pincode is opgeslagen. */
+  | { type: 'pinSaved' }
   | { type: 'error'; code: ServerErrorCode; message: string };
 
 // ---------------------------------------------------------------------------
@@ -486,12 +527,20 @@ export function parseClientMessage(raw: string): ClientMessage | null {
   switch (data.type) {
     case 'create': {
       const name = cleanName(data.name);
-      return name ? { type: 'create', name } : null;
+      const pin = cleanPin(data.pin);
+      if (data.pin !== undefined && !pin) return null;
+      return name ? { type: 'create', name, ...(pin ? { pin } : {}) } : null;
     }
     case 'join': {
       const name = cleanName(data.name);
       const code = cleanRoomCode(data.code);
-      return name && code ? { type: 'join', code, name } : null;
+      const pin = cleanPin(data.pin);
+      if (data.pin !== undefined && !pin) return null;
+      return name && code ? { type: 'join', code, name, ...(pin ? { pin } : {}) } : null;
+    }
+    case 'setPin': {
+      const pin = cleanPin(data.pin);
+      return pin ? { type: 'setPin', pin } : null;
     }
     case 'resume': {
       const code = cleanRoomCode(data.code);
@@ -510,6 +559,7 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     }
     case 'removePlayer':
     case 'poke':
+    case 'resetPin':
       return isSeat(data.player) ? { type: data.type, player: data.player } : null;
     case 'react':
       return REACTIONS.includes(data.emoji as Reaction) ? { type: 'react', emoji: data.emoji as Reaction } : null;

@@ -18,6 +18,7 @@ const room = (calls: (RoomInfo['players'][number]['call'])[]): RoomInfo => ({
     rematch: false,
     key: `${id}`.repeat(8),
     call: calls[id] ?? null,
+    pin: false,
   })),
   spectators: 0,
   you: 0,

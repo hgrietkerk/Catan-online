@@ -17,8 +17,8 @@ import { forgetSession, saveSession } from './session';
 
 /** Hoe deze client de kamer binnenkomt. */
 export type Intent =
-  | { kind: 'create'; name: string }
-  | { kind: 'join'; code: string; name: string }
+  | { kind: 'create'; name: string; pin?: string }
+  | { kind: 'join'; code: string; name: string; pin?: string }
   | { kind: 'resume'; code: string; token: string };
 
 export type ConnectionStatus = 'connecting' | 'open' | 'reconnecting';
@@ -57,6 +57,10 @@ export interface OnlineSnapshot {
   replaced: boolean;
   /** Je sleutel voor deze plek (voor de link "Verder op je telefoon"); `null` voor toeschouwers. */
   token: string | null;
+  /** Hoe vaak je pincode is opgeslagen (om "opgeslagen" te tonen). */
+  pinSaved: number;
+  /** Host: de nieuwe pincode die je net voor een andere speler maakte (om door te geven). */
+  issuedPin: { player: PlayerId; pin: string } | null;
 }
 
 const INITIAL: OnlineSnapshot = {
@@ -75,6 +79,8 @@ const INITIAL: OnlineSnapshot = {
   fatal: null,
   replaced: false,
   token: null,
+  pinSaved: 0,
+  issuedPin: null,
 };
 
 export function socketUrl(): string {
@@ -169,6 +175,17 @@ export class OnlineClient {
     this.send({ type: 'push', subscription }, true);
   }
 
+  /** Je eigen pincode instellen of wijzigen. */
+  setPin(pin: string) {
+    this.send({ type: 'setPin', pin });
+  }
+
+  /** Host: een nieuwe pincode maken voor een speler die de zijne kwijt is. */
+  resetPin(player: PlayerId) {
+    this.update({ issuedPin: null });
+    this.send({ type: 'resetPin', player });
+  }
+
   /** De automatische piloot uitzetten: zelf weer spelen. */
   back() {
     this.send({ type: 'back' });
@@ -209,8 +226,11 @@ export class OnlineClient {
       this.retries = 0;
       this.update({ status: 'open' });
       if (this.token && this.code) this.send({ type: 'resume', code: this.code, token: this.token });
-      else if (this.intent.kind === 'create') this.send({ type: 'create', name: this.intent.name });
-      else if (this.intent.kind === 'join') this.send({ type: 'join', code: this.intent.code, name: this.intent.name });
+      else if (this.intent.kind === 'create') this.send({ type: 'create', name: this.intent.name, ...(this.intent.pin ? { pin: this.intent.pin } : {}) });
+      else if (this.intent.kind === 'join') {
+        const { code, name, pin } = this.intent;
+        this.send({ type: 'join', code, name, ...(pin ? { pin } : {}) });
+      }
     };
     ws.onmessage = (e) => {
       try {
@@ -239,6 +259,12 @@ export class OnlineClient {
         return;
       case 'signal':
         this.signalHandler?.(msg.from, msg.data);
+        return;
+      case 'pinSaved':
+        this.update({ pinSaved: this.snapshot.pinSaved + 1 });
+        return;
+      case 'pinIssued':
+        this.update({ issuedPin: { player: msg.player, pin: msg.pin } });
         return;
       case 'room':
         this.update({ room: msg.room });

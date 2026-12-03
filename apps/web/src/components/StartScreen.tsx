@@ -1,11 +1,12 @@
-import { cleanName, cleanRoomCode, MAX_NAME_LENGTH, ROOM_CODE_LENGTH } from '@catan-online/protocol';
+import { cleanName, cleanPin, cleanRoomCode, MAX_NAME_LENGTH, ROOM_CODE_LENGTH } from '@catan-online/protocol';
 import { useState, type ReactNode } from 'react';
 import { PLAYER_COLORS } from '../game/labels';
 import type { HotseatGame, HouseRules as HouseRulesOptions } from '../game/useHotseatGame';
 import type { Intent } from '../online/client';
-import { loadName, saveName, type StoredSession } from '../online/session';
+import { loadName, loadPin, saveName, savePin, type StoredSession } from '../online/session';
 import { GuideButton } from './Guide';
 import { DEFAULT_RULES, HouseRules, type HouseRulesValue } from './HouseRules';
+import { PIN_HINT, PinInput } from './Pin';
 import { StartBackdrop } from './StartBackdrop';
 
 interface Props {
@@ -17,6 +18,8 @@ interface Props {
   onHotseat: (names: string[], seed: string | undefined, rules: HouseRulesOptions) => void;
   onResumeHotseat: () => void;
   onOnline: (intent: Intent) => void;
+  /** Meedoen met een code: naar het welkomstscherm van die kamer (daar kun je ook je plek terugnemen). */
+  onInvite: (code: string) => void;
 }
 
 const DEFAULT_NAMES = ['Anna', 'Bram', 'Cem', 'Dewi', 'Eva', 'Fenna'];
@@ -87,17 +90,14 @@ function Resume({ savedSessions, savedHotseat, onOnline, onResumeHotseat }: Prop
   );
 }
 
-function OnlineStart({ initialCode, onOnline }: Props) {
+function OnlineStart({ initialCode, onOnline, onInvite }: Props) {
   const [name, setName] = useState(loadName);
+  const [pin, setPin] = useState(loadPin);
   const [code, setCode] = useState(initialCode ?? '');
   const [tried, setTried] = useState(false);
   const validName = cleanName(name);
+  const validPin = cleanPin(pin);
   const validCode = cleanRoomCode(code);
-
-  const go = (intent: Intent) => {
-    if (validName) saveName(validName);
-    onOnline(intent);
-  };
 
   return (
     <section className="panel start-panel" aria-label="Online spelen">
@@ -113,13 +113,19 @@ function OnlineStart({ initialCode, onOnline }: Props) {
           aria-invalid={tried && !validName ? true : undefined}
         />
       </label>
-      {tried && !validName && <p className="field-error">Vul eerst je naam in.</p>}
+      <PinInput label="Pincode" hint={PIN_HINT} value={pin} onChange={setPin} invalid={tried && !validPin} />
+      {tried && (!validName || !validPin) && (
+        <p className="field-error">{!validName ? 'Vul eerst je naam in.' : 'Kies een pincode van 4 cijfers.'}</p>
+      )}
       <button
         type="button"
         className="primary big"
         onClick={() => {
           setTried(true);
-          if (validName) go({ kind: 'create', name: validName });
+          if (!validName || !validPin) return;
+          saveName(validName);
+          savePin(validPin);
+          onOnline({ kind: 'create', name: validName, pin: validPin });
         }}
       >
         Nieuwe kamer maken
@@ -129,8 +135,9 @@ function OnlineStart({ initialCode, onOnline }: Props) {
         className="code-row"
         onSubmit={(e) => {
           e.preventDefault();
-          setTried(true);
-          if (validName && validCode) go({ kind: 'join', code: validCode, name: validName });
+          if (validName) saveName(validName);
+          if (validPin) savePin(validPin);
+          if (validCode) onInvite(validCode);
         }}
       >
         <input

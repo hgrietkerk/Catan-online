@@ -33,7 +33,7 @@ describe('welkomstscherm van een uitnodiging', () => {
   });
 
   it('laadt eerst de uitnodiging', () => {
-    const html = renderToStaticMarkup(<InviteScreen code="K7M2P" onJoin={() => {}} onHome={() => {}} />);
+    const html = renderToStaticMarkup(<InviteScreen code="K7M2P" onJoin={() => {}} onResume={() => {}} onHome={() => {}} />);
     expect(html).toContain('Uitnodiging laden');
     expect(html).toContain('Eiland');
   });

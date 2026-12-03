@@ -13,16 +13,20 @@ import {
   type PlayerId,
 } from '@catan-online/engine';
 import {
+  cleanName,
   DEFAULT_SETTINGS,
   filterProfanity,
   isAsyncGame,
   MAX_NAME_LENGTH,
   MAX_PLAYERS,
   MIN_PLAYERS,
+  PIN_FREE_TRIES,
+  PIN_RETRY_MS,
   PROTOCOL_VERSION,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   type ChatMessage,
+  type ClaimResult,
   type ClientMessage,
   type IceServerConfig,
   type PushPayload,
@@ -38,6 +42,7 @@ import {
   type TurnTimer,
 } from '@catan-online/protocol';
 import { advanceClock, shiftClock, type TurnClock } from './clock.js';
+import { hashPin, randomPin, verifyPin } from './pin.js';
 import { MemoryStore, type Appended, type LoadedRoom, type RoomStore, type StoredRoom } from './store.js';
 
 /** Eén verbinding met een browser. Los van `ws`, zodat dit zonder netwerk te testen is. */
@@ -71,6 +76,10 @@ interface Member {
   push?: PushSubscriptionData | null;
   /** Sleutel van de laatste pushmelding, zodat niemand twee keer hetzelfde seintje krijgt. */
   notified?: string;
+  /** Hash van de pincode (terugkomen op een ander apparaat), en de foute pogingen sinds de laatste goede. */
+  pin?: string;
+  pinFails?: number;
+  pinLastFail?: number;
 }
 
 interface Spectator {
@@ -219,9 +228,9 @@ export class RoomManager {
 
     switch (msg.type) {
       case 'create':
-        return this.create(conn, msg.name);
+        return this.create(conn, msg.name, msg.pin);
       case 'join':
-        return this.join(conn, msg.code, msg.name);
+        return this.join(conn, msg.code, msg.name, msg.pin);
       case 'resume':
         return this.resume(conn, msg.code, msg.token);
       case 'leave':
@@ -289,6 +298,10 @@ export class RoomManager {
         return this.signal(conn, msg.to, msg.data);
       case 'push':
         return this.setPush(conn, msg.subscription);
+      case 'setPin':
+        return this.setPin(conn, msg.pin);
+      case 'resetPin':
+        return this.resetPin(conn, msg.player);
     }
   }
 
@@ -391,25 +404,25 @@ export class RoomManager {
   // Lobby
   // -------------------------------------------------------------------------
 
-  private create(conn: Connection, name: string) {
+  private create(conn: Connection, name: string, pin?: string) {
     if (this.rooms.size >= this.opts.maxRooms) return this.error(conn, 'SERVER_FULL', 'De server is vol. Probeer het later opnieuw.');
     this.detach(conn);
     const room = new Room(this.newCode(), this.opts.now());
     this.rooms.set(room.code, room);
-    const member = this.addMember(room, name);
+    const member = this.addMember(room, name, pin);
     room.hostToken = member.token;
     this.attach(conn, room, member);
     this.persist(room);
     this.opts.log(`kamer ${room.code} aangemaakt`);
   }
 
-  private join(conn: Connection, code: string, name: string) {
+  private join(conn: Connection, code: string, name: string, pin?: string) {
     const room = this.rooms.get(code);
     if (!room) return this.error(conn, 'ROOM_NOT_FOUND', `Kamer ${code} bestaat niet (meer).`);
     if (room.status === 'lobby') {
       if (room.members.length >= capacity(room)) return this.error(conn, 'ROOM_FULL', 'Deze kamer is vol.');
       this.detach(conn);
-      this.attach(conn, room, this.addMember(room, name));
+      this.attach(conn, room, this.addMember(room, name, pin));
       this.persist(room);
       this.autoStart(room);
       return;
@@ -434,6 +447,70 @@ export class RoomManager {
     // Dezelfde verbinding die opnieuw hervat, hoeft haar plek niet eerst te verlaten.
     if (this.sessions.get(conn)?.member !== member) this.detach(conn);
     this.attach(conn, room, member);
+  }
+
+  /**
+   * Je plek terugnemen in een andere browser of op een ander apparaat, met je naam en pincode.
+   * Geeft het token (daarmee hervat de browser gewoon). Na `PIN_FREE_TRIES` foute pogingen
+   * moet je voor elke volgende poging `PIN_RETRY_MS` wachten, tot het een keer lukt.
+   */
+  claim(code: string, rawName: unknown, pin: string): ClaimResult {
+    const room = this.rooms.get(code);
+    if (!room) return { error: `Kamer ${code} bestaat niet (meer).`, reason: 'not-found' };
+    const name = cleanName(rawName)?.toLowerCase();
+    const member = room.members.find((m) => !m.bot && m.name.toLowerCase() === name);
+    if (!member) return { error: 'Er speelt niemand met die naam in deze kamer.', reason: 'unknown' };
+    if (!member.pin) {
+      return { error: `${member.name} heeft nog geen pincode.`, reason: 'no-pin' };
+    }
+    const now = this.opts.now();
+    const fails = member.pinFails ?? 0;
+    const wait = fails >= PIN_FREE_TRIES ? (member.pinLastFail ?? 0) + PIN_RETRY_MS - now : 0;
+    if (wait > 0) return { error: 'Te vaak een verkeerde pincode. Even wachten.', reason: 'locked', retryIn: wait };
+    if (!verifyPin(pin, member.pin)) {
+      member.pinFails = fails + 1;
+      member.pinLastFail = now;
+      this.persist(room);
+      const left = Math.max(0, PIN_FREE_TRIES - member.pinFails);
+      return { error: 'Die pincode klopt niet.', reason: 'wrong', left, ...(left === 0 ? { retryIn: PIN_RETRY_MS } : {}) };
+    }
+    member.pinFails = 0;
+    member.pinLastFail = undefined;
+    room.lastActivity = now;
+    this.persist(room);
+    this.opts.log(`kamer ${room.code}: plek teruggenomen met pincode`);
+    return { token: member.token };
+  }
+
+  /** Je eigen pincode instellen of wijzigen. */
+  private setPin(conn: Connection, pin: string) {
+    const session = this.sessions.get(conn);
+    if (!session?.member) return this.error(conn, 'NOT_IN_ROOM', 'Alleen spelers hebben een pincode.');
+    const { room, member } = session;
+    member.pin = hashPin(pin);
+    member.pinFails = 0;
+    member.pinLastFail = undefined;
+    conn.send({ type: 'pinSaved' });
+    this.broadcastRoom(room);
+    this.persist(room);
+  }
+
+  /** Host: een nieuwe pincode voor een speler die de zijne kwijt is. Alleen de host ziet hem, om door te geven. */
+  private resetPin(conn: Connection, player: PlayerId) {
+    const session = this.sessions.get(conn);
+    if (!session?.member) return this.error(conn, 'NOT_IN_ROOM', 'Je zit niet in een kamer.');
+    const { room, member } = session;
+    if (room.hostToken !== member.token) return this.error(conn, 'NOT_HOST', 'Alleen de host kan een nieuwe pincode maken.');
+    const target = room.member(player);
+    if (!target || target.bot || target === member) return this.error(conn, 'INVALID_MESSAGE', 'Voor deze speler kun je geen pincode maken.');
+    const pin = randomPin();
+    target.pin = hashPin(pin);
+    target.pinFails = 0;
+    target.pinLastFail = undefined;
+    conn.send({ type: 'pinIssued', player, pin });
+    this.broadcastRoom(room);
+    this.persist(room);
+    this.opts.log(`kamer ${room.code}: host maakte een nieuwe pincode`);
   }
 
   private leave(conn: Connection) {
@@ -946,7 +1023,7 @@ export class RoomManager {
     if (this.sessions.has(conn)) this.leave(conn);
   }
 
-  private addMember(room: Room, requested: string): Member {
+  private addMember(room: Room, requested: string, pin?: string): Member {
     const taken = new Set(room.members.map((m) => m.name.toLowerCase()));
     let name = requested;
     for (let n = 2; taken.has(name.toLowerCase()); n++) {
@@ -963,6 +1040,7 @@ export class RoomManager {
       bot: false,
       away: false,
       timeouts: 0,
+      ...(pin ? { pin: hashPin(pin) } : {}),
     };
     room.members.push(member);
     return member;
@@ -1005,7 +1083,7 @@ export class RoomManager {
       code: room.code,
       status: room.status,
       host: host?.name ?? 'De host',
-      players: room.members.map((m) => ({ name: m.name, bot: m.bot })),
+      players: room.members.map((m) => ({ name: m.name, bot: m.bot, pin: !m.bot && Boolean(m.pin) })),
       settings: { ...room.settings },
     };
   }
@@ -1025,6 +1103,7 @@ export class RoomManager {
         rematch: Boolean(m.rematch),
         key: m.key,
         call: m.call && m.conn ? { ...m.call } : null,
+        pin: !m.bot && Boolean(m.pin),
       })),
       spectators: room.spectators.size,
       you,
@@ -1080,7 +1159,7 @@ export class RoomManager {
       status: room.status,
       hostToken: room.hostToken,
       settings: room.settings,
-      members: room.members.map(({ token, name, id, bot, away, push, notified }) => ({
+      members: room.members.map(({ token, name, id, bot, away, push, notified, pin, pinFails, pinLastFail }) => ({
         token,
         name,
         id,
@@ -1088,6 +1167,8 @@ export class RoomManager {
         away,
         ...(push ? { push } : {}),
         ...(notified ? { notified } : {}),
+        ...(pin ? { pin } : {}),
+        ...(pinFails ? { pinFails, ...(pinLastFail ? { pinLastFail } : {}) } : {}),
       })),
       chat: room.chat,
       game: room.game,
