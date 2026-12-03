@@ -294,7 +294,7 @@ export function GameTable(props: GameTableProps) {
   const [bannerGone, setBannerGone] = useState<string | null>(null);
 
   // Chat aan tafel: altijd in beeld, tenzij ingeklapt; dan een bolletje met het aantal nieuwe berichten.
-  // Smal scherm (tablet, telefoon): de chat onder het bord in plaats van ernaast.
+  // Groot scherm: zwevend boven de tafel, te verslepen en te schalen. Smal scherm (tablet, telefoon): onder het bord.
   const stacked = useMediaQuery('(max-width: 1023px)');
   const [chatHidden, setChatHidden] = useState(loadChatHidden);
   const toggleChat = () => {
@@ -309,7 +309,7 @@ export function GameTable(props: GameTableProps) {
   }, [chatVisible, chatCount]);
   const unread = props.chat ? Math.max(0, chatCount - chatSeen) : 0;
   const tableChat = props.chat ? (
-    <TableChat hidden={chatHidden} onToggle={toggleChat} unread={unread}>
+    <TableChat hidden={chatHidden} onToggle={toggleChat} unread={unread} floating={!stacked}>
       {props.chat}
     </TableChat>
   ) : null;

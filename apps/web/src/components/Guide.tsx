@@ -271,7 +271,9 @@ function Online({ context }: { context: GuideContext }) {
       <h3>Samen aan tafel</h3>
       <ul>
         <li>
-          De chat staat tijdens het spel altijd in beeld (met <strong>–</strong> klap je hem in). Onder{' '}
+          De chat staat tijdens het spel altijd in beeld (met <strong>–</strong> klap je hem in). Op een groot scherm sleep
+          je hem aan de kopregel waarheen je wilt en maak je hem aan het hoekje rechtsonder groter of kleiner; met{' '}
+          <strong>↺</strong> staat hij weer linksboven. Onder{' '}
           <strong>Spelers, gesprek en log</strong> zit <strong>🎙️ Spraak en video</strong>. Met{' '}
           <strong>Rond het bord</strong> zitten de anderen (en hun camera) rondom het bord, met <strong>Groot bord</strong>{' '}
           krijgt het bord alle ruimte.
