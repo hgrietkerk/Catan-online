@@ -2,6 +2,7 @@ import { cleanName, cleanRoomCode, MAX_NAME_LENGTH, ROOM_CODE_LENGTH } from '@ca
 import { useState } from 'react';
 import { PLAYER_COLORS } from '../game/labels';
 import type { HotseatGame, HouseRules as HouseRulesOptions } from '../game/useHotseatGame';
+import { GuideButton } from './Guide';
 import { DEFAULT_RULES, HouseRules, type HouseRulesValue } from './HouseRules';
 import { StartBackdrop } from './StartBackdrop';
 import type { Intent } from '../online/client';
@@ -30,7 +31,10 @@ export function StartScreen(props: Props) {
         <p className="hero-tagline">voor supermannen</p>
       </header>
       <div className="dialog">
-        <p className="muted">Bouw, ruil en koloniseer — met 2 tot 6 spelers.</p>
+        <div className="start-intro">
+          <p className="muted">Bouw, ruil en koloniseer — met 2 tot 6 spelers.</p>
+          <GuideButton className="guide-open" />
+        </div>
         {props.message && <p className="hint">{props.message}</p>}
         <div className="tabs" role="tablist">
           <button type="button" role="tab" aria-selected={tab === 'online'} onClick={() => setTab('online')}>

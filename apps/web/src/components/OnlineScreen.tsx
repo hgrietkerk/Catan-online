@@ -16,6 +16,8 @@ import { inviteLink, loadSeatsAround, saveSeatsAround, setRoomInUrl } from '../o
 import { useOnlineGame } from '../online/useOnlineGame';
 import { useCall, type CallControls } from '../online/useCall';
 import { usePush, type PushControls } from '../online/usePush';
+import { GuideButton } from './Guide';
+import { LeaveDialog } from './LeaveDialog';
 import { NotifyPanel, whatsappLink } from './NotifyPanel';
 import { CallPanel } from './CallPanel';
 import type { Responder } from './ActionPanel';
@@ -117,6 +119,13 @@ export function OnlineScreen({ intent, onExit }: Props) {
     setRoomInUrl(null);
     onExit();
   };
+  /** Het spel voor iedereen stoppen (host): de kamer verdwijnt. */
+  const end = () => {
+    const code = snapshot.room?.code ?? '';
+    client.end();
+    setRoomInUrl(null);
+    onExit(`Je hebt het spel in kamer ${code} gestopt.`);
+  };
   /** Tijdens een spel: alleen de verbinding sluiten; de plek blijft en je kunt terugkomen. */
   const pause = () => {
     client.dispose();
@@ -130,7 +139,7 @@ export function OnlineScreen({ intent, onExit }: Props) {
   if (snapshot.room.status === 'lobby' || !snapshot.view) {
     return <Lobby snapshot={snapshot} room={snapshot.room} client={client} call={call} push={push} onLeave={leave} />;
   }
-  return <OnlineGame snapshot={snapshot} room={snapshot.room} client={client} call={call} push={push} onLeave={leave} onPause={pause} />;
+  return <OnlineGame snapshot={snapshot} room={snapshot.room} client={client} call={call} push={push} onLeave={leave} onPause={pause} onEnd={end} />;
 }
 
 const BOT_LEVEL_LABEL: Record<BotLevelSetting, string> = {
@@ -193,6 +202,7 @@ interface ScreenProps {
   push: PushControls;
   onLeave: () => void;
   onPause?: () => void;
+  onEnd?: () => void;
 }
 
 function Lobby({ snapshot, room, client, call, push, onLeave }: ScreenProps) {
@@ -209,7 +219,19 @@ function Lobby({ snapshot, room, client, call, push, onLeave }: ScreenProps) {
     <div className="start">
       <StartBackdrop />
       <div className="dialog lobby">
-        <h1>Kamer {room.code}</h1>
+        <div className="lobby-head">
+          <h1>Kamer {room.code}</h1>
+          <GuideButton
+            className="guide-open"
+            topic={isAsyncGame(room.settings) ? 'async' : 'online'}
+            context={{
+              turnSeconds: room.settings.turnSeconds,
+              victoryPoints: room.settings.victoryPoints,
+              discardLimit: room.settings.discardLimit,
+              friendlyRobber: room.settings.friendlyRobber,
+            }}
+          />
+        </div>
         <ConnectionBanner snapshot={snapshot} client={client} />
         <div className="group">
           <p>Stuur deze link naar je medespelers:</p>
@@ -443,9 +465,10 @@ function Lobby({ snapshot, room, client, call, push, onLeave }: ScreenProps) {
   );
 }
 
-function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause }: ScreenProps) {
+function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEnd }: ScreenProps) {
   const view = snapshot.view!;
   const me: PlayerId | null = room.you;
+  const [leaving, setLeaving] = useState(false);
   const { muted: mutedNames, toggle: toggleMutedName } = useMuted(room.code);
   const names = useMemo(() => {
     const list: string[] = [];
@@ -535,86 +558,94 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause }: Sc
   };
 
   return (
-    <GameTable
-      view={view}
-      me={me}
-      legal={snapshot.legal}
-      names={names}
-      events={snapshot.events}
-      intro={`Spel gestart met ${names.join(', ')}.`}
-      dispatch={dispatch}
-      responders={responders}
-      online
-      connected={connected}
-      bots={bots}
-      autopilot={autopilot}
-      timer={snapshot.timer}
-      turnSeconds={room.settings.turnSeconds}
-      subtitle={
-        <>
-          Kamer <strong className="code">{room.code}</strong> · {view.turn === 0 ? 'opbouwronde' : `beurt ${view.turn}`}
-          {async && ` · op je gemak (${formatTurnTime(room.settings.turnSeconds)} per zet)`}
-          {room.spectators > 0 && ` · ${room.spectators} kijker${room.spectators === 1 ? '' : 's'}`}
-        </>
-      }
-      headerActions={
-        <>
-        <button
-          type="button"
-          className="around-toggle"
-          aria-pressed={around}
-          aria-label="Spelers rond het bord"
-          title={
-            around
-              ? 'Spelers en camera\'s staan rondom het bord. Klik om ze naar de zijbalk te verplaatsen (groter bord).'
-              : 'Spelers en camera\'s staan in de zijbalk. Klik om ze rondom het bord te zetten, zoals aan een echte tafel.'
-          }
-          onClick={toggleAround}
-        >
-          <span aria-hidden>🪑</span> <span className="around-label">Rond het bord</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            if (view.phase === 'gameOver') onLeave();
-            else if (
-              confirm(
-                async
-                  ? 'Eiland sluiten? Het spel loopt gewoon door en je plek blijft bewaard. Met seintjes aan krijg je een melding als je aan de beurt bent.'
-                  : 'Het spel verlaten? Je plek blijft bewaard: je kunt terugkomen via dezelfde link.',
-              )
-            )
-              onPause?.();
-          }}
-        >
-          Verlaten
-        </button>
-        </>
-      }
-      banner={
-        <>
-          <ConnectionBanner snapshot={snapshot} client={client} />
-          {onAutopilot && (
-            <div className="warning" role="status">
-              <p>De bot speelt voor jou omdat de tijd een paar keer verliep.</p>
-              <button type="button" className="primary" onClick={() => client.back()}>
-                Zelf verder spelen
-              </button>
-            </div>
-          )}
-        </>
-      }
-      sideExtra={
-        <>
-          {async && <NotifyPanel push={push} isPlayer={me !== null} whatsapp={nudge} />}
-          <CallPanel call={call} room={room} muted={mutedNames} showVideos={!around} />
-          <Chat messages={snapshot.chat} onSend={(t) => client.sendChat(t)} muted={mutedNames} adult={!room.settings.chatFilter} />
-        </>
-      }
-      social={social}
-      table={table}
-      gameOverActions={<Rematch room={room} client={client} onLeave={onLeave} />}
-    />
+    <>
+      <GameTable
+        view={view}
+        me={me}
+        legal={snapshot.legal}
+        names={names}
+        events={snapshot.events}
+        intro={`Spel gestart met ${names.join(', ')}.`}
+        dispatch={dispatch}
+        responders={responders}
+        online
+        connected={connected}
+        bots={bots}
+        autopilot={autopilot}
+        timer={snapshot.timer}
+        turnSeconds={room.settings.turnSeconds}
+        subtitle={
+          <>
+            Kamer <strong className="code">{room.code}</strong> · {view.turn === 0 ? 'opbouwronde' : `beurt ${view.turn}`}
+            {async && ` · op je gemak (${formatTurnTime(room.settings.turnSeconds)} per zet)`}
+            {room.spectators > 0 && ` · ${room.spectators} kijker${room.spectators === 1 ? '' : 's'}`}
+          </>
+        }
+        headerActions={
+          <>
+          <button
+            type="button"
+            className="around-toggle"
+            aria-pressed={around}
+            aria-label="Spelers rond het bord"
+            title={
+              around
+                ? 'Spelers en camera\'s staan rondom het bord. Klik om ze naar de zijbalk te verplaatsen (groter bord).'
+                : 'Spelers en camera\'s staan in de zijbalk. Klik om ze rondom het bord te zetten, zoals aan een echte tafel.'
+            }
+            onClick={toggleAround}
+          >
+            <span aria-hidden>🪑</span> <span className="around-label">Rond het bord</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              // Toeschouwers en na afloop: gewoon weg. Spelers kiezen: even weg of (host) stoppen.
+              if (view.phase === 'gameOver' || me === null) onLeave();
+              else setLeaving(true);
+            }}
+          >
+            Verlaten
+          </button>
+          </>
+        }
+        banner={
+          <>
+            <ConnectionBanner snapshot={snapshot} client={client} />
+            {onAutopilot && (
+              <div className="warning" role="status">
+                <p>De bot speelt voor jou omdat de tijd een paar keer verliep.</p>
+                <button type="button" className="primary" onClick={() => client.back()}>
+                  Zelf verder spelen
+                </button>
+              </div>
+            )}
+          </>
+        }
+        sideExtra={
+          <>
+            {async && <NotifyPanel push={push} isPlayer={me !== null} whatsapp={nudge} />}
+            {/* Chat eerst: die gebruik je het meest; spraak en video staan eronder. */}
+            <Chat messages={snapshot.chat} onSend={(t) => client.sendChat(t)} muted={mutedNames} adult={!room.settings.chatFilter} />
+            <CallPanel call={call} room={room} muted={mutedNames} showVideos={!around} />
+          </>
+        }
+        social={social}
+        table={table}
+        gameOverActions={<Rematch room={room} client={client} onLeave={onLeave} />}
+      />
+      {leaving && (
+        <LeaveDialog
+          async={async}
+          isHost={room.players.find((p) => p.id === me)?.isHost ?? false}
+          hostName={room.players.find((p) => p.isHost)?.name ?? 'de host'}
+          others={room.players.filter((p) => p.id !== me && !p.bot).map((p) => p.name)}
+          onPause={() => onPause?.()}
+          onEnd={() => onEnd?.()}
+          onClose={() => setLeaving(false)}
+        />
+      )}
+    </>
   );
 }
 

@@ -220,6 +220,8 @@ export class RoomManager {
         return this.resume(conn, msg.code, msg.token);
       case 'leave':
         return this.leave(conn);
+      case 'end':
+        return this.end(conn);
       case 'start':
         return this.start(conn);
       case 'action':
@@ -450,6 +452,39 @@ export class RoomManager {
       member.call = null;
     }
     this.broadcastRoom(room);
+  }
+
+  /**
+   * Het spel voor iedereen stoppen: de kamer verdwijnt (ook uit de database).
+   * Alleen de host mag dat (wie alleen tegen bots speelt, is altijd de host).
+   */
+  private end(conn: Connection) {
+    const session = this.sessions.get(conn);
+    if (!session?.member) return this.error(conn, 'NOT_IN_ROOM', 'Je zit niet in een kamer.');
+    const { room, member } = session;
+    if (room.hostToken !== member.token) {
+      const host = room.members.find((m) => m.token === room.hostToken);
+      return this.error(conn, 'NOT_HOST', `Alleen ${host?.name ?? 'de host'} kan het spel voor iedereen stoppen.`);
+    }
+    const message = `${member.name} heeft het spel in kamer ${room.code} gestopt.`;
+    this.sessions.delete(conn);
+    for (const m of room.members) {
+      if (m === member || m.bot) continue;
+      if (m.conn) {
+        this.sessions.delete(m.conn);
+        m.conn.send({ type: 'error', code: 'ROOM_CLOSED', message });
+      } else if (m.push && this.opts.notify) {
+        // Wie niet online is, hoort het via een seintje (als dat aan staat).
+        void this.opts.notify(m.push, { title: `Eiland · kamer ${room.code}`, body: message, url: '/', tag: `eiland-${room.code}` }).catch(() => {});
+      }
+    }
+    for (const c of room.spectators.keys()) {
+      this.sessions.delete(c);
+      c.send({ type: 'error', code: 'ROOM_CLOSED', message });
+    }
+    room.spectators.clear();
+    this.deleteRoom(room);
+    this.opts.log(`kamer ${room.code} gestopt door de host`);
   }
 
   private start(conn: Connection) {

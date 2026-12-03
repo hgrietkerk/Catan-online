@@ -10,6 +10,7 @@ import {
 } from '@catan-online/protocol';
 import { useEffect, useState } from 'react';
 import { loadName, saveName } from '../online/session';
+import { GuideButton } from './Guide';
 import { StartBackdrop } from './StartBackdrop';
 
 type Loaded = { kind: 'loading' } | { kind: 'found'; preview: RoomPreview } | { kind: 'missing' } | { kind: 'error' };
@@ -177,6 +178,21 @@ export function InviteScreen({ code, onJoin, onHome }: Props) {
           </form>
         )}
 
+        <GuideButton
+          className="text-button"
+          context={
+            preview
+              ? {
+                  turnSeconds: preview.settings.turnSeconds,
+                  victoryPoints: preview.settings.victoryPoints,
+                  discardLimit: preview.settings.discardLimit,
+                  friendlyRobber: preview.settings.friendlyRobber,
+                }
+              : undefined
+          }
+        >
+          📖 Nog nooit gespeeld? Zo werkt Eiland
+        </GuideButton>
         <button type="button" className="text-button" onClick={onHome}>
           {loaded.kind === 'missing' || preview?.status === 'finished' || full ? 'Naar het beginscherm' : 'Liever zelf een kamer maken'}
         </button>

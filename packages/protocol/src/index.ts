@@ -157,6 +157,8 @@ export type ClientMessage =
   | { type: 'join'; code: string; name: string }
   | { type: 'resume'; code: string; token: string }
   | { type: 'leave' }
+  /** Het spel voor iedereen stoppen en de kamer opheffen (alleen de host). */
+  | { type: 'end' }
   | { type: 'start' }
   | { type: 'action'; seq: number; action: Action }
   | { type: 'chat'; text: string }
@@ -349,6 +351,8 @@ export type ServerErrorCode =
   | 'SERVER_FULL'
   | 'INVALID_SETTINGS'
   | 'REMOVED'
+  /** Het spel is gestopt en de kamer bestaat niet meer. */
+  | 'ROOM_CLOSED'
   | 'TOO_SOON';
 
 export type ServerMessage =
@@ -463,6 +467,7 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return code && token ? { type: 'resume', code, token } : null;
     }
     case 'leave':
+    case 'end':
     case 'start':
     case 'addBot':
     case 'back':

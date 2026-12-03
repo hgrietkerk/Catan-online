@@ -3099,3 +3099,148 @@ a.button.whatsapp {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+/* Verlaten: even weg of het spel stoppen. */
+.leave-dialog {
+  width: min(28rem, 100%);
+}
+
+.leave-dialog h2 {
+  margin: 0;
+}
+
+button.danger {
+  background: var(--danger-text);
+  border-color: var(--danger-text);
+  color: #fff;
+  font-weight: 600;
+}
+
+@media (prefers-color-scheme: dark) {
+  button.danger {
+    background: #b3261e;
+    border-color: #b3261e;
+  }
+}
+
+/* Uitleg: zo werkt Eiland (knop op het beginscherm, in de lobby en in het spel). */
+.start-intro,
+.lobby-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.lobby-head h1 {
+  margin: 0;
+}
+
+.guide-open {
+  min-height: 0;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.9rem;
+}
+
+@media (max-width: 600px) {
+  .guide-label {
+    display: none;
+  }
+}
+
+.dialog.guide {
+  width: min(40rem, 100%);
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  outline: none;
+}
+
+.guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 1rem 1.4rem 0.4rem;
+}
+
+.guide-head h2 {
+  margin: 0;
+}
+
+.guide-close {
+  min-height: 0;
+  width: 2.4rem;
+  height: 2.4rem;
+  padding: 0;
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.guide-tabs {
+  flex-wrap: wrap;
+  padding: 0 1.4rem;
+}
+
+.guide-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.4rem 1.4rem 1.4rem;
+  line-height: 1.5;
+}
+
+.guide-body:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.guide-body h3 {
+  margin: 1.2rem 0 0.4rem;
+  font-size: 1rem;
+}
+
+.guide-body p {
+  margin: 0.4rem 0;
+}
+
+.guide-body ul,
+.guide-body ol {
+  margin: 0.3rem 0;
+  padding-left: 1.3rem;
+}
+
+.guide-body li + li {
+  margin-top: 0.3rem;
+}
+
+.guide-body .hint {
+  margin-top: 0.8rem;
+}
+
+.guide-lead {
+  font-size: 1.02rem;
+}
+
+.guide-costs {
+  list-style: none;
+  padding-left: 0 !important;
+}
+
+.guide-costs li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.2rem 0.8rem;
+  padding: 0.35rem 0.6rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.guide-costs li + li {
+  margin-top: 0.35rem;
+}

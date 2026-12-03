@@ -1,4 +1,5 @@
 import { graphForBoard, type Action, type PlayerId, type PlayerView } from '@catan-online/engine';
+import { isAsyncGame } from '@catan-online/protocol';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { GameEvent } from '@catan-online/engine';
 import { describeEvent, PLAYER_COLORS } from '../game/labels';
@@ -12,6 +13,7 @@ import { ActionPanel, type BuildMode, type Responder } from './ActionPanel';
 import { Board, type Highlights } from './Board';
 import { DiceStats } from './DiceStats';
 import { DiceTray } from './DiceTray';
+import { GuideButton } from './Guide';
 import { describeRules } from './HouseRules';
 import { InfoTabs } from './InfoTabs';
 import { MobileBar } from './MobileBar';
@@ -174,6 +176,18 @@ export function GameTable(props: GameTableProps) {
         <span className="muted">{props.subtitle}</span>
         {describeRules(view.config) && <span className="badge muted-badge">{describeRules(view.config)}</span>}
         <div className="spacer" />
+        <GuideButton
+          className="guide-toggle"
+          topic={props.online && isAsyncGame({ turnSeconds: props.turnSeconds ?? null }) ? 'async' : 'rules'}
+          context={{
+            turnSeconds: props.online ? (props.turnSeconds ?? null) : undefined,
+            victoryPoints: view.config.victoryPointsToWin,
+            discardLimit: view.config.discardLimit,
+            friendlyRobber: view.config.friendlyRobber,
+          }}
+        >
+          <span aria-hidden>📖</span> <span className="guide-label">Uitleg</span>
+        </GuideButton>
         <button
           type="button"
           className="sound-toggle"
