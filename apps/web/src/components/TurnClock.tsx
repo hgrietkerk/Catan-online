@@ -17,18 +17,51 @@ export function expiryHint(kind: TimerKind = 'turn'): string {
   }
 }
 
-/** Bij afleggen of een ruilvoorstel: de beurtklok van wie aan de beurt is staat stil. */
-export function pausedText(timer: LocalTimer, names: string[], me: PlayerId | null): string | null {
+/**
+ * Toont de beurtbalk de stilstaande beurtklok van `actor` in plaats van de termijn die nu loopt? Zo is het als
+ * de beurtbalk over de speler aan de beurt gaat terwijl die op de anderen wacht (ruilvoorstel, afleggen), en jij
+ * zelf niets hoeft te doen. Moet jij antwoorden of afleggen, dan houdt de balk jouw termijn.
+ */
+export function showsPausedClock(timer: LocalTimer, actor: PlayerId | null | undefined, me: PlayerId | null): boolean {
+  if (!timer.paused || actor === null || actor === undefined || timer.paused.player !== actor) return false;
+  return !timer.waitingFor.includes(actor) && !(me !== null && timer.waitingFor.includes(me));
+}
+
+/**
+ * Bij afleggen of een ruilvoorstel: de beurtklok van wie aan de beurt is staat stil. Staat die klok al in de
+ * beurtbalk (`clock`), dan zegt de tekst in plaats van de resterende tijd hoe lang de anderen nog hebben.
+ */
+export function pausedText(
+  timer: LocalTimer,
+  names: string[],
+  me: PlayerId | null,
+  clock?: { total: number; now: number },
+): string | null {
   if (!timer.paused) return null;
   const { player, left } = timer.paused;
   const whose = player === me ? 'Jouw beurtklok' : `De beurtklok van ${names[player] ?? 'de speler aan de beurt'}`;
-  const until =
-    timer.kind === 'discard'
-      ? 'tot iedereen heeft afgelegd'
-      : player === me
-        ? 'tot er op je ruilvoorstel is geantwoord'
-        : 'tot er op het ruilvoorstel is geantwoord';
-  return `⏸ ${whose} staat stil (nog ${formatLeft(Math.ceil(left / 1000))}) ${until}.`;
+  const discard = timer.kind === 'discard';
+  const until = discard
+    ? 'tot iedereen heeft afgelegd'
+    : player === me
+      ? 'tot er op je ruilvoorstel is geantwoord'
+      : 'tot er op het ruilvoorstel is geantwoord';
+  if (!clock) return `⏸ ${whose} staat stil (nog ${formatLeft(Math.ceil(left / 1000))}) ${until}.`;
+  // De termijn van de anderen: op je gemak tot een tijdstip, anders hoeveel tijd er nog is.
+  const async = clock.total >= ASYNC_TURN_SECONDS;
+  const rest = formatLeft(countdown(timer, clock.total, me, clock.now).left);
+  const them = discard
+    ? async
+      ? `Afleggen kan tot ${formatUntil(timer.deadline)}.`
+      : `Nog ${rest} om af te leggen.`
+    : player === me
+      ? async
+        ? `De anderen kunnen antwoorden tot ${formatUntil(timer.deadline)}.`
+        : `De anderen hebben nog ${rest} om te antwoorden.`
+      : async
+        ? `Antwoorden kan tot ${formatUntil(timer.deadline)}.`
+        : `Nog ${rest} om te antwoorden.`;
+  return `⏸ ${whose} staat stil ${until}. ${them}`;
 }
 
 /** "1:45" bij minuten, "23 u 59 m" bij uren (op je gemak). */
@@ -87,11 +120,32 @@ interface Props {
   me: PlayerId | null;
   /** Ingestelde tijd per beurt in seconden. */
   total: number;
+  /** Over wie de beurtbalk gaat. */
+  actor?: PlayerId | null;
 }
 
-/** De klok in de beurtbalk: tijd rechts en een balkje onderin. */
-export function TurnClock({ timer, me, total }: Props) {
+/**
+ * De klok in de beurtbalk: tijd rechts en een balkje onderin. Wacht de speler aan de beurt op de anderen, dan
+ * staat hier diens stilstaande beurtklok (⏸, "staat stil") en niet de termijn van de anderen.
+ */
+export function TurnClock({ timer, me, total, actor }: Props) {
   const now = useNow();
+  if (showsPausedClock(timer, actor, me)) {
+    const left = timer.paused!.left;
+    const time = formatLeft(Math.ceil(left / 1000));
+    return (
+      <>
+        <span className="tb-clock paused" role="timer" aria-label={`Beurtklok staat stil, nog ${time}`}>
+          <span className="tb-time">
+            <span aria-hidden>⏸ </span>
+            {time}
+          </span>
+          <span className="tb-until">staat stil</span>
+        </span>
+        <span className="tb-bar paused" style={{ width: `${Math.min(1, left / (total * 1000)) * 100}%` }} aria-hidden />
+      </>
+    );
+  }
   const c = countdown(timer, total, me, now);
   return (
     <>
@@ -105,10 +159,10 @@ export function TurnClock({ timer, me, total }: Props) {
 }
 
 /** Onder de beurtbalk: een stilstaande beurtklok, en (als je bijna geen tijd meer hebt) wat er dan gebeurt. */
-export function ClockNotes({ timer, me, total, names }: Props & { names: string[] }) {
+export function ClockNotes({ timer, me, total, names, actor }: Props & { names: string[] }) {
   const now = useNow(1000);
   const c = countdown(timer, total, me, now);
-  const paused = pausedText(timer, names, me);
+  const paused = pausedText(timer, names, me, showsPausedClock(timer, actor, me) ? { total, now } : undefined);
   if (!paused && !(c.mine && c.urgent)) return null;
   return (
     <p className="clock-notes">

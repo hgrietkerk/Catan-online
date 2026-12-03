@@ -1566,6 +1566,16 @@ details.group summary h3 {
   color: var(--red);
 }
 
+/* Stilstaande beurtklok (wacht op antwoord of afleggen): gedempt, de balk loopt niet. */
+.tb-clock.paused .tb-time {
+  color: var(--text-mid);
+}
+
+.tb-bar.paused {
+  opacity: 0.35;
+  transition: none;
+}
+
 .tb-bar {
   position: absolute;
   left: 0;
