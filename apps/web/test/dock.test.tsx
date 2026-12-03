@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { DiceTray } from '../src/components/DiceTray';
 import { PlayerDock } from '../src/components/PlayerDock';
+import { turnStatus } from '../src/game/turnStatus';
 
 const names = ['Anna', 'Bram', 'Cem'];
 
@@ -23,16 +24,21 @@ function mainPhase(): GameState {
   return s;
 }
 
-function dock(s: GameState, me: number) {
+function dock(s: GameState, me: number, playerNames = names) {
+  const view = viewFor(s, me);
+  const legal = legalActions(s, me);
   return renderToStaticMarkup(
     <PlayerDock
-      view={viewFor(s, me)}
+      view={view}
       me={me}
-      names={names}
-      legal={legalActions(s, me)}
+      names={playerNames}
+      legal={legal}
       mode={null}
       setMode={() => {}}
       dispatch={() => true}
+      status={turnStatus(view, me, legal, null, playerNames)}
+      onTrade={null}
+      onPickDev={() => {}}
     />,
   );
 }
@@ -49,6 +55,10 @@ describe('PlayerDock', () => {
     expect(html).toContain('Hand: 7 grondstofkaarten');
   });
 
+  it('laat zien hoeveel punten je hebt van hoeveel', () => {
+    expect(dock(mainPhase(), 0)).toMatch(/\d+ van 10 punten/);
+  });
+
   it('toont hoeveel wegen, dorpen en steden je nog hebt', () => {
     const html = dock(mainPhase(), 0);
     expect(html).toContain('nog 9 over');
@@ -62,11 +72,14 @@ describe('PlayerDock', () => {
     const mine = dock(s, 0);
     // Wol + graan + erts: ontwikkelingskaart kopen mag.
     expect(mine).toMatch(/<button type="button" class="build-btn" aria-label="Ontwikkelingskaart kopen/);
-    expect(mine).toMatch(/<button type="button" class="primary dock-end">/);
+    expect(mine).toMatch(/<button type="button" class="primary dock-main">Beurt beëindigen<\/button>/);
+    // Een ridder van een eerdere beurt kun je spelen; de nieuwe monopolie nog niet.
+    expect(mine).toMatch(/<button type="button" class="card card-dev playable"[^>]*aria-label="2× Ridder/);
     s.players[1]!.hand = { wood: 0, brick: 0, wool: 1, grain: 1, ore: 1 };
     const other = dock(s, 1);
     expect(other).toMatch(/<button type="button" class="build-btn" disabled="" aria-label="Ontwikkelingskaart kopen/);
-    expect(other).toMatch(/<button type="button" class="primary dock-end" disabled="">/);
+    expect(other).not.toContain('dock-main');
+    expect(other).toContain('<span class="dock-waiting">Wachten op Anna…</span>');
   });
 
   it('meldt een lege hand', () => {
@@ -81,16 +94,13 @@ describe('PlayerDock in de bouwronde (5–6 spelers)', () => {
     const s = createGame({ playerCount: 5, seed: 'bouw' });
     Object.assign(s, { phase: 'specialBuild', turn: 4, currentPlayer: 0, hasRolled: true, buildQueue: [2, 3] });
     s.players[2]!.hand = { wood: 0, brick: 0, wool: 1, grain: 1, ore: 1 };
-    const builder = renderToStaticMarkup(
-      <PlayerDock view={viewFor(s, 2)} me={2} names={['A', 'B', 'C', 'D', 'E']} legal={legalActions(s, 2)} mode={null} setMode={() => {}} dispatch={() => true} />,
-    );
+    const five = ['A', 'B', 'C', 'D', 'E'];
+    const builder = dock(s, 2, five);
     expect(builder).toMatch(/<button type="button" class="build-btn" aria-label="Ontwikkelingskaart kopen/);
     expect(builder).toContain('Klaar met bouwen');
-    expect(builder).toMatch(/<button type="button" class="primary dock-end">/);
-    const waiting = renderToStaticMarkup(
-      <PlayerDock view={viewFor(s, 3)} me={3} names={['A', 'B', 'C', 'D', 'E']} legal={legalActions(s, 3)} mode={null} setMode={() => {}} dispatch={() => true} />,
-    );
-    expect(waiting).toMatch(/<button type="button" class="primary dock-end" disabled="">Beurt beëindigen/);
+    expect(builder).toMatch(/<button type="button" class="primary dock-main">Klaar met bouwen<\/button>/);
+    const waiting = dock(s, 3, five);
+    expect(waiting).toContain('<span class="dock-waiting">Wachten op C…</span>');
   });
 });
 

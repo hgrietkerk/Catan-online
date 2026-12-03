@@ -53,13 +53,15 @@ export function HotseatScreen({ initial, onExit }: Props) {
       dispatch={dispatch}
       responders={responders}
       subtitle={state.turn === 0 ? 'Opbouwronde' : `Beurt ${state.turn}`}
+      info="Aan één scherm: geef het apparaat door aan wie aan zet is."
       headerActions={
         <>
-          <label className="small">
+          <label className="bar-check">
             <input type="checkbox" checked={privacy} onChange={(e) => setPrivacy(e.target.checked)} /> Handen afschermen
           </label>
           <button
             type="button"
+            className="bar-button"
             onClick={() => {
               if (state.phase === 'gameOver' || confirm('Dit spel stoppen en een nieuw spel beginnen?')) onExit();
             }}
@@ -91,9 +93,13 @@ export function HotseatScreen({ initial, onExit }: Props) {
         )
       }
       gameOverActions={
-        <button type="button" className="primary" onClick={onExit}>
-          Nieuw spel
-        </button>
+        <div className="rematch">
+          <div className="button-row">
+            <button type="button" className="primary big" onClick={onExit}>
+              Nieuw spel
+            </button>
+          </div>
+        </div>
       }
     />
   );

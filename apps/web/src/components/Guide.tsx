@@ -207,7 +207,7 @@ function Rules({ context }: { context: GuideContext }) {
       <TimeRules turnSeconds={context.turnSeconds} />
 
       <p className="muted small">
-        De host kan in de lobby onder Huisregels het aantal punten, de grens voor afleggen en de vriendelijke rover aanpassen.
+        De host kiest in de wachtkamer het aantal punten, en onder Meer instellingen de grens voor afleggen en de vriendelijke rover.
       </p>
     </>
   );
@@ -271,8 +271,9 @@ function Online({ context }: { context: GuideContext }) {
       <h3>Samen aan tafel</h3>
       <ul>
         <li>
-          In de zijbalk zitten de chat en <strong>🎙️ Spraak en video</strong>. Met <strong>🪑 Rond het bord</strong> zet je de
-          anderen (en hun camera) rondom het bord.
+          Onder <strong>Spelers, chat en log</strong> zitten de chat en <strong>🎙️ Spraak en video</strong>. Met{' '}
+          <strong>Rond het bord</strong> zitten de anderen (en hun camera) rondom het bord, met <strong>Groot bord</strong>{' '}
+          krijgt het bord alle ruimte.
         </li>
         <li>
           Stuur een emoji-reactie, of geef iemand die lang nadenkt een seintje met <strong>👉 Por</strong>.
@@ -309,7 +310,7 @@ function Async({ context }: { context: GuideContext }) {
           hoeveel tijd je nog hebt.
         </li>
         <li>
-          In de zijbalk staat het seintjespaneel. Wacht het spel op iemand die offline is, dan verschijnt de knop{' '}
+          Onder <strong>Spelers, chat en log</strong> (tabblad Chat) staat het seintjespaneel. Wacht het spel op iemand die offline is, dan verschijnt de knop{' '}
           <strong>📲 Seintje aan … via WhatsApp</strong>.
         </li>
         <li>Wie weg is, staat op "offline", maar er neemt geen bot over: de plek wacht.</li>

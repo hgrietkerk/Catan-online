@@ -1,7 +1,8 @@
 import { applyAction, createGame, legalActions, viewFor, type Action, type GameState } from '@catan-online/engine';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { ActionPanel } from '../src/components/ActionPanel';
+import { ActionSheet } from '../src/components/ActionPanel';
+import { TradeDialog } from '../src/components/TradeDialog';
 import { describeEvent } from '../src/game/labels';
 
 const names = ['Anna', 'Bram', 'Cem'];
@@ -27,30 +28,65 @@ function withOffer(): GameState {
 
 const panel = (s: GameState, me: number, responders = [] as { player: number; canAccept: boolean }[]) =>
   renderToStaticMarkup(
-    <ActionPanel
+    <ActionSheet
       view={viewFor(s, me)}
       me={me}
       names={names}
       legal={legalActions(s, me)}
       dispatch={() => true}
-      mode={null}
-      setMode={() => {}}
       responders={responders}
-      online
+      devPick={null}
+      setDevPick={() => {}}
+      tradeOpen={false}
     />,
   );
 
-describe('tegenbod in het actiepaneel', () => {
+describe('tegenbod boven het dock', () => {
   it('de aanbieder ziet het tegenbod en kan akkoord gaan', () => {
     const html = panel(withOffer(), 0);
-    expect(html).toContain('tegenbod: geeft <strong>1 erts</strong>, wil <strong>2 hout</strong>');
-    expect(html).toMatch(/<button type="button" class="primary">Akkoord: ruil met Bram<\/button>/);
+    expect(html).toContain('Tegenbod: geeft <strong>1 erts</strong>, wil <strong>2 hout</strong>');
+    expect(html).toMatch(/<button type="button" class="confirm"[^>]*>Akkoord: ruil met Bram<\/button>/);
+    expect(html).toContain('Aanbod intrekken');
   });
 
   it('wie nog moet reageren kan ook een tegenbod doen', () => {
     const html = panel(withOffer(), 2, [{ player: 2, canAccept: false }]);
+    expect(html).toContain('Ruilvoorstel van Anna');
     expect(html).toContain('Tegenbod…');
-    expect(html).toContain('tegenbod: geeft');
+    expect(html).toContain('Tegenbod: geeft');
+  });
+
+  it('wie er niet bij betrokken is, ziet niets', () => {
+    const s = withOffer();
+    s.tradeOffer!.responses[2] = null;
+    expect(panel(s, 2)).toBe('');
+  });
+});
+
+describe('ruilvenster', () => {
+  const dialog = (s: GameState, me = 0) =>
+    renderToStaticMarkup(
+      <TradeDialog view={viewFor(s, me)} me={me} names={names} legal={legalActions(s, me)} dispatch={() => true} responders={[]} onClose={() => {}} />,
+    );
+
+  it('begint met spelers, met de bank als tweede keuze', () => {
+    const s = withOffer();
+    s.tradeOffer = null;
+    const html = dialog(s);
+    expect(html).toContain('<button type="button" aria-pressed="true">Met spelers</button>');
+    expect(html).toContain('Met de bank (4:1)');
+    expect(html).toContain('Jij geeft');
+    expect(html).toContain('Jij vraagt');
+    // Aanbieden kan pas als beide kanten iets bevatten.
+    expect(html).toMatch(/<button type="button" class="primary big" disabled="">Aanbieden<\/button>/);
+  });
+
+  it('toont na het aanbieden wie wat antwoordt', () => {
+    const html = dialog(withOffer());
+    expect(html).toContain('Jouw ruilvoorstel');
+    expect(html).toContain('doet een tegenbod');
+    expect(html).toContain('Aanbod intrekken');
+    expect(html).not.toContain('Met spelers');
   });
 
   it('het logboek beschrijft het tegenbod', () => {

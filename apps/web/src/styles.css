@@ -1,68 +1,76 @@
+/* ---------- Ontwerp: houten tafel, kartonnen panelen ---------- */
+
 :root {
-  --bg: #2f6aa6;
-  --bg-wave: rgb(255 255 255 / 0.09);
-  --on-bg: #ffffff;
-  --on-bg-muted: rgb(255 255 255 / 0.78);
-  --surface: #ffffff;
-  --surface-2: #f8f6f1;
-  --border: #ddd6c8;
-  --text: #1f2328;
-  --text-muted: #6b6f76;
-  --accent: #2f66d0;
-  --accent-text: #ffffff;
-  --danger-bg: #fde8e7;
+  /* Tafel en panelen */
+  --wood: radial-gradient(120% 90% at 50% 40%, #7a5231 0%, #5b3b22 55%, #3d2613 100%);
+  --wood-grain: repeating-linear-gradient(93deg, rgb(0 0 0 / 0.08) 0 2px, rgb(255 255 255 / 0.025) 2px 6px, transparent 6px 14px);
+  --wood-dark: #3d2613;
+  --surface: #fbf6e9;
+  --surface-2: #f5ecd7;
+  --seg: #efe2c4;
+  --border: #c9b98f;
+  --border-deep: #b8a577;
+  --divider: #ddd0b0;
+  --text: #2a2418;
+  --text-mid: #4a3d2c;
+  --text-muted: #6b5d49;
+  /* Knoppen en accenten */
+  --gold: #f2b705;
+  --gold-ink: #3d2c05;
+  --gold-deep: #a87a00;
+  --turn: #ffd23f;
+  --red: #b3261e;
+  --green: #1a7f4b;
+  --title: #ffd24a;
+  --title-shadow: #6b3407;
+  --on-wood: #fbf6e9;
+  --on-wood-muted: #e3d3b0;
+  --bar-dark: rgb(30 18 8 / 0.55);
+  --scrim: rgb(30 18 8 / 0.6);
+  /* Selectie (segmentknoppen, tabbladen) */
+  --accent: #2a2418;
+  --accent-text: #fbf6e9;
+  --danger-bg: #f7dcd8;
   --danger-text: #8c1d18;
+  /* Bord */
   --sea: #4f8fc0;
   --sea-edge: #3d7aa9;
   --token: #f5ecd7;
   --token-text: #2a2a2a;
   --token-red: #b3261e;
   --highlight: #ffffff;
-  /* Plekken waar je kunt bouwen. */
   --target: #ffd23f;
-  --bar: #2f66d0;
-  --expected: #1f2328;
-  --actor: var(--accent);
-  --radius: 10px;
+  --bar: #6b4524;
+  --expected: #2a2418;
+  --actor: #2a2418;
+  /* Vorm */
+  --radius: 12px;
+  --radius-panel: 18px;
+  --shadow-panel: 0 3px 0 var(--border-deep), 0 16px 34px rgb(0 0 0 / 0.4);
+  --serif: 'Young Serif', Georgia, 'Times New Roman', serif;
+  --sans: 'Outfit', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #13294a;
-    --bg-wave: rgb(255 255 255 / 0.06);
-    --on-bg: #e8eef7;
-    --on-bg-muted: rgb(232 238 247 / 0.7);
-    --surface: #1f2228;
-    --surface-2: #262a31;
-    --border: #3a3f48;
-    --text: #e8e6e3;
-    --text-muted: #9aa0a8;
-    --accent: #6b9bf2;
-    --accent-text: #0e1420;
-    --danger-bg: #4a1d1b;
-    --danger-text: #ffd9d6;
-    --sea: #23476a;
-    --sea-edge: #1b3955;
-    --bar: #6b9bf2;
-    --expected: #e8e6e3;
-    color-scheme: dark;
-  }
 }
 
 * {
   box-sizing: border-box;
 }
 
+html {
+  background: var(--wood-dark);
+}
+
 body {
   margin: 0;
   position: relative;
-  background-color: var(--bg);
-  background-image: radial-gradient(ellipse at 50% 35%, rgb(255 255 255 / 0.12), transparent 60%);
-  background-attachment: fixed;
   min-height: 100vh;
+  min-height: 100dvh;
+  background-color: var(--wood-dark);
+  background-image: var(--wood-grain), var(--wood);
+  background-attachment: fixed;
   color: var(--text);
-  font: 15px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font: 400 15px/1.45 var(--sans);
+  -webkit-font-smoothing: antialiased;
 }
 
 h1,
@@ -70,25 +78,36 @@ h2,
 h3 {
   margin: 0;
   line-height: 1.2;
+  font-family: var(--serif);
+  font-weight: 400;
 }
 
 h1 {
-  font-size: 1.35rem;
-  letter-spacing: 0.02em;
+  font-size: 1.6rem;
 }
 
 h2 {
-  font-size: 1.05rem;
+  font-size: 1.3rem;
   display: flex;
   align-items: center;
   gap: 0.4rem;
 }
 
 h3 {
-  font-size: 0.9rem;
+  font-family: var(--sans);
+  font-size: 0.95rem;
+  font-weight: 600;
   display: flex;
   align-items: center;
   gap: 0.4rem;
+}
+
+a {
+  color: #7a4a12;
+}
+
+a:hover {
+  color: var(--red);
 }
 
 button,
@@ -102,14 +121,17 @@ button,
 select {
   background: var(--surface-2);
   border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 0.4rem 0.7rem;
+  border-radius: var(--radius);
+  padding: 0.4rem 0.9rem;
   cursor: pointer;
-  min-height: 36px;
+  min-height: 44px;
+  font-weight: 500;
+  color: var(--text);
 }
 
-button:hover:not(:disabled) {
-  border-color: var(--accent);
+button:hover:not(:disabled),
+select:hover:not(:disabled) {
+  background: var(--seg);
 }
 
 button:disabled {
@@ -123,30 +145,70 @@ button[aria-pressed='true'] {
   border-color: var(--accent);
 }
 
-button.primary {
-  background: var(--accent);
-  color: var(--accent-text);
-  border-color: var(--accent);
+/* Hoofdknop: geel met een dikke onderrand, die bij het indrukken wegzakt. */
+button.primary,
+a.button.primary {
+  background: var(--gold);
+  color: var(--gold-ink);
+  border: 0;
   font-weight: 600;
+  box-shadow: 0 4px 0 var(--gold-deep);
+}
+
+button.primary:hover:not(:disabled) {
+  background: var(--gold);
+  filter: brightness(1.05);
+}
+
+button.primary:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--gold-deep);
+}
+
+button.primary[aria-pressed='true'] {
+  background: var(--green);
+  color: #fff;
+  box-shadow: 0 4px 0 #0f5532;
 }
 
 button.big {
-  padding: 0.7rem 1rem;
-  font-size: 1.05rem;
+  min-height: 56px;
+  padding: 0 1.4rem;
+  font-size: 1.2rem;
   width: 100%;
 }
 
 input[type='text'],
+input[type='number'],
 input:not([type]) {
-  background: var(--surface);
+  background: #fff;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 0.4rem 0.6rem;
+  border-radius: var(--radius);
+  padding: 0 0.9rem;
+  min-height: 44px;
+  color: var(--text);
+  outline: none;
+}
+
+input[type='text']:focus,
+input[type='number']:focus,
+input:not([type]):focus,
+select:focus {
+  box-shadow: 0 0 0 3px var(--turn);
+}
+
+input::placeholder {
+  color: #9a8c74;
 }
 
 :focus-visible {
-  outline: 3px solid var(--accent);
+  outline: 3px solid var(--text);
   outline-offset: 2px;
+}
+
+input:focus-visible,
+select:focus-visible {
+  outline: none;
 }
 
 .muted {
@@ -154,72 +216,170 @@ input:not([type]) {
 }
 
 .small {
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
-/* ---------- Layout ---------- */
+/* Bouwstenen uit het ontwerp */
 
-.topbar {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.6rem 1rem;
+.panel {
   background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  flex-wrap: wrap;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-panel);
 }
 
-.topbar .spacer {
+.wordmark {
+  margin: 0;
+  font: 400 clamp(72px, 14vw, 124px) / 0.95 var(--serif);
+  color: var(--title);
+  text-shadow: 0 4px 0 var(--title-shadow), 0 14px 24px rgb(0 0 0 / 0.4);
+  letter-spacing: 0;
+}
+
+.stamp {
+  display: inline-block;
+  background: var(--red);
+  color: #fff;
+  font: 600 12px/1 var(--sans);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  padding: 6px 12px;
+  border-radius: 4px;
+  transform: rotate(-2deg);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: 14px;
+  padding: 5px 11px;
+  border-radius: 999px;
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Segmentknoppen: één keuze uit een paar, in een ingezonken houder. */
+.seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 3px;
+  background: var(--seg);
+  border-radius: 11px;
+}
+
+.seg > button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.seg > button:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.45);
+}
+
+.seg > button[aria-pressed='true'],
+.seg > button[aria-checked='true'],
+.seg > button[aria-selected='true'] {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.seg.wide {
+  display: flex;
+}
+
+.seg.wide > button {
   flex: 1;
 }
 
-.layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 380px;
-  gap: 1rem;
-  padding: 1rem;
-  max-width: 1400px;
-  margin: 0 auto;
+/* Tekstlinks onder een paneel, op het hout. */
+.wood-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  font-size: 15px;
 }
 
-@media (max-width: 900px) {
-  .layout {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 0.5rem 16px;
+.wood-links button,
+.wood-links a {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--on-wood);
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.wood-links button:hover:not(:disabled),
+.wood-links a:hover {
+  background: none;
+  color: var(--turn);
+}
+
+.wood-links :focus-visible {
+  outline-color: var(--turn);
+}
+
+.divider-text {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.divider-text::before,
+.divider-text::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--divider);
+}
+
+/* Rondje met een initiaal in de kleur van de speler. */
+.avatar {
+  --player: #6b4524;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--player);
+  color: var(--player-ink, #fff);
+  font: 400 18px/1 var(--serif);
+}
+
+@keyframes eil-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
-.board-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  min-width: 0;
-}
 
-.side {
-  display: flex;
-  flex-direction: column;
-  gap: 0.8rem;
-  min-width: 0;
-}
 
-.side > section,
-.side > figure,
-.player-list,
-.pass-device {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 0.8rem;
-  margin: 0;
-}
-
-.actions {
-  border-left: 5px solid var(--actor) !important;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-}
+/* ---------- Algemeen ---------- */
 
 .group {
   display: flex;
@@ -410,28 +570,6 @@ details.group summary h3 {
   gap: 0.3rem;
 }
 
-.trade-row {
-  display: flex;
-  gap: 0.4rem;
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.responses {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-
-.targets label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.2rem;
-}
-
 /* ---------- Logboek ---------- */
 
 .log ol {
@@ -525,10 +663,22 @@ details.group summary h3 {
   width: 100%;
   height: auto;
   max-height: calc(100vh - 250px);
-  min-height: 280px;
+  min-height: 260px;
   display: block;
+  overflow: visible;
   user-select: none;
   touch-action: manipulation;
+}
+
+.sea {
+  fill: var(--sea);
+  stroke: var(--sea-edge);
+  stroke-width: 8;
+  stroke-linejoin: round;
+}
+
+.sea-shadow {
+  fill: rgb(0 0 0 / 0.35);
 }
 
 .hex-tile {
@@ -561,15 +711,15 @@ details.group summary h3 {
 .foam polygon {
   fill: #d7ecf7;
   stroke: #d7ecf7;
-  stroke-width: 34;
+  stroke-width: 30;
   stroke-linejoin: round;
-  opacity: 0.55;
+  opacity: 0.4;
 }
 
 .coast polygon {
   fill: #e9d7a6;
   stroke: #e9d7a6;
-  stroke-width: 20;
+  stroke-width: 13;
   stroke-linejoin: round;
 }
 
@@ -750,18 +900,18 @@ details.group summary h3 {
   pointer-events: none;
   transform-box: fill-box;
   transform-origin: center;
-  animation: target-glow 1.2s ease-in-out infinite;
+  animation: eil-pulse 1.1s ease-in-out infinite;
 }
 
-@keyframes target-glow {
+@keyframes eil-pulse {
   0%,
   100% {
-    transform: scale(0.75);
-    opacity: 0.7;
+    transform: scale(1);
+    opacity: 0.9;
   }
   50% {
     transform: scale(1.4);
-    opacity: 0.15;
+    opacity: 0.4;
   }
 }
 
@@ -786,23 +936,17 @@ details.group summary h3 {
 
 /* ---------- Dialogen ---------- */
 
-.start {
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  padding: 16px;
-}
-
 .dialog {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 1.4rem;
-  width: min(440px, 100%);
+  border-radius: var(--radius-panel);
+  padding: 22px;
+  width: min(460px, 100%);
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  box-shadow: 0 12px 40px #0003;
+  gap: 14px;
+  box-shadow: 0 3px 0 var(--border-deep), 0 20px 50px rgb(0 0 0 / 0.5);
+  animation: eil-in 0.25s both;
 }
 
 .dialog form {
@@ -813,10 +957,6 @@ details.group summary h3 {
 
 .dialog p {
   margin: 0;
-}
-
-.radio {
-  margin-right: 1rem;
 }
 
 .name-input {
@@ -832,16 +972,11 @@ details.group summary h3 {
 .overlay {
   position: fixed;
   inset: 0;
-  background: #0008;
+  background: var(--scrim);
   display: grid;
   place-items: center;
   padding: 16px;
   z-index: 10;
-}
-
-.ranking {
-  margin: 0;
-  padding-left: 1.2rem;
 }
 
 .pass-device {
@@ -876,59 +1011,6 @@ details.group summary h3 {
 .tabs button[aria-selected='true'] {
   color: var(--text);
   border-bottom-color: var(--accent);
-}
-
-.tab-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  font-size: 0.9rem;
-}
-
-.code,
-.code-input {
-  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  letter-spacing: 0.12em;
-}
-
-.code-input {
-  text-transform: uppercase;
-  font-size: 1.2rem;
-}
-
-.dialog.lobby {
-  width: min(520px, 100%);
-}
-
-.invite {
-  display: flex;
-  gap: 0.4rem;
-}
-
-.invite input {
-  flex: 1;
-  min-width: 0;
-}
-
-.lobby-players {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-
-.lobby-players li {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
 }
 
 .offline {
@@ -968,68 +1050,13 @@ details.group summary h3 {
   min-width: 0;
 }
 
-.dialog .chat {
-  border-top: 1px solid var(--border);
-  padding-top: 0.8rem;
-}
+
 
 .player-dot.neutral {
   background: var(--text-muted);
 }
 
 /* ---------- Fase 4: klok, bots ---------- */
-
-.turn-clock {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 0.6rem 0.8rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-
-.turn-clock.mine {
-  border-color: var(--actor);
-}
-
-.turn-clock p {
-  margin: 0;
-}
-
-.turn-clock-row {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
-
-.turn-clock-time {
-  font-variant-numeric: tabular-nums;
-  font-size: 1.1rem;
-}
-
-.turn-clock.urgent .turn-clock-time {
-  color: var(--danger-text);
-}
-
-.turn-clock-bar {
-  height: 4px;
-  background: var(--surface-2);
-  border-radius: 999px;
-  overflow: hidden;
-}
-
-.turn-clock-bar > div {
-  height: 100%;
-  background: var(--actor);
-  border-radius: 999px;
-  transition: width 0.25s linear;
-}
-
-.turn-clock.urgent .turn-clock-bar > div {
-  background: var(--danger-text);
-}
 
 .badge.muted-badge {
   background: var(--surface-2);
@@ -1139,34 +1166,115 @@ details.group summary h3 {
 
 /* ---------- Fase 5: animaties ---------- */
 
-.building {
+/* Net gebouwd: een dorp of stad valt op zijn plek, een weg tekent zichzelf. */
+.building.drop > :not(.ripple) {
   transform-box: fill-box;
-  transform-origin: center bottom;
-  animation: pop 0.4s cubic-bezier(0.3, 1.5, 0.6, 1) both;
+  transform-origin: 50% 100%;
+  animation: eil-drop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
 }
 
-.road {
+.ripple {
+  fill: none;
+  stroke: #fff6c8;
+  stroke-width: 3;
+  pointer-events: none;
   transform-box: fill-box;
   transform-origin: center;
-  animation: pop 0.3s ease-out both;
+  animation: eil-ripple 0.8s 0.3s ease-out both;
+}
+
+.road.draw line {
+  stroke-dasharray: 60;
+  animation: eil-road 0.5s ease-out both;
+}
+
+/* Na een worp: tegels met het getal lichten op; je oogst vliegt naar je hand. */
+.hex-flash {
+  fill: #fff;
+  pointer-events: none;
+  animation: eil-flash 1.2s ease-out both;
+}
+
+.fly-card {
+  pointer-events: none;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eil-fly 1.1s cubic-bezier(0.5, 0, 0.3, 1) both;
+}
+
+.fly-face {
+  fill: var(--card);
+  stroke: #fbf6e9;
+  stroke-width: 2;
+}
+
+@keyframes eil-drop {
+  0% {
+    transform: translateY(-40px) scale(1.5);
+    opacity: 0;
+  }
+  45% {
+    transform: translateY(0) scale(1.15, 0.8);
+    opacity: 1;
+  }
+  70% {
+    transform: translateY(-6px) scale(0.95, 1.08);
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes eil-ripple {
+  0% {
+    transform: scale(0.5);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+@keyframes eil-road {
+  from {
+    stroke-dashoffset: 60;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes eil-flash {
+  0% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes eil-fly {
+  0% {
+    transform: translate(0, 0) scale(1.4);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--tx), var(--ty)) scale(0.8);
+    opacity: 0;
+  }
 }
 
 .robber {
   pointer-events: none;
   transition: transform 0.7s cubic-bezier(0.45, 1.4, 0.55, 1);
-}
-
-.gain-float {
-  font-size: 22px;
-  text-anchor: middle;
-  pointer-events: none;
-  opacity: 0;
-  animation: float-up 1.8s ease-out forwards;
-}
-
-.sound-toggle {
-  min-width: 40px;
-  padding: 0.3rem 0.5rem;
 }
 
 @keyframes pop {
@@ -1195,70 +1303,27 @@ details.group summary h3 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .building,
-  .road,
+  .building.drop > *,
+  .road.draw line,
   .die-wrap,
   .dice-tray.can-roll,
-  .dice-cta {
+  .dice-cta,
+  .hex-flash {
     animation: none;
+  }
+  .ripple,
+  .fly-card {
+    display: none;
+  }
+  .hex-flash {
+    opacity: 0;
   }
   .robber {
     transition: none;
   }
-  .gain-float {
-    display: none;
-  }
 }
 
-/* ---------- Fase 5: mobiel en huisregels ---------- */
-
-.mobile-bar {
-  display: none;
-}
-
-@media (max-width: 900px) {
-  .mobile-bar {
-    display: flex;
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 5;
-    gap: 0.6rem;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0.5rem 16px calc(0.5rem + env(safe-area-inset-bottom));
-    background: var(--surface);
-    border-top: 1px solid var(--border);
-    box-shadow: 0 -6px 20px #0002;
-  }
-
-  .mobile-bar-status {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    min-width: 0;
-    font-size: 0.9rem;
-  }
-
-  .mobile-bar-status span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .mobile-bar button {
-    flex: none;
-  }
-
-  .game {
-    padding-bottom: 72px;
-  }
-
-  .actions {
-    scroll-margin-top: 8px;
-  }
-}
+/* ---------- Huisregels ---------- */
 
 .rules-fields {
   display: flex;
@@ -1286,313 +1351,576 @@ details.group summary h3 {
   padding-left: 1.1rem;
 }
 
-/* ---------- Spelersbalk onder het bord ---------- */
+/* ---------- Spelscherm ---------- */
+
+/* Precies één scherm hoog: kopbalk, beurtbalk, bord en dock. Alleen de kolom scrolt als het niet past. */
+.game {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 560px;
+}
+
+/* Kopbalk */
+.gamebar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 7px 14px;
+  background: var(--bar-dark);
+  color: var(--on-wood);
+}
+
+.gamebar .wordmark {
+  font-size: 24px;
+  line-height: 1;
+  text-shadow: none;
+}
+
+.room-pill {
+  font-size: 13px;
+  color: var(--on-wood-muted);
+  border: 1px solid rgb(251 246 233 / 0.3);
+  border-radius: 999px;
+  padding: 3px 10px;
+  white-space: nowrap;
+}
+
+.room-pill strong {
+  letter-spacing: 0.1em;
+  color: var(--on-wood);
+}
+
+.gamebar-actions {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.bar-button {
+  position: relative;
+  min-height: 42px;
+  padding: 0 14px;
+  border: 1px solid rgb(251 246 233 / 0.35);
+  border-radius: 11px;
+  background: transparent;
+  color: var(--on-wood);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.bar-button:hover:not(:disabled) {
+  background: rgb(251 246 233 / 0.12);
+}
+
+.bar-button[aria-expanded='true'],
+.bar-button[aria-expanded='true']:hover:not(:disabled) {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.bar-button.icon {
+  width: 42px;
+  padding: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.bar-button.icon[aria-pressed='true'] {
+  background: transparent;
+  color: var(--on-wood);
+  border-color: rgb(251 246 233 / 0.35);
+}
+
+.gamebar :focus-visible {
+  outline-color: var(--turn);
+}
+
+.bar-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.seg.dark {
+  background: rgb(0 0 0 / 0.35);
+}
+
+.seg.dark > button {
+  color: var(--on-wood);
+}
+
+.seg.dark > button:hover:not(:disabled) {
+  background: rgb(251 246 233 / 0.12);
+}
+
+.seg.dark > button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.count-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--red);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  vertical-align: 1px;
+}
+
+/* Bord links, zijlade rechts. */
+.game-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  position: relative;
+}
+
+.game-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden auto;
+}
+
+/* Beurtbalk: één pil in de kleur van wie aan zet is. */
+.turn-row {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 14px;
+  padding: 10px 14px 4px;
+}
+
+.turnbar {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  padding: 6px 16px 9px 7px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 3px solid var(--player);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.35);
+  transition: background-color 0.3s, border-color 0.3s;
+}
+
+.turnbar.mine {
+  background: var(--turn);
+}
+
+.tb-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.15;
+}
+
+.tb-title {
+  font: 400 18px/1.15 var(--serif);
+}
+
+.tb-detail {
+  font-size: 13px;
+  color: var(--text-mid);
+}
+
+.tb-clock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin-left: 6px;
+  line-height: 1.1;
+}
+
+.tb-time {
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.tb-until {
+  font-size: 11px;
+  color: var(--text-mid);
+}
+
+.tb-clock.urgent .tb-time {
+  color: var(--red);
+}
+
+.tb-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 4px;
+  background: var(--text);
+  transition: width 0.25s linear;
+}
+
+.tb-action {
+  display: none;
+}
+
+.seat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 5px;
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 14px;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
+  transition: box-shadow 0.3s;
+}
+
+.seat-pill strong {
+  font-weight: 600;
+}
+
+.seat-pill.active {
+  box-shadow: 0 0 0 4px var(--turn), 0 2px 6px rgb(0 0 0 / 0.3);
+}
+
+.seat-cards {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--text-muted);
+}
+
+.seat-cards i {
+  width: 9px;
+  height: 12px;
+  border-radius: 2px;
+  border: 1.5px solid currentColor;
+}
+
+/* Meldingen onder de beurtbalk */
+.notices {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 14px 0;
+}
+
+.notices:empty {
+  display: none;
+}
+
+.notices > * {
+  width: 100%;
+  max-width: 640px;
+  margin: 0;
+}
+
+.clock-notes {
+  padding: 5px 12px;
+  border-radius: 10px;
+  background: rgb(251 246 233 / 0.92);
+  color: var(--text-mid);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* Bordgebied: het bord in het midden, de anderen eromheen. */
+.arena {
+  flex: 1 0 auto;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(260px, 1fr);
+  grid-template-areas: 'board';
+  gap: 8px 12px;
+  padding: 6px 14px 8px;
+}
+
+.arena.around {
+  grid-template-columns: minmax(0, 190px) minmax(0, 1fr) minmax(0, 190px);
+  grid-template-areas: 'left board right';
+}
+
+.arena.around.has-top {
+  grid-template-rows: auto minmax(260px, 1fr);
+  grid-template-areas:
+    '. top .'
+    'left board right';
+}
+
+/* Twee spelers: alleen iemand tegenover je. */
+.arena.around[data-seats='1'] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'top'
+    'board';
+}
+
+.seats-top {
+  grid-area: top;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  min-width: 0;
+}
 
 .board-stage {
+  grid-area: board;
   position: relative;
+  min-width: 0;
+  min-height: 260px;
+}
+
+.board-stage > .board {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
 .board-hint {
   position: absolute;
-  top: 8px;
   left: 50%;
+  bottom: 6px;
+  z-index: 4;
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.3rem 0.35rem 0.3rem 0.9rem;
-  background: var(--surface);
+  gap: 10px;
+  padding: 5px 6px 5px 16px;
   border-radius: 999px;
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
-  font-size: 0.9rem;
+  background: var(--turn);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 500;
   white-space: nowrap;
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.4);
+  animation: eil-in 0.25s both;
 }
 
 .board-hint button {
-  min-height: 0;
-  padding: 0.15rem 0.65rem;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
   border-radius: 999px;
-  font-size: 0.85rem;
+  background: var(--text);
+  color: var(--surface);
+  font-size: 14px;
 }
 
-.dock {
-  --player: var(--accent);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.6rem 0.9rem;
-  padding: 0.55rem 0.7rem;
+.board-hint button:hover:not(:disabled) {
+  background: #000;
+}
+
+/* Beurtwissel: banner midden op het bord. */
+.turn-banner {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  z-index: 5;
+  pointer-events: none;
+  padding: 12px 26px;
+  border: 4px solid var(--player);
+  border-radius: 18px;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
-}
-
-.dock-me {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.15rem;
-  width: 4.2rem;
-  flex: none;
-}
-
-.dock-avatar {
-  display: grid;
-  place-items: center;
-  width: 2.6rem;
-  height: 2.6rem;
-  border-radius: 50%;
-  background: var(--player);
-  color: #fff;
-  font-weight: 800;
-  font-size: 1.2rem;
-  border: 3px solid var(--surface);
-  box-shadow: 0 0 0 2px var(--player), 0 2px 6px rgb(0 0 0 / 0.3);
-  text-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
-}
-
-.dock-name {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  color: var(--text);
+  font: 400 clamp(22px, 4vw, 34px) / 1.2 var(--serif);
   white-space: nowrap;
-  font-size: 0.75rem;
-  color: var(--text-muted);
+  box-shadow: 0 14px 40px rgb(0 0 0 / 0.45);
+  animation: eil-banner 1.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
-.dock-hand {
-  /* Zo breed als de kaarten; past het niet, dan gaan de bouwknoppen naar een tweede rij. */
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  align-items: flex-end;
-  gap: 0.45rem;
-  overflow-x: auto;
-  padding: 6px 2px 4px;
-  min-height: 82px;
+.turn-banner.mine {
+  background: var(--turn);
 }
 
-.dock-empty {
-  margin: auto 0;
-  color: var(--text-muted);
-  font-size: 0.9rem;
+@keyframes eil-banner {
+  0% {
+    transform: translate(-50%, -50%) scale(0.6);
+    opacity: 0;
+  }
+  16% {
+    transform: translate(-50%, -50%) scale(1.05);
+    opacity: 1;
+  }
+  26%,
+  78% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -80%) scale(0.96);
+    opacity: 0;
+  }
 }
 
-.dock-divider {
-  align-self: stretch;
-  width: 1px;
-  margin: 4px 0.15rem;
-  background: var(--border);
-  flex: none;
+/* Plekken aan tafel: een videobeeld (of rondje) met een naamstrook. */
+video.mirror {
+  transform: scaleX(-1);
 }
 
-/* Kaarten: een stapeltje per soort, met het aantal in de hoek. */
-.card {
-  --card: #8a8f98;
-  --card-ink: #ffffff;
+.seat {
   position: relative;
-  flex: none;
-  width: 52px;
-  height: 72px;
-  margin-left: calc(var(--layers, 0) * 4px);
+  place-self: center;
+  width: 100%;
+  max-width: 190px;
+  aspect-ratio: 16 / 10;
+  border-radius: 14px;
+  background: repeating-linear-gradient(135deg, #33241a 0 10px, #3c2b1f 10px 20px);
+  box-shadow: 0 0 0 3px var(--player), 0 8px 18px rgb(0 0 0 / 0.4);
 }
 
-.card-face,
-.card-layer {
+.seat-left {
+  grid-area: left;
+}
+
+.seat-right {
+  grid-area: right;
+}
+
+.seats-top > .seat {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.seat-media {
   position: absolute;
   inset: 0;
-  border-radius: 8px;
-  background: var(--card);
-  border: 2px solid rgb(255 255 255 / 0.85);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
-}
-
-.card-layer {
-  transform: translate(calc(var(--i) * -4px), calc(var(--i) * 2px));
-  filter: brightness(0.82);
-}
-
-.card-face {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  background-image: linear-gradient(160deg, rgb(255 255 255 / 0.28), transparent 55%);
-  background-color: var(--card);
-}
-
-.card-label {
-  font-size: 9.5px;
-  font-weight: 700;
-  line-height: 1;
-  color: var(--card-ink);
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-}
-
-.card-count {
-  position: absolute;
-  top: -7px;
-  right: -7px;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 5px;
   display: grid;
   place-items: center;
+  padding-bottom: 28px;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.seat-media video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.seat.active::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border-radius: 21px;
+  border: 4px solid var(--turn);
+  animation: eil-glow 1.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.seat.speaking {
+  box-shadow: 0 0 0 3px var(--player), 0 0 0 7px #2e9e5b, 0 8px 18px rgb(0 0 0 / 0.4);
+}
+
+.seat.away .seat-media {
+  opacity: 0.55;
+}
+
+@keyframes eil-glow {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.seat-turn {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  padding: 2px 8px;
   border-radius: 999px;
-  background: #1f2328;
-  color: #fff;
-  font-size: 0.75rem;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  box-shadow: 0 0 0 2px var(--surface);
-}
-
-.card-wood { --card: #2b6a3b; }
-.card-brick { --card: #bf6239; }
-.card-wool { --card: #7fb85c; --card-ink: #1d3512; }
-.card-grain { --card: #e1b944; --card-ink: #3d2c05; }
-.card-ore { --card: #7b818b; }
-.card-dev { --card: #5d4596; }
-.card-dev .card-label { font-size: 8.5px; }
-
-.card.fresh .card-face {
-  border-style: dashed;
-  opacity: 0.7;
-}
-
-.icon-svg {
-  display: block;
-  flex: none;
-  overflow: visible;
-}
-
-.icon-medallion {
-  fill: #fbf6e9;
-  stroke: rgb(0 0 0 / 0.18);
-  stroke-width: 0.8;
-}
-
-.icon-svg .board-icon {
-  filter: none;
-}
-
-/* Bouwknoppen met resterende stukken. */
-.dock-build {
-  display: flex;
-  gap: 0.4rem;
-  flex: none;
-}
-
-.build-btn {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  width: 4.4rem;
-  padding: 0.35rem 0.2rem 0.3rem;
-  border-radius: 10px;
-  background: var(--surface-2);
-  line-height: 1.1;
-}
-
-.build-btn[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--player) 18%, var(--surface));
+  background: var(--turn);
   color: var(--text);
-  border-color: var(--player);
-  box-shadow: 0 0 0 2px var(--player);
-}
-
-.build-icon {
-  position: relative;
-  display: grid;
-  place-items: center;
-  height: 30px;
-}
-
-.build-left {
-  position: absolute;
-  top: -6px;
-  right: -16px;
-  min-width: 19px;
-  height: 19px;
-  padding: 0 4px;
-  display: grid;
-  place-items: center;
-  border-radius: 999px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  font-size: 0.72rem;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
-.build-btn:disabled {
-  opacity: 0.6;
-}
-
-.build-label {
-  font-size: 0.8rem;
+  font-size: 12px;
   font-weight: 600;
 }
 
-.build-cost {
+.seat-flags {
+  position: absolute;
+  right: 6px;
+  top: 6px;
   display: flex;
-  gap: 1px;
-  height: 13px;
+  gap: 4px;
+  font-size: 12px;
 }
 
-.card-back.mini {
-  width: 13px;
-  height: 17px;
-  font-size: 0.6rem;
-  border-width: 1px;
-  border-radius: 3px;
+.seat-badge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgb(251 246 233 / 0.9);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 500;
 }
 
-.card-back {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 29px;
-  border-radius: 4px;
-  background: #5d4596;
-  border: 1.5px solid #fff;
-  box-shadow: 0 0 0 1px #2e2150;
-  color: #fff;
-  font-weight: 800;
-  font-size: 0.85rem;
+.seat-strip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 0 0 14px 14px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
 }
 
-.dock-end {
-  flex: none;
+.seat-name {
+  min-width: 0;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.seat-points {
   margin-left: auto;
-  align-self: stretch;
-  max-width: 8.5rem;
-  min-height: 3.2rem;
-  white-space: normal;
-  line-height: 1.2;
+  white-space: nowrap;
 }
 
-/* ---------- Grote dobbelstenen ---------- */
-
+/* Dobbelbak rechtsonder op het bord. */
 .dice-tray {
   position: absolute;
-  right: 10px;
-  bottom: 10px;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 8px;
+  gap: 8px;
+  min-height: 0;
+  padding: 8px 10px;
   border: 0;
   border-radius: 16px;
-  background: rgb(10 30 60 / 0.22);
-  color: inherit;
-  min-height: 0;
+  background: rgb(30 18 8 / 0.5);
+  color: var(--text);
+  transition: background-color 0.3s;
 }
 
 .dice-tray:disabled {
@@ -1600,29 +1928,40 @@ details.group summary h3 {
   cursor: default;
 }
 
-.dice-tray.can-roll:hover {
-  background: rgb(255 255 255 / 0.32);
+.dice-tray.can-roll,
+.dice-tray.can-roll:hover:not(:disabled) {
+  cursor: pointer;
+  background: var(--turn);
+  box-shadow: 0 0 0 5px rgb(255 210 63 / 0.35), 0 8px 20px rgb(0 0 0 / 0.4);
+}
+
+.dice-cta {
+  padding-left: 4px;
+  font: 400 18px/1 var(--serif);
 }
 
 .dice-pair {
   display: flex;
-  gap: 10px;
+  gap: 6px;
 }
 
 .die-wrap {
   display: block;
-  width: 58px;
-  height: 58px;
-  filter: drop-shadow(0 4px 4px rgb(0 0 0 / 0.35));
+  width: 46px;
+  height: 46px;
+  filter: drop-shadow(0 3px 3px rgb(0 0 0 / 0.35));
 }
 
-.die-wrap.thrown {
-  animation: dice-throw-a 0.75s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+.die-wrap.thrown.a {
+  animation: eil-dice0 0.65s cubic-bezier(0.2, 0.8, 0.3, 1) both;
 }
 
 .die-wrap.thrown.b {
-  animation-name: dice-throw-b;
-  animation-delay: 0.06s;
+  animation: eil-dice1 0.65s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+.dice-tray.stale .die-wrap {
+  opacity: 0.55;
 }
 
 .die-face {
@@ -1650,115 +1989,1045 @@ details.group summary h3 {
   fill: #1f2328;
 }
 
-.dice-tray.stale .die-wrap {
-  opacity: 0.55;
-}
-
-.dice-tray.can-roll {
-  cursor: pointer;
-  background: rgb(255 255 255 / 0.22);
-  box-shadow: 0 0 0 3px var(--actor);
-  animation: tray-glow 1.4s ease-in-out infinite;
-}
-
-.dice-cta {
-  padding: 0.1rem 0.6rem;
-  border-radius: 999px;
-  background: var(--actor);
-  color: #fff;
-  font-weight: 800;
-  font-size: 0.85rem;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
-}
-
 .dice-total {
-  min-width: 2rem;
-  padding: 0 0.5rem;
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 6px;
   border-radius: 999px;
   background: var(--surface);
   color: var(--text);
-  font-weight: 800;
-  text-align: center;
-  box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
+  font: 400 18px/1 var(--serif);
   animation: pop 0.3s ease-out both;
 }
 
 .dice-total.seven {
-  background: var(--token-red);
+  background: var(--red);
   color: #fff;
 }
 
-@keyframes dice-throw-a {
+@keyframes eil-dice0 {
   0% {
-    transform: translate(-70px, -50px) rotate(-260deg) scale(0.55);
+    transform: translate(-30px, -46px) rotate(-200deg) scale(0.7);
     opacity: 0;
   }
-  12% {
+  60% {
+    transform: translate(2px, 3px) rotate(12deg) scale(1.05);
     opacity: 1;
   }
-  55% {
-    transform: translate(5px, 4px) rotate(18deg) scale(1.06);
-  }
-  78% {
-    transform: translate(-2px, 0) rotate(-6deg) scale(0.98);
+  80% {
+    transform: translate(-1px, 0) rotate(-4deg) scale(0.98);
   }
   100% {
     transform: none;
   }
 }
 
-@keyframes dice-throw-b {
+@keyframes eil-dice1 {
   0% {
-    transform: translate(-40px, -70px) rotate(220deg) scale(0.55);
+    transform: translate(26px, -54px) rotate(240deg) scale(0.7);
     opacity: 0;
   }
-  12% {
+  65% {
+    transform: translate(-2px, 3px) rotate(-10deg) scale(1.05);
     opacity: 1;
   }
-  55% {
-    transform: translate(4px, 5px) rotate(-16deg) scale(1.06);
-  }
-  78% {
-    transform: translate(-1px, -1px) rotate(5deg) scale(0.98);
+  82% {
+    transform: translate(1px, 0) rotate(3deg) scale(0.98);
   }
   100% {
     transform: none;
   }
 }
 
-@keyframes tray-glow {
-  50% {
-    box-shadow: 0 0 0 6px color-mix(in srgb, var(--actor) 55%, transparent);
-  }
+/* Keuzes boven het dock: afleggen, stelen, een kaart afmaken, ruilaanbiedingen. */
+.sheet {
+  flex: none;
+  align-self: center;
+  width: min(640px, calc(100% - 24px));
+  max-height: 45vh;
+  overflow: auto;
+  margin: 0 12px 10px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: eil-in 0.25s both;
 }
 
-/* Op een groot scherm blijven bord, dobbelstenen en je kaarten in beeld. */
-@media (min-width: 901px) {
-  .board-wrap {
-    position: sticky;
-    top: 0.75rem;
-    align-self: start;
-  }
+.sheet-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
+.sheet-block + .sheet-block {
+  border-top: 1px solid var(--divider);
+  padding-top: 12px;
+}
+
+.sheet-block h3 {
+  font: 400 19px/1.2 var(--serif);
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sheet-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 6px;
+  text-align: left;
+}
+
+button.quiet {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+
+.cover {
+  flex: none;
+  margin: 0 12px 12px;
+  padding: 14px 16px;
+}
+
+.spectator-note {
+  flex: none;
+  align-self: center;
+  margin: 0 12px 12px;
+  padding: 10px 16px;
+  color: var(--text-mid);
+}
+
+/* Dock: kartonnen paneel onderaan met jij, je kaarten en je knoppen. */
+.dock {
+  flex: none;
+  margin: 0 12px 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 3px 0 var(--border-deep), 0 12px 26px rgb(0 0 0 / 0.35);
+  outline: 0 solid transparent;
+  outline-offset: 2px;
+  transition: outline-color 0.3s;
+}
+
+.dock.mine {
+  outline: 4px solid var(--turn);
+}
+
+.dock-me {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.dock-avatar {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--player);
+  color: var(--player-ink, #fff);
+  box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--player);
+  font: 400 24px/1 var(--serif);
+}
+
+.dock-avatar video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.dock-avatar video + .dock-points {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  min-width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: var(--player);
+  font-size: 13px;
+}
+
+.dock-me.speaking .dock-avatar {
+  box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px #2e9e5b;
+}
+
+.dock-who {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.dock-name {
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dock-goal {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.dock-call {
+  display: flex;
+  gap: 4px;
+}
+
+.mini-pill {
+  min-height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.mini-pill[aria-pressed='true'] {
+  background: var(--surface-2);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.dock-hand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 72px;
+  min-width: 0;
+  padding-top: 7px;
+}
+
+.dock-empty {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.dock-gain {
+  margin-left: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--green);
+  animation: eil-in 0.3s both;
+}
+
+.dock-divider {
+  align-self: stretch;
+  width: 1px;
+  margin: 4px 2px;
+  background: var(--divider);
+}
+
+/* Kaarten in je hand */
+.card {
+  --card: #8a8f98;
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 0;
+  padding: 6px 0 4px;
+  border-radius: 9px;
+  background: var(--card);
+  border: 2px solid var(--surface);
+  box-shadow: 0 0 0 1px rgb(42 36 24 / 0.4), 0 3px 6px rgb(0 0 0 / 0.25);
+  color: var(--text);
+}
+
+button.card:hover:not(:disabled) {
+  background: var(--card);
+  transform: translateY(-3px);
+}
+
+.card.playable {
+  box-shadow: 0 0 0 3px var(--turn), 0 3px 6px rgb(0 0 0 / 0.25);
+}
+
+.card.fresh {
+  border-style: dashed;
+  opacity: 0.7;
+}
+
+.card-label {
+  max-width: 48px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-label::first-letter {
+  text-transform: uppercase;
+}
+
+.card-count {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--text);
+  color: #fff;
+  border: 2px solid var(--surface);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.card-wood { --card: #2b6a3b; }
+.card-brick { --card: #bf6239; }
+.card-wool { --card: #7fb85c; }
+.card-grain { --card: #e1b944; }
+.card-ore { --card: #7b818b; }
+.card-dev { --card: #5d4596; }
+
+.icon-svg {
+  display: block;
+  flex: none;
+  overflow: visible;
+}
+
+.icon-medallion {
+  fill: #fbf6e9;
+  stroke: rgb(0 0 0 / 0.18);
+  stroke-width: 0.8;
+}
+
+.icon-svg .board-icon {
+  filter: none;
+}
+
+/* Bouwknoppen, Ruilen en de hoofdknop */
+.dock-actions {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.dock-build {
+  display: flex;
+  gap: 8px;
+}
+
+.build-btn {
+  position: relative;
+  width: 64px;
+  height: 72px;
+  min-height: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.15;
+}
+
+.build-btn:disabled {
+  opacity: 0.45;
+}
+
+.build-btn[aria-pressed='true'],
+.build-btn[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--turn);
+  color: var(--text);
+  border-color: var(--text);
+}
+
+.build-left {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 4px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.build-cost {
+  display: flex;
+  height: 12px;
+}
+
+.card-back {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 27px;
+  border-radius: 4px;
+  background: #5d4596;
+  border: 1.5px solid #fff;
+  box-shadow: 0 0 0 1px #2e2150;
+  color: #fff;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.card-back.mini {
+  width: 13px;
+  height: 17px;
+  font-size: 10px;
+  border-width: 1px;
+  border-radius: 3px;
+}
+
+.dock-trade {
+  min-height: 56px;
+  padding: 0 18px;
+  font-size: 16px;
+}
+
+.dock-main {
+  min-height: 56px;
+  padding: 0 22px;
+  font-size: 17px;
+}
+
+.dock-waiting {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  max-width: 260px;
+  padding: 0 18px;
+  border-radius: 12px;
+  background: var(--seg);
+  color: var(--text-muted);
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+/* Zijlade met tabbladen: Spelers, Chat, Logboek. */
+.drawer {
+  flex: none;
+  position: relative;
+  z-index: 8;
+  width: min(330px, 92vw);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  box-shadow: -8px 0 24px rgb(0 0 0 / 0.3);
+  animation: eil-in 0.25s both;
+}
+
+.drawer-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px;
+}
+
+.drawer-head .seg {
+  flex: 1;
+}
+
+.drawer-close {
+  flex: none;
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.drawer-body > section,
+.drawer-body > figure {
+  margin: 0;
+}
+
+.goal-note {
+  margin: 0 2px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.player-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.player-list li {
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.player-list li.active {
+  box-shadow: inset 0 0 0 3px var(--turn);
+}
+
+.pass-device {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pass-device p {
+  margin: 0;
+}
+
+/* Ruilen */
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dialog-head h2 {
+  font-size: 30px;
+}
+
+.dialog-head button {
+  min-height: 40px;
+  font-size: 14px;
+}
+
+.trade-dialog {
+  max-width: 540px;
+}
+
+.trade-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.trade-row-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.trade-cards {
+  display: flex;
+  gap: 8px;
+}
+
+.trade-card {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.trade-card.off {
+  opacity: 0.45;
+}
+
+.trade-card .card-face {
+  position: relative;
+  width: 100%;
+  height: 64px;
+  min-height: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  border: 2px solid var(--surface);
+  background: var(--card);
+  box-shadow: 0 0 0 1px rgb(42 36 24 / 0.4);
+}
+
+.trade-card .card-face:hover:not(:disabled) {
+  background: var(--card);
+  filter: brightness(1.06);
+}
+
+.trade-card .card-face:disabled {
+  opacity: 1;
+}
+
+.trade-card .card-count {
+  top: -8px;
+  right: -6px;
+  min-width: 24px;
+  height: 24px;
+  font-size: 14px;
+}
+
+.trade-card-label {
+  font-size: 12px;
+  color: var(--text-mid);
+  text-align: center;
+}
+
+.trade-card-label::first-letter {
+  text-transform: uppercase;
+}
+
+.trade-less {
+  width: 100%;
+  max-width: 52px;
+  min-height: 30px;
+  padding: 0;
+  border-radius: 8px;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.trade-targets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.target-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px 0 4px;
+  border-radius: 999px;
+  font-size: 14px;
+}
+
+.target-pill[aria-pressed='false'] {
+  opacity: 0.55;
+}
+
+.trade-summary {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text-mid);
+}
+
+.trade-terms {
+  margin: 0;
+}
+
+.responses {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.response {
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.response-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+}
+
+.response-row strong {
+  font-weight: 600;
+}
+
+.response-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+button.confirm {
+  background: var(--green);
+  color: #fff;
+  border: 0;
+  font-weight: 600;
+  animation: eil-in 0.25s both;
+}
+
+button.confirm:hover:not(:disabled) {
+  background: #13693d;
+}
+
+.response-row button.confirm {
+  margin-left: auto;
+  min-height: 40px;
+}
+
+button.withdraw {
+  min-height: 46px;
+}
+
+/* Winnaar */
+.winner-dialog {
+  max-width: 520px;
+  padding: 24px;
+  gap: 16px;
+  animation-duration: 0.4s;
+}
+
+.winner-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.winner-head .stamp {
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  padding: 5px 11px;
+}
+
+.winner-head h2 {
+  font: 400 clamp(40px, 8vw, 56px) / 1 var(--serif);
+}
+
+.ranking {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ranking li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ranking-name {
+  flex: none;
+  width: 96px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ranking-bar {
+  flex: 1;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--seg);
+  overflow: hidden;
+}
+
+.ranking-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 7px;
+}
+
+.ranking-points {
+  flex: none;
+  width: 28px;
+  text-align: right;
+  font: 400 22px/1 var(--serif);
+}
+
+.award-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+}
+
+.award-grid li {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.award-title {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.award-who {
+  font: 400 19px/1.25 var(--serif);
+}
+
+.award-detail {
+  font-size: 13px;
+  color: var(--text-mid);
+}
+
+.rematch {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rematch p {
+  margin: 0;
+}
+
+.rematch .button-row {
+  gap: 10px;
+}
+
+.rematch .button-row > button {
+  flex: 1 1 180px;
+  width: auto;
+}
+
+.text-link {
+  align-self: center;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--text-mid);
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.text-link:hover:not(:disabled) {
+  background: none;
+  color: var(--text);
+}
+
+/* Smaller dan 900px: de zijlade schuift over het bord, de anderen zitten in één rij boven het bord. */
 @media (max-width: 900px) {
-  .dock {
-    gap: 0.5rem;
-    padding: 0.5rem;
+  .drawer {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
   }
 
-  .dock-me {
-    width: 3.2rem;
+  .arena.around,
+  .arena.around.has-top,
+  .arena.around[data-seats='1'] {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-content: flex-start;
   }
 
-  .dock-avatar {
-    width: 2.2rem;
-    height: 2.2rem;
-    font-size: 1rem;
+  .arena.around .seats-top {
+    display: contents;
+  }
+
+  .arena.around .seat {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 150px;
+  }
+
+  .arena.around .board-stage {
+    flex: 1 1 100%;
+  }
+
+  .seat-strip {
+    gap: 4px;
+    padding: 3px 6px;
+    font-size: 12px;
+  }
+
+  .seat-media {
+    padding-bottom: 22px;
+  }
+
+  .seat-media .avatar {
+    width: 30px !important;
+    height: 30px !important;
+    font-size: 15px !important;
+  }
+
+  .seat-flags,
+  .seat .seat-cards {
+    display: none;
+  }
+
+  .seat-turn {
+    left: 4px;
+    top: 4px;
+    font-size: 11px;
+    padding: 1px 6px;
+  }
+
+  .dock-actions {
+    margin-left: 0;
+    flex: 1 1 100%;
+    justify-content: flex-start;
   }
 
   .dock-hand {
-    flex: 1 1 0;
+    flex: 1 1 100%;
+    overflow-x: auto;
+    padding: 7px 7px 2px 2px;
+  }
+}
+
+/* Telefoon: het bord krijgt zijn hoogte van de breedte; de pagina scrolt, de beurtbalk blijft staan. */
+@media (max-width: 600px) {
+  .game {
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .game-main {
+    overflow: visible;
+  }
+
+  .game-body {
+    min-height: 0;
+  }
+
+  .gamebar {
+    padding: 7px 12px;
+  }
+
+  .gamebar-actions {
+    margin-left: 0;
+    justify-content: flex-start;
+  }
+
+  .turn-row {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    padding: 8px 12px 4px;
+  }
+
+  .turnbar {
+    width: 100%;
+    border-radius: 18px;
+  }
+
+  .tb-title {
+    font-size: 17px;
+  }
+
+  .tb-action {
+    display: block;
+    flex: none;
+    margin-left: auto;
+    min-height: 40px;
+    padding: 0 14px;
+    font-size: 15px;
+  }
+
+  .tb-clock + .tb-action {
+    margin-left: 6px;
+  }
+
+  .tb-clock:not(:has(+ .tb-action)) {
+    margin-left: auto;
+  }
+
+  .seat-pill {
+    padding: 3px 9px 3px 3px;
+    font-size: 13px;
+  }
+
+  .arena {
+    flex: none;
+    padding: 6px 12px 8px;
+    grid-template-rows: auto;
+  }
+
+  .board-stage {
+    min-height: 0;
+    aspect-ratio: 1 / 0.92;
+  }
+
+  .arena.around .board-stage {
+    flex: 1 1 100%;
+  }
+
+  .die-wrap {
+    width: 38px;
+    height: 38px;
+  }
+
+  .dice-tray {
+    padding: 6px 8px;
+  }
+
+  .dock {
+    margin: 0 8px 10px;
+    padding: 10px;
   }
 
   .dock-build {
@@ -1769,35 +3038,49 @@ details.group summary h3 {
   .build-btn {
     flex: 1;
     width: auto;
+    max-width: 80px;
   }
 
-  /* Beurt beëindigen staat op mobiel al in de vaste balk onderaan. */
-  .dock-end {
+  .dock-trade,
+  .dock-main,
+  .dock-waiting {
+    flex: 1 1 auto;
+  }
+
+  .dock-waiting {
+    max-width: none;
+  }
+
+  .drawer {
+    position: fixed;
+    top: 0;
+    z-index: 30;
+  }
+
+  .sheet {
+    width: calc(100% - 16px);
+    max-height: none;
+    margin: 0 8px 10px;
+  }
+
+  .turn-banner {
+    padding: 8px 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turn-banner,
+  .die-wrap.thrown.a,
+  .die-wrap.thrown.b {
+    animation: none;
+  }
+
+  .turn-banner {
     display: none;
   }
 
-  .die-wrap {
-    width: 44px;
-    height: 44px;
-  }
-
-  .dice-pair {
-    gap: 7px;
-  }
-
-  /* Op een smal scherm onder het bord, zodat de stenen geen haven bedekken. */
-  .board-stage {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .dice-tray {
-    position: static;
-    align-self: flex-end;
-    flex-direction: row;
-    gap: 8px;
-    margin-top: 4px;
-    padding: 6px 8px;
+  .seat.active::after {
+    animation: none;
   }
 }
 
@@ -2409,559 +3692,493 @@ label.check {
   }
 }
 
-/* ---------- Rondom het bord: de andere spelers aan tafel ---------- */
+/* ---------- Voor het spel: beginscherm, uitnodiging en wachtkamer ---------- */
 
-video.mirror {
-  transform: scaleX(-1);
-}
-
-.table.with-seats {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas:
-    '. top .'
-    'left board right';
-  align-items: center;
-  column-gap: 10px;
-  row-gap: 6px;
-}
-
-.table.with-seats:not(.has-top) {
-  grid-template-areas: 'left board right';
-}
-
-.table.with-seats > .board-stage {
-  grid-area: board;
-  min-width: 0;
-}
-
-/* Met een speler tegenover je wordt het bord iets lager, zodat alles in beeld blijft. */
-.table.has-top .board {
-  max-height: calc(100vh - 430px);
-}
-
-.seat {
-  --player: var(--accent);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  width: 168px;
-  padding: 6px;
-  background: var(--surface);
-  border: 2px solid transparent;
-  border-radius: 14px;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 0.22);
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
-
-.seat-left {
-  grid-area: left;
-}
-
-.seat-right {
-  grid-area: right;
-}
-
-.seats-top {
-  grid-area: top;
-  justify-self: center;
-  display: flex;
-  gap: 10px;
-}
-
-/* Met drie spelers zitten de anderen schuin tegenover je. */
-.table.with-seats:not(.has-top) .seat {
-  align-self: start;
-  margin-top: 10%;
-}
-
-.seat.active {
-  border-color: var(--player);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--player) 35%, transparent), 0 6px 18px rgb(0 0 0 / 0.22);
-}
-
-.seat.away {
-  opacity: 0.75;
-}
-
-.seat-media {
-  position: relative;
-  display: grid;
-  place-items: center;
-  height: 70px;
-  border-radius: 10px;
-}
-
-.seat.has-video .seat-media {
-  height: auto;
-  aspect-ratio: 4 / 3;
-  overflow: hidden;
-  background: #111;
-}
-
-.seat-media video {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.seat-avatar {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--player);
-  color: #fff;
-  font-size: 1.5rem;
-  font-weight: 800;
-  box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--player);
-  transition: box-shadow 0.15s;
-}
-
-.seat.speaking .seat-avatar {
-  box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px #2e9e5b;
-}
-
-.seat.speaking.has-video .seat-media {
-  box-shadow: 0 0 0 3px #2e9e5b;
-}
-
-.seat-turn {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  padding: 0 0.45rem;
-  border-radius: 999px;
-  background: var(--player);
-  color: #fff;
-  font-size: 0.7rem;
-  font-weight: 700;
-}
-
-.seat-info {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px;
-  min-width: 0;
-}
-
-.seat-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.seat-points {
-  flex: none;
-  font-weight: 800;
-}
-
-.seat-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 8px;
-  font-size: 0.8rem;
-  color: var(--text-muted);
-}
-
-.seat-badge {
-  padding: 0 0.4rem;
-  border-radius: 999px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  font-size: 0.7rem;
-}
-
-/* Jouw eigen camerabeeld in de spelersbalk. */
-.dock-self {
-  position: relative;
-  display: block;
-  width: 4.2rem;
-  aspect-ratio: 4 / 3;
-  border-radius: 10px;
-  overflow: hidden;
-  background: #111;
-  box-shadow: 0 0 0 2px var(--player);
-}
-
-.dock-self video {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.dock-self-points {
-  position: absolute;
-  right: 3px;
-  bottom: 3px;
-  min-width: 1.4rem;
-  padding: 0 0.3rem;
-  border-radius: 999px;
-  background: var(--player);
-  color: #fff;
-  font-size: 0.8rem;
-  font-weight: 800;
-  text-align: center;
-}
-
-.dock-me.speaking .dock-avatar,
-.dock-me.speaking .dock-self {
-  box-shadow: 0 0 0 3px #2e9e5b;
-}
-
-@media (max-width: 900px) {
-  /* Op een smal scherm: de anderen als strook boven het bord. */
-  .table.with-seats {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
-  .table.with-seats > .board-stage {
-    flex: 1 1 100%;
-    order: 1;
-  }
-
-  /* De plekken tegenover je gewoon in de strook. */
-  .seats-top {
-    display: contents;
-  }
-
-  .table.has-top .board {
-    max-height: calc(100vh - 250px);
-  }
-
-  .seat,
-  .table.with-seats:not(.has-top) .seat {
-    /* Bij 5–6 spelers over twee rijen (3 + 2), zodat de namen leesbaar blijven. */
-    flex: 1 1 110px;
-    min-width: 0;
-    width: auto;
-    margin-top: 0;
-    flex-direction: row;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 6px;
-  }
-
-  .seat-media {
-    flex: none;
-    width: 38px;
-    height: 38px;
-  }
-
-  .seat.has-video .seat-media {
-    width: 60px;
-    height: auto;
-  }
-
-  .seat-avatar {
-    width: 32px;
-    height: 32px;
-    font-size: 1rem;
-    box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--player);
-  }
-
-  .seat-info {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0;
-    font-size: 0.85rem;
-  }
-
-  .seat-meta,
-  .seat-turn {
-    display: none;
-  }
-}
-
-/* ---------- Startscherm: eiland op de achtergrond en een titel ---------- */
-
-.start {
+/* Houten tafel met het eiland als decoratie rechts, half buiten beeld. */
+.pregame {
   position: relative;
   isolation: isolate;
-}
-
-.start > .dialog,
-.start > .hero {
-  position: relative;
-  z-index: 1;
-}
-
-.start-home {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1.4rem;
-  padding-block: 32px;
-}
-
-.start > .dialog {
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  backdrop-filter: blur(8px);
-  box-shadow: 0 20px 60px rgb(0 0 0 / 0.35);
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: hidden;
 }
 
 .backdrop {
   position: fixed;
   inset: 0;
-  z-index: 0;
+  z-index: -1;
   overflow: hidden;
   pointer-events: none;
 }
 
 .backdrop-island {
   position: absolute;
-  left: 50%;
-  top: 52%;
-  width: max(820px, 118vh, 72vw);
-  transform: translate(-50%, -50%) rotate(-12deg);
+  right: -18vw;
+  top: 50%;
+  width: min(760px, 70vw);
+  transform: translateY(-50%) rotate(-12deg);
 }
 
 .backdrop-island .board {
+  display: block;
   width: 100%;
   height: auto;
-  max-height: none;
   min-height: 0;
 }
 
 .backdrop-island .building,
-.backdrop-island .road {
+.backdrop-island .road line {
   animation: none;
 }
 
-.backdrop-shade {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(ellipse at 50% 40%, rgb(8 24 48 / 0.15) 0%, rgb(8 24 48 / 0.55) 75%),
-    linear-gradient(180deg, rgb(8 24 48 / 0.35), rgb(8 24 48 / 0.1) 35%, rgb(8 24 48 / 0.45));
-}
-
-.hero {
+.pregame-col {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  text-align: center;
-  animation: hero-float 6s ease-in-out infinite;
+  align-items: flex-start;
+  gap: 22px;
+  max-width: 560px;
+  padding: clamp(24px, 6vw, 72px);
 }
 
-.hero-title {
+.pregame-col > .panel,
+.pregame-col > .notice {
+  width: 100%;
+}
+
+.title-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.wordmark.smaller {
+  font-size: clamp(60px, 11vw, 96px);
+}
+
+.wordmark.small {
+  font-size: 30px;
+  text-shadow: 0 2px 0 var(--title-shadow);
+}
+
+.start-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px;
+  animation: eil-in 0.3s both;
+}
+
+.start-panel h2 {
+  font-size: 26px;
+}
+
+.start-panel p {
   margin: 0;
-  font-size: clamp(3.4rem, 12vw, 7rem);
-  font-weight: 900;
-  line-height: 0.95;
-  letter-spacing: 0.02em;
-  color: #ffd24a;
-  background: linear-gradient(180deg, #fff6c4 0%, #ffd24a 45%, #f0961c 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  -webkit-text-stroke: 2px #6b3407;
-  filter: drop-shadow(0 5px 0 #6b3407) drop-shadow(0 14px 22px rgb(0 0 0 / 0.45));
-  transform: rotate(-3deg);
 }
 
-.hero-tagline {
-  margin: 0.6rem 0 0;
-  padding: 0.35rem 1.3rem;
-  border-radius: 6px;
-  background: linear-gradient(180deg, #e53935, #b71c1c);
-  color: #fff;
-  font-size: clamp(0.95rem, 3vw, 1.35rem);
-  font-weight: 800;
-  letter-spacing: 0.14em;
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+input.big-input {
+  min-height: 52px;
+  padding: 0 16px;
+  font-size: 18px;
+}
+
+.field-error {
+  margin: -6px 0 0;
+  font-size: 14px;
+  color: var(--red);
+}
+
+.code-row {
+  display: flex;
+  gap: 10px;
+}
+
+.code,
+.code-input {
+  letter-spacing: 0.12em;
+}
+
+input.code-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 16px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
-  box-shadow: 0 3px 0 #6d1010, 0 10px 20px rgb(0 0 0 / 0.35);
-  transform: rotate(-3deg);
 }
 
-@keyframes hero-float {
-  50% {
-    transform: translateY(-6px);
-  }
+.code-row button {
+  min-height: 48px;
+  padding: 0 22px;
+  font-size: 16px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .hero {
-    animation: none;
-  }
+.notice {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-mid);
+}
+
+.pregame-col > .notice {
+  background: var(--surface);
+}
+
+.resume {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+}
+
+.resume h2 {
+  font-size: 19px;
+}
+
+.setting-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+}
+
+.names {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.names legend {
+  margin-bottom: 6px;
+  padding: 0;
+}
+
+.name-input {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.name-input input {
+  flex: 1;
+  min-width: 0;
+}
+
+details.more {
+  border-top: 1px solid var(--divider);
+  padding-top: 10px;
+}
+
+details.more summary {
+  cursor: pointer;
+  font-weight: 500;
+  min-height: 32px;
+}
+
+details.more[open] summary {
+  margin-bottom: 8px;
+}
+
+/* Uitnodiging */
+.invite-lead {
+  display: block;
+  font: 400 26px/1.2 var(--serif);
+  text-wrap: pretty;
+}
+
+.invite-lead strong {
+  font-weight: 400;
+  color: var(--red);
+}
+
+.pills {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.join-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Wachtkamer */
+.lobby-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 980px;
+  padding: clamp(16px, 4vw, 40px);
+}
+
+.lobby-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: clamp(16px, 3vw, 26px);
+  animation: eil-in 0.3s both;
+}
+
+.lobby-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+.lobby-code {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-right: auto;
+}
+
+.lobby-code span {
+  font: 400 15px var(--sans);
+  color: var(--text-muted);
+}
+
+.lobby-code strong {
+  font: 400 36px/1 var(--serif);
+  letter-spacing: 0.08em;
+}
+
+a.button.whatsapp,
+.lobby-top > button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+  font-size: 15px;
+}
+
+.lobby-cols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 22px 32px;
+}
+
+.lobby-seats {
+  flex: 1 1 300px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lobby-settings {
+  flex: 1 1 340px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lobby-h {
+  font: 600 15px var(--sans);
+}
+
+.lobby-seats p,
+.lobby-settings p {
+  margin: 0;
+}
+
+.seat-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.lobby-seat {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 64px;
+  padding: 0 12px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  animation: eil-in 0.3s both;
+}
+
+.lobby-seat .avatar {
+  width: 38px;
+  height: 38px;
+  font-size: 18px;
+}
+
+.lobby-seat.away .avatar {
+  opacity: 0.5;
+}
+
+.lobby-seat-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.lobby-seat-text strong {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lobby-seat-text .muted {
+  font-size: 13px;
+}
+
+.seat-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 26px;
+  min-height: 26px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.seat-remove:hover:not(:disabled) {
+  background: var(--seg);
+  color: var(--red);
+}
+
+.lobby-seat.empty {
+  justify-content: space-between;
+  gap: 8px;
+  background: none;
+  border: 2px dashed var(--border);
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.lobby-seat.empty button {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 14px;
+}
+
+.setting-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.mode-badge {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--surface);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.setting-note {
+  margin-top: -4px !important;
+}
+
+.more-toggle {
+  align-self: flex-start;
+  min-height: 32px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: #7a4a12;
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.more-toggle:hover:not(:disabled) {
+  background: none;
+  color: var(--red);
+}
+
+.more-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--divider);
+  animation: eil-in 0.25s both;
+}
+
+.more-settings .turn-time {
+  flex: 1 1 100%;
+}
+
+.lobby-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--divider);
+}
+
+.lobby-foot p {
+  flex: 1 1 220px;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.lobby-start {
+  min-height: 56px;
+  padding: 0 26px;
+  font-size: 18px;
+}
+
+.lobby-extra {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 18px;
+}
+
+.lobby-extra > section + section {
+  border-top: 1px solid var(--divider);
+  padding-top: 14px;
 }
 
 @media (max-width: 600px) {
-  .start-home {
-    justify-content: flex-start;
-    gap: 1rem;
-    padding-top: 28px;
-  }
-
   .backdrop-island {
-    width: max(640px, 160vw);
-    top: 56%;
-  }
-}
-
-/* ---------- Spelers rond het bord aan/uit ---------- */
-
-.around-toggle[aria-pressed='false'] {
-  opacity: 0.75;
-}
-
-@media (max-width: 600px) {
-  .around-label {
-    display: none;
-  }
-}
-
-/* ---------- Groot scherm: alles in één beeld, het bord vult de vrije ruimte ---------- */
-
-@media (min-width: 901px) {
-  /* Het spel is precies één scherm hoog; alleen de zijbalk scrolt. Zo staat de
-     spelersbalk altijd onderaan en krijgt het bord alle hoogte die over is. */
-  .game {
-    display: flex;
-    flex-direction: column;
-    height: 100vh;
-    height: 100dvh;
+    right: -40vw;
+    top: 46%;
+    width: 110vw;
   }
 
-  .game > .topbar {
-    flex: none;
-  }
-
-  .game > .layout {
-    flex: 1 1 0;
-    min-height: 0;
-    width: 100%;
-    /* Breder dan de rest van de site: op een groot scherm mag het bord groeien. */
-    max-width: 1800px;
-    grid-template-rows: minmax(0, 1fr);
-  }
-
-  .board-wrap {
-    position: static;
-    align-self: stretch;
-    min-height: 0;
-  }
-
-  .side {
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 0 4px 4px 0;
-  }
-
-  /* Bij een heel laag scherm niet kleiner dan dit; dan scrolt de pagina. */
-  .table {
-    flex: 1 1 0;
-    min-height: 260px;
-    display: flex;
-    flex-direction: column;
-  }
-
-  .table > .board-stage {
-    flex: 1 1 0;
-    min-height: 0;
-  }
-
-  .table.with-seats {
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-
-  .table.with-seats:not(.has-top) {
-    grid-template-rows: minmax(0, 1fr);
-  }
-
-  .table.with-seats > .board-stage {
-    align-self: stretch;
-  }
-
-  .board-stage .board,
-  .table.has-top .board {
-    width: 100%;
-    height: 100%;
-    max-height: none;
-    min-height: 0;
-  }
-
-  /* Plekken zonder camera: compact (avatar naast naam en punten), zodat het bord groter blijft. */
-  .seat {
-    position: relative;
-    width: clamp(132px, 12vw, 168px);
-  }
-
-  /* Naam over de hele breedte; punten en kaarten op de regel eronder. */
-  .seat:not(.has-video) {
-    display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr);
-    grid-template-areas:
-      'media name name'
-      'media points meta';
-    align-items: center;
-    column-gap: 8px;
-    row-gap: 2px;
-    padding: 8px 10px 8px 8px;
-  }
-
-  .seat:not(.has-video) .seat-media {
-    grid-area: media;
-    position: static;
-    height: auto;
-  }
-
-  .seat:not(.has-video) .seat-avatar {
-    width: 40px;
-    height: 40px;
-    font-size: 1.15rem;
-  }
-
-  .seat:not(.has-video) .seat-info {
-    display: contents;
-  }
-
-  .seat:not(.has-video) .seat-name {
-    grid-area: name;
-    min-width: 0;
-  }
-
-  .seat:not(.has-video) .seat-points {
-    grid-area: points;
-    font-size: 0.85rem;
-  }
-
-  .seat:not(.has-video) .seat-meta {
-    grid-area: meta;
-    flex-wrap: nowrap;
-    overflow: hidden;
-  }
-
-  .seat-meta > span {
-    white-space: nowrap;
-  }
-
-  /* "aan zet" als label op de rand van de kaart. */
-  .seat:not(.has-video) .seat-turn {
-    top: -9px;
-    right: 10px;
-  }
-}
-
-/* Smalle plekken (klein laptopscherm): de kaartaantallen staan ook in de zijbalk. */
-@media (min-width: 901px) and (max-width: 1199px) {
-  .seat:not(.has-video) .seat-meta {
-    display: none;
-  }
-
-  .seat:not(.has-video) {
-    grid-template-areas:
-      'media name name'
-      'media points points';
+  .lobby-start {
+    flex: 1 1 100%;
   }
 }
 
@@ -3007,10 +4224,6 @@ a.button.whatsapp {
   font-weight: 600;
 }
 
-.my-rooms {
-  flex-wrap: wrap;
-}
-
 .async-note {
   margin-top: 0.4rem;
 }
@@ -3022,25 +4235,20 @@ a.button.whatsapp {
   gap: 0.45rem;
 }
 
-.dialog .turn-time-head {
+.turn-time-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: 0.35rem;
+  margin: 0;
+}
+
+.turn-time-head .mode-badge {
+  margin-left: 0.3rem;
 }
 
 .turn-time-value {
   font-size: 1.15rem;
-}
-
-.mode-badge {
-  margin-left: auto;
-  align-self: center;
-}
-
-.mode-badge.async {
-  background: #1a7f4b;
-  color: #fff;
 }
 
 .turn-time-range {
@@ -3055,49 +4263,17 @@ a.button.whatsapp {
   margin-top: -0.3rem;
 }
 
-.dialog .turn-time-exact {
+.turn-time-exact {
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.5rem;
 }
 
 .turn-time-exact input {
   width: 4.2rem;
-}
-
-/* Welkomstscherm van een uitnodiging. */
-.invite-welcome h2 {
-  margin: 0;
-  font-size: 1.35rem;
-}
-
-.invite-lead {
-  font-size: 1.1rem;
-}
-
-.invite-rules {
-  list-style: none;
-  margin: 0;
-  padding: 0.6rem 0.75rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-
-.text-button {
-  align-self: center;
-  min-height: 0;
-  padding: 0.25rem 0.5rem;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  min-height: 40px;
 }
 
 /* Verlaten: even weg of het spel stoppen. */
@@ -3116,39 +4292,8 @@ button.danger {
   font-weight: 600;
 }
 
-@media (prefers-color-scheme: dark) {
-  button.danger {
-    background: #b3261e;
-    border-color: #b3261e;
-  }
-}
 
 /* Uitleg: zo werkt Eiland (knop op het beginscherm, in de lobby en in het spel). */
-.start-intro,
-.lobby-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.6rem;
-  flex-wrap: wrap;
-}
-
-.lobby-head h1 {
-  margin: 0;
-}
-
-.guide-open {
-  min-height: 0;
-  padding: 0.3rem 0.7rem;
-  font-size: 0.9rem;
-}
-
-@media (max-width: 600px) {
-  .guide-label {
-    display: none;
-  }
-}
-
 .dialog.guide {
   width: min(40rem, 100%);
   max-height: calc(100dvh - 32px);

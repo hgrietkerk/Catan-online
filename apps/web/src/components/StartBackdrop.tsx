@@ -15,7 +15,7 @@ const DECOR: { edge: number; owner: PlayerId; city?: boolean; roads?: number }[]
   { edge: 66, owner: 2, city: true },
 ];
 
-/** Achtergrond van het start- en lobbyscherm: een groot, schuin eiland op zee. */
+/** Achtergrond van het begin-, uitnodigings- en wachtkamerscherm: het eiland rechts op tafel, half buiten beeld. */
 export function StartBackdrop() {
   const state = useMemo(() => {
     const game = createGame({ playerCount: 4, seed: 'supermannen' });
@@ -40,7 +40,6 @@ export function StartBackdrop() {
       <div className="backdrop-island">
         <Board state={state} highlights={NONE} onVertex={noop} onEdge={noop} onHex={noop} />
       </div>
-      <div className="backdrop-shade" />
     </div>
   );
 }

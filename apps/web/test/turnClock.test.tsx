@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { expiryHint, pausedText, TurnClock } from '../src/components/TurnClock';
+import { ClockNotes, expiryHint, pausedText, TurnClock } from '../src/components/TurnClock';
 
 const names = ['Anna', 'Bram', 'Cem'];
 const text = (html: string) => html.replace(/<[^>]+>/g, '');
@@ -23,11 +23,14 @@ describe('beurtklok in het spel', () => {
     expect(expiryHint('build')).toContain('klaar met bouwen');
   });
 
-  it('toont wat jij moet doen en gebruikt de lengte van deze termijn voor de balk', () => {
+  it('gebruikt de lengte van deze termijn voor de balk, en meldt een stilstaande klok', () => {
     const timer = { deadline: Date.now() + 30_000, waitingFor: [1], kind: 'trade' as const, span: 60_000, paused: { player: 0, left: 40_000 } };
-    const html = renderToStaticMarkup(<TurnClock timer={timer} names={names} me={1} total={3600} />);
-    expect(text(html)).toContain('jouw antwoord');
-    expect(text(html)).toContain('De beurtklok van Anna staat stil (nog 0:40)');
+    const html = renderToStaticMarkup(<TurnClock timer={timer} me={1} total={3600} />);
+    expect(text(html)).toContain('0:30');
+    expect(text(html)).toContain('tot ');
+    expect(text(renderToStaticMarkup(<ClockNotes timer={timer} names={names} me={1} total={3600} />))).toContain(
+      'De beurtklok van Anna staat stil (nog 0:40)',
+    );
     const width = Number(/width:(\d+(?:\.\d+)?)%/.exec(html)![1]);
     expect(width).toBeGreaterThan(45);
     expect(width).toBeLessThanOrEqual(50);

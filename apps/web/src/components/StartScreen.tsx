@@ -1,12 +1,12 @@
 import { cleanName, cleanRoomCode, MAX_NAME_LENGTH, ROOM_CODE_LENGTH } from '@catan-online/protocol';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { PLAYER_COLORS } from '../game/labels';
 import type { HotseatGame, HouseRules as HouseRulesOptions } from '../game/useHotseatGame';
+import type { Intent } from '../online/client';
+import { loadName, saveName, type StoredSession } from '../online/session';
 import { GuideButton } from './Guide';
 import { DEFAULT_RULES, HouseRules, type HouseRulesValue } from './HouseRules';
 import { StartBackdrop } from './StartBackdrop';
-import type { Intent } from '../online/client';
-import { loadName, saveName, type StoredSession } from '../online/session';
 
 interface Props {
   savedHotseat: HotseatGame | null;
@@ -21,38 +21,76 @@ interface Props {
 
 const DEFAULT_NAMES = ['Anna', 'Bram', 'Cem', 'Dewi', 'Eva', 'Fenna'];
 
-export function StartScreen(props: Props) {
-  const [tab, setTab] = useState<'online' | 'hotseat'>(props.savedHotseat && !props.initialCode ? 'hotseat' : 'online');
+/** Houten tafel met het eiland als decoratie, en links een kolom met titel en paneel. */
+export function Pregame({ title = 'Eiland', small, children }: { title?: string; small?: boolean; children: ReactNode }) {
   return (
-    <div className="start start-home">
+    <div className="pregame">
       <StartBackdrop />
-      <header className="hero">
-        <h1 className="hero-title">Eiland</h1>
-        <p className="hero-tagline">voor supermannen</p>
-      </header>
-      <div className="dialog">
-        <div className="start-intro">
-          <p className="muted">Bouw, ruil en koloniseer — met 2 tot 6 spelers.</p>
-          <GuideButton className="guide-open" />
+      <div className="pregame-col">
+        <div className="title-block">
+          <span className="stamp">Voor supermannen</span>
+          <h1 className={`wordmark${small ? ' smaller' : ''}`}>{title}</h1>
         </div>
-        {props.message && <p className="hint">{props.message}</p>}
-        <div className="tabs" role="tablist">
-          <button type="button" role="tab" aria-selected={tab === 'online'} onClick={() => setTab('online')}>
-            Online spelen
-          </button>
-          <button type="button" role="tab" aria-selected={tab === 'hotseat'} onClick={() => setTab('hotseat')}>
-            Aan één scherm
-          </button>
-        </div>
-        {tab === 'online' ? <OnlineStart {...props} /> : <HotseatStart {...props} />}
+        {children}
       </div>
     </div>
   );
 }
 
-function OnlineStart({ savedSessions, initialCode, onOnline }: Props) {
+/** Beginscherm: een kamer maken of meedoen met een code. Instellingen kies je in de wachtkamer. */
+export function StartScreen(props: Props) {
+  const [hotseat, setHotseat] = useState(false);
+  return (
+    <Pregame>
+      {props.message && (
+        <p className="notice panel" role="status">
+          {props.message}
+        </p>
+      )}
+      <Resume {...props} />
+      {hotseat ? <HotseatStart {...props} /> : <OnlineStart {...props} />}
+      <nav className="wood-links" aria-label="Meer">
+        <button type="button" onClick={() => setHotseat(!hotseat)}>
+          {hotseat ? 'Online spelen' : 'Aan één scherm spelen'}
+        </button>
+        <GuideButton>Zo werkt Eiland</GuideButton>
+      </nav>
+    </Pregame>
+  );
+}
+
+/** Spellen waar je nog in zit: terug naar je kamer, of verder aan één scherm. */
+function Resume({ savedSessions, savedHotseat, onOnline, onResumeHotseat }: Props) {
+  if (savedSessions.length === 0 && !savedHotseat) return null;
+  return (
+    <section className="panel resume" aria-label="Verder spelen">
+      <h2>Verder spelen</h2>
+      <div className="button-row">
+        {savedSessions.map((s, i) => (
+          <button
+            key={s.code}
+            type="button"
+            className={i === 0 ? 'primary' : undefined}
+            onClick={() => onOnline({ kind: 'resume', code: s.code, token: s.token })}
+          >
+            {savedSessions.length === 1 ? 'Terug naar kamer ' : 'Kamer '}
+            <span className="code">{s.code}</span>
+          </button>
+        ))}
+        {savedHotseat && (
+          <button type="button" className={savedSessions.length === 0 ? 'primary' : undefined} onClick={onResumeHotseat}>
+            Aan één scherm ({savedHotseat.state.turn > 0 ? `beurt ${savedHotseat.state.turn}` : 'opbouwronde'})
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function OnlineStart({ initialCode, onOnline }: Props) {
   const [name, setName] = useState(loadName);
   const [code, setCode] = useState(initialCode ?? '');
+  const [tried, setTried] = useState(false);
   const validName = cleanName(name);
   const validCode = cleanRoomCode(code);
 
@@ -62,148 +100,121 @@ function OnlineStart({ savedSessions, initialCode, onOnline }: Props) {
   };
 
   return (
-    <div className="tab-panel">
-      {savedSessions.length === 1 && (
-        <div className="group">
-          <p>Je zit nog in kamer <strong className="code">{savedSessions[0]!.code}</strong>.</p>
-          <button type="button" className="primary" onClick={() => go({ kind: 'resume', code: savedSessions[0]!.code, token: savedSessions[0]!.token })}>
-            Terug naar kamer {savedSessions[0]!.code}
-          </button>
-        </div>
-      )}
-      {savedSessions.length > 1 && (
-        <div className="group">
-          <p>Je spellen:</p>
-          <div className="button-row my-rooms">
-            {savedSessions.map((s, i) => (
-              <button key={s.code} type="button" className={i === 0 ? 'primary' : undefined} onClick={() => go({ kind: 'resume', code: s.code, token: s.token })}>
-                Kamer <span className="code">{s.code}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+    <section className="panel start-panel" aria-label="Online spelen">
       <label className="field">
         Jouw naam
         <input
+          className="big-input"
           value={name}
           maxLength={MAX_NAME_LENGTH}
           onChange={(e) => setName(e.target.value)}
           placeholder="bijv. Anna"
           autoComplete="nickname"
+          aria-invalid={tried && !validName ? true : undefined}
         />
       </label>
-
+      {tried && !validName && <p className="field-error">Vul eerst je naam in.</p>}
+      <button
+        type="button"
+        className="primary big"
+        onClick={() => {
+          setTried(true);
+          if (validName) go({ kind: 'create', name: validName });
+        }}
+      >
+        Nieuwe kamer maken
+      </button>
+      <p className="divider-text">of doe mee met een code</p>
       <form
-        className="group"
+        className="code-row"
         onSubmit={(e) => {
           e.preventDefault();
+          setTried(true);
           if (validName && validCode) go({ kind: 'join', code: validCode, name: validName });
         }}
       >
-        <label className="field">
-          Meedoen met een kamercode
-          <input
-            value={code}
-            maxLength={ROOM_CODE_LENGTH}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-            placeholder="ABCDE"
-            className="code-input"
-            autoCapitalize="characters"
-            spellCheck={false}
-          />
-        </label>
-        <button type="submit" className={initialCode ? 'primary big' : undefined} disabled={!validName || !validCode}>
+        <input
+          value={code}
+          maxLength={ROOM_CODE_LENGTH}
+          onChange={(e) => setCode(e.target.value.toUpperCase())}
+          placeholder="ABCDE"
+          className="code-input"
+          aria-label="Kamercode"
+          autoCapitalize="characters"
+          spellCheck={false}
+        />
+        <button type="submit" disabled={!validCode}>
           Meedoen
         </button>
       </form>
-
-      <div className="group">
-        <button
-          type="button"
-          className={initialCode ? undefined : 'primary big'}
-          disabled={!validName}
-          onClick={() => validName && go({ kind: 'create', name: validName })}
-        >
-          Nieuwe kamer maken
-        </button>
-        {!validName && <p className="muted small">Vul eerst je naam in.</p>}
-      </div>
-    </div>
+    </section>
   );
 }
 
-function HotseatStart({ savedHotseat, onHotseat, onResumeHotseat }: Props) {
+function HotseatStart({ onHotseat }: Props) {
   const [count, setCount] = useState(4);
   const [names, setNames] = useState(DEFAULT_NAMES);
   const [seed, setSeed] = useState('');
   const [rules, setRules] = useState<HouseRulesValue>(DEFAULT_RULES);
 
   return (
-    <div className="tab-panel">
-      {savedHotseat && (
-        <div className="group">
-          <p>
-            Opgeslagen spel ({savedHotseat.names.join(', ')}
-            {savedHotseat.state.turn > 0 ? `, beurt ${savedHotseat.state.turn}` : ', opbouwronde'}).
-          </p>
-          <button type="button" className="primary" onClick={onResumeHotseat}>
-            Doorgaan
-          </button>
-        </div>
-      )}
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          const chosen = names.slice(0, count).map((n, i) => n.trim() || `Speler ${i + 1}`);
-          onHotseat(chosen, seed.trim() || undefined, {
-            victoryPointsToWin: rules.victoryPoints,
-            discardLimit: rules.discardLimit,
-            friendlyRobber: rules.friendlyRobber,
-          });
-        }}
-      >
-        <fieldset className="group">
-          <legend>Aantal spelers</legend>
+    <form
+      className="panel start-panel"
+      aria-label="Aan één scherm spelen"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const chosen = names.slice(0, count).map((n, i) => n.trim() || `Speler ${i + 1}`);
+        onHotseat(chosen, seed.trim() || undefined, {
+          victoryPointsToWin: rules.victoryPoints,
+          discardLimit: rules.discardLimit,
+          friendlyRobber: rules.friendlyRobber,
+        });
+      }}
+    >
+      <h2>Aan één scherm</h2>
+      <p className="muted small">Iedereen speelt op dit apparaat en geeft het door aan wie aan de beurt is.</p>
+      <div className="setting-row">
+        <span className="setting-label" id="count-label">
+          Spelers
+        </span>
+        <div className="seg" role="group" aria-labelledby="count-label">
           {[3, 4, 5, 6].map((n) => (
-            <label key={n} className="radio">
-              <input type="radio" name="count" checked={count === n} onChange={() => setCount(n)} /> {n}
-            </label>
+            <button key={n} type="button" aria-pressed={count === n} onClick={() => setCount(n)}>
+              {n}
+            </button>
           ))}
-          {count >= 5 && (
-            <p className="muted small">Met 5 of 6 spelers: groter eiland, meer kaarten en een bouwronde na elke beurt.</p>
-          )}
-        </fieldset>
-        <fieldset className="group">
-          <legend>Namen (in beurtvolgorde)</legend>
-          {names.slice(0, count).map((name, i) => (
-            <label key={i} className="name-input">
-              <span className="player-dot" style={{ background: PLAYER_COLORS[i] }} aria-hidden />
-              <input
-                value={name}
-                maxLength={MAX_NAME_LENGTH}
-                aria-label={`Naam speler ${i + 1}`}
-                onChange={(e) => setNames(names.map((n, j) => (j === i ? e.target.value : n)))}
-              />
-            </label>
-          ))}
-        </fieldset>
-        <details className="group">
-          <summary>Huisregels</summary>
-          <HouseRules value={rules} onChange={(change) => setRules({ ...rules, ...change })} />
-        </details>
-        <details className="group">
-          <summary>Geavanceerd</summary>
-          <label className="name-input">
-            Seed
-            <input value={seed} onChange={(e) => setSeed(e.target.value)} placeholder="willekeurig" />
+        </div>
+      </div>
+      {count >= 5 && <p className="muted small">Met 5 of 6 spelers: groter eiland, meer kaarten en een bouwronde na elke beurt.</p>}
+      <fieldset className="names">
+        <legend className="setting-label">Namen (in beurtvolgorde)</legend>
+        {names.slice(0, count).map((name, i) => (
+          <label key={i} className="name-input">
+            <span className="player-dot" style={{ background: PLAYER_COLORS[i] }} aria-hidden />
+            <input
+              value={name}
+              maxLength={MAX_NAME_LENGTH}
+              aria-label={`Naam speler ${i + 1}`}
+              onChange={(e) => setNames(names.map((n, j) => (j === i ? e.target.value : n)))}
+            />
           </label>
-          <p className="muted small">Met dezelfde seed krijg je hetzelfde bord en dezelfde worpen.</p>
-        </details>
-        <button type="submit" className="primary big">
-          Nieuw spel starten
-        </button>
-      </form>
-    </div>
+        ))}
+      </fieldset>
+      <details className="more">
+        <summary>Huisregels</summary>
+        <HouseRules value={rules} onChange={(change) => setRules({ ...rules, ...change })} />
+      </details>
+      <details className="more">
+        <summary>Geavanceerd</summary>
+        <label className="name-input">
+          Seed
+          <input value={seed} onChange={(e) => setSeed(e.target.value)} placeholder="willekeurig" />
+        </label>
+        <p className="muted small">Met dezelfde seed krijg je hetzelfde bord en dezelfde worpen.</p>
+      </details>
+      <button type="submit" className="primary big">
+        Nieuw spel starten
+      </button>
+    </form>
   );
 }
