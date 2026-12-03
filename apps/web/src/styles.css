@@ -2939,6 +2939,13 @@ button.withdraw {
   }
 }
 
+/* Tablet staand: de anderen als rij boven het bord; het bord vult de rest van de hoogte. */
+@media (min-width: 601px) and (max-width: 900px) {
+  .arena.around .board-stage {
+    height: calc(100% - 112px);
+  }
+}
+
 /* Telefoon: het bord krijgt zijn hoogte van de breedte; de pagina scrolt, de beurtbalk blijft staan. */
 @media (max-width: 600px) {
   .game {
@@ -3081,6 +3088,139 @@ button.withdraw {
 
   .seat.active::after {
     animation: none;
+  }
+}
+
+/* ---------- Chat aan tafel: altijd in beeld tijdens het spel ---------- */
+
+.table-chat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 10px 12px 12px;
+}
+
+.table-chat .chat {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.table-chat .chat h3 {
+  padding-right: 34px;
+  font: 600 15px var(--sans);
+}
+
+.table-chat .chat ol {
+  flex: 1;
+  min-height: 2.8em;
+  max-height: none;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.table-chat .chat input {
+  min-height: 40px;
+}
+
+.table-chat .chat button[type='submit'] {
+  min-height: 40px;
+  padding: 0 14px;
+}
+
+.table-chat-hide {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.table-chat-hide:hover:not(:disabled) {
+  background: var(--seg);
+  color: var(--text);
+}
+
+.table-chat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.25);
+  font-weight: 600;
+}
+
+.table-chat-pill .count-badge {
+  margin-left: 0;
+}
+
+/* Desktop: linksboven naast het bord, boven de plek links. */
+@media (min-width: 1024px) {
+  .arena > .table-chat,
+  .arena > .table-chat-pill {
+    position: absolute;
+    top: 6px;
+    left: 14px;
+    z-index: 5;
+  }
+
+  .arena > .table-chat {
+    width: clamp(250px, 21vw, 330px);
+    max-height: min(44%, 360px);
+  }
+
+  /* De chat staat al in beeld: geen chatballonnen op het bord; porren komen rechtsboven. */
+  .arena.with-chat .bubble:not(.poke) {
+    display: none;
+  }
+
+  .arena.with-chat .bubbles {
+    left: auto;
+    right: 8px;
+    align-items: flex-end;
+  }
+}
+
+/* Tablet en telefoon: onder het bord (en de keuzes), boven je kaarten. */
+@media (max-width: 1023px) {
+  .game-main > .table-chat,
+  .game-main > .table-chat-pill {
+    flex: none;
+    margin: 0 14px 8px;
+  }
+
+  .game-main > .table-chat {
+    padding: 8px 12px 10px;
+  }
+
+  .table-chat .chat ol {
+    max-height: 110px;
+  }
+}
+
+@media (max-width: 600px) {
+  .game-main > .table-chat,
+  .game-main > .table-chat-pill {
+    margin: 0 12px 8px;
+  }
+
+  .table-chat .chat ol {
+    max-height: 92px;
   }
 }
 

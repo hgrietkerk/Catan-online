@@ -271,7 +271,8 @@ function Online({ context }: { context: GuideContext }) {
       <h3>Samen aan tafel</h3>
       <ul>
         <li>
-          Onder <strong>Spelers, chat en log</strong> zitten de chat en <strong>🎙️ Spraak en video</strong>. Met{' '}
+          De chat staat tijdens het spel altijd in beeld (met <strong>–</strong> klap je hem in). Onder{' '}
+          <strong>Spelers, gesprek en log</strong> zit <strong>🎙️ Spraak en video</strong>. Met{' '}
           <strong>Rond het bord</strong> zitten de anderen (en hun camera) rondom het bord, met <strong>Groot bord</strong>{' '}
           krijgt het bord alle ruimte.
         </li>
@@ -310,7 +311,7 @@ function Async({ context }: { context: GuideContext }) {
           hoeveel tijd je nog hebt.
         </li>
         <li>
-          Onder <strong>Spelers, chat en log</strong> (tabblad Chat) staat het seintjespaneel. Wacht het spel op iemand die offline is, dan verschijnt de knop{' '}
+          Onder <strong>Spelers, gesprek en log</strong> (tabblad Gesprek) staat het seintjespaneel. Wacht het spel op iemand die offline is, dan verschijnt de knop{' '}
           <strong>📲 Seintje aan … via WhatsApp</strong>.
         </li>
         <li>Wie weg is, staat op "offline", maar er neemt geen bot over: de plek wacht.</li>
@@ -386,7 +387,7 @@ function Leave() {
       <ul>
         <li>
           Je plek hoort bij het apparaat waarop je meedeed. Wil je verder op je telefoon, kies dan{' '}
-          <strong>Verder op je telefoon</strong> (bij Verlaten, in de wachtkamer of onder Spelers, chat en log) en scan de code
+          <strong>Verder op je telefoon</strong> (bij Verlaten, in de wachtkamer of onder Spelers, gesprek en log) en scan de code
           met de camera van je telefoon.
         </li>
         <li>Je telefoon neemt je plek over, met dezelfde kaarten. Op het andere scherm kun je hem terugnemen met <strong>Hier verder spelen</strong>.</li>
