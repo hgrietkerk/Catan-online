@@ -833,7 +833,7 @@ details.group summary h3 {
 }
 
 .token-number {
-  font-size: 19px;
+  font-size: 22px;
   font-weight: 800;
   text-anchor: middle;
   dominant-baseline: central;
@@ -907,7 +907,8 @@ details.group summary h3 {
 
 /* 's Nachts branden de lampen: ramen en deuren geel. */
 .board.mood-nacht .building-window,
-.board-scene.mood-nacht .stand-window {
+.board-scene.mood-nacht .stand-window,
+.board.mood-nacht .mill-window {
   fill: #ffd766;
 }
 
@@ -1018,6 +1019,208 @@ details.group summary h3 {
   .boat,
   .stand-boat svg {
     animation: none;
+  }
+}
+
+/*
+ * Het levende eiland (IslandLife): alles decoratie, klikken gaan erdoorheen. Elke figuur heeft zijn
+ * eigen moment (--d) en tempo (--t), zodat het eiland niet in de maat beweegt.
+ */
+.life {
+  pointer-events: none;
+}
+
+.life-shadow {
+  fill: rgb(20 30 10 / 0.28);
+}
+
+/* Bomen wiegen vanaf de voet */
+.sway {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: eil-sway var(--t, 4s) ease-in-out var(--d, 0s) infinite alternate;
+}
+
+@keyframes eil-sway {
+  from {
+    transform: rotate(-3deg);
+  }
+  to {
+    transform: rotate(3deg);
+  }
+}
+
+/* Schapen lopen een stukje, staan stil, draaien om en lopen terug */
+.graze {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: eil-graze var(--t, 18s) linear var(--d, 0s) infinite;
+}
+
+@keyframes eil-graze {
+  0%,
+  8% {
+    transform: translateX(-6px) scaleX(1);
+  }
+  40%,
+  48% {
+    transform: translateX(6px) scaleX(1);
+  }
+  50%,
+  58% {
+    transform: translateX(6px) scaleX(-1);
+  }
+  90%,
+  98% {
+    transform: translateX(-6px) scaleX(-1);
+  }
+  100% {
+    transform: translateX(-6px) scaleX(1);
+  }
+}
+
+/* Molenwieken draaien rond de as */
+.spin {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: eil-spin var(--t, 9s) linear var(--d, 0s) infinite;
+}
+
+@keyframes eil-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Rook uit de steenoven: opstijgen, groter worden, vervagen */
+.puff {
+  fill: #ece7dd;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: eil-puff 3.75s ease-out var(--d, 0s) infinite;
+}
+
+@keyframes eil-puff {
+  0% {
+    transform: translate(0, 0) scale(0.5);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translate(5px, -18px) scale(1.9);
+    opacity: 0;
+  }
+}
+
+.kiln-glow {
+  animation: eil-glow var(--t, 1.4s) ease-in-out var(--d, 0s) infinite alternate;
+}
+
+@keyframes eil-glow {
+  from {
+    opacity: 0.65;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Branding: een golfje rolt naar het strand en vloeit weg */
+.surf {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  opacity: 0;
+  animation: eil-surf var(--t, 5s) ease-in-out var(--d, 0s) infinite;
+}
+
+@keyframes eil-surf {
+  0% {
+    transform: translateY(30px) scaleX(0.7);
+    opacity: 0;
+  }
+  45% {
+    opacity: 0.8;
+  }
+  80% {
+    transform: translateY(7px) scaleX(1);
+    opacity: 0.5;
+  }
+  100% {
+    transform: translateY(5px) scaleX(1.05);
+    opacity: 0;
+  }
+}
+
+/* Zeilbootjes in open zee: heen, omdraaien, terug */
+.sail {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: eil-sail 46s linear var(--d, 0s) infinite;
+}
+
+@keyframes eil-sail {
+  0% {
+    transform: translateX(-26px) scaleX(1);
+  }
+  47% {
+    transform: translateX(26px) scaleX(1);
+  }
+  50% {
+    transform: translateX(26px) scaleX(-1);
+  }
+  97% {
+    transform: translateX(-26px) scaleX(-1);
+  }
+  100% {
+    transform: translateX(-26px) scaleX(1);
+  }
+}
+
+/* Gekanteld: het zeilbootje is een staand stuk; het vaart in zijn eigen breedte. */
+.stand-boat.sail {
+  animation: none;
+}
+
+.stand-boat.sail svg {
+  animation: eil-sail-stand 46s linear var(--d, 0s) infinite;
+}
+
+@keyframes eil-sail-stand {
+  0% {
+    transform: translateX(-70%) scaleX(1);
+  }
+  47% {
+    transform: translateX(70%) scaleX(1);
+  }
+  50% {
+    transform: translateX(70%) scaleX(-1);
+  }
+  97% {
+    transform: translateX(-70%) scaleX(-1);
+  }
+  100% {
+    transform: translateX(-70%) scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sway,
+  .graze,
+  .spin,
+  .kiln-glow,
+  .sail,
+  .stand-boat.sail svg {
+    animation: none;
+  }
+  .puff,
+  .surf {
+    animation: none;
+    opacity: 0.35;
   }
 }
 
@@ -1164,7 +1367,7 @@ details.group summary h3 {
     opacity: 0.9;
   }
   50% {
-    transform: scale(1.4);
+    transform: scale(1.3);
     opacity: 0.4;
   }
 }
