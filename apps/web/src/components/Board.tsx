@@ -9,13 +9,14 @@ import {
 
 /** Wat het bord nodig heeft; zowel `GameState` als `PlayerView` voldoen hieraan. */
 export type BoardData = Pick<GameState, 'board' | 'robber' | 'vertices' | 'edges'>;
-import { memo, useRef, type CSSProperties, type ReactElement } from 'react';
+import { memo, useMemo, useRef, type CSSProperties, type ReactElement } from 'react';
 import { stageGeometry, TILT_DEG, wobble } from '../game/boardTilt';
 import type { DayPart } from '../game/dayPart';
 import { PLAYER_COLORS, RESOURCE_ICON, RESOURCE_LABEL, TERRAIN_LABEL } from '../game/labels';
 import { ResourceIcon, TerrainIcon } from './BoardIcons';
 import { patternId, TERRAIN_BASE, TerrainDefs } from './TerrainPatterns';
 import { RESOURCE_FX_COLOR } from '../game/fx';
+import { IslandLife, sailSpots } from './IslandLife';
 import { BoatArt, castPoints, PIECE_SCALE, StandingPiece } from './TiltPieces';
 
 /** Pixels per bordeenheid (straal van een zeshoek). */
@@ -144,6 +145,10 @@ function portLabel(type: PortType) {
   return type === 'generic' ? { ratio: '3:1', icon: '?' } : { ratio: '2:1', icon: RESOURCE_ICON[type] };
 }
 
+/** Het getalfiche: zijn midden (onder het tegelmidden) en straal, in bordeenheden. */
+export const TOKEN_Y = 0.14;
+export const TOKEN_R = 0.33;
+
 /** Hoe lang een net gebouwd stuk zijn animatie houdt (ms). */
 const FRESH_MS = 1400;
 
@@ -192,6 +197,12 @@ export const Board = memo(function Board({
   const tilted = scene === 'tilt';
   const tinted = mood !== 'dag';
   const ports = portSpots(state.board.ports, graph, pos);
+  const terrains = useMemo(() => state.board.hexes.map((h) => h.terrain), [state.board]);
+  const portEdges = useMemo(() => state.board.ports.map((p) => p.edge), [state.board]);
+  const sails = sailSpots(
+    sea,
+    ports.flatMap((p) => [{ x: p.cx, y: p.cy }, ...(p.boat ? [{ x: p.bx, y: p.by }] : [])]),
+  );
   // Gekanteld: rechts van het midden staan de stukken gespiegeld (zijvlak in het licht).
   const midX = bounds.x + bounds.w / 2;
   const standing: { y: number; el: ReactElement }[] = [];
@@ -306,11 +317,15 @@ export const Board = memo(function Board({
             </g>
           );
         })}
+
+        {/* Het levende eiland: bomen, schapen, molens, rook en branding (kleurt mee met het dagdeel) */}
+        <IslandLife graph={graph} terrains={terrains} portEdges={portEdges} unit={S} />
       </g>
 
-      {/* Bij elke haven een bootje dat zacht dobbert (gekanteld: rechtop, als staand stuk) */}
+      {/* Om en om ligt bij een haven een bootje dat zacht dobbert (gekanteld: rechtop, als staand stuk) */}
       <g className="boats" aria-hidden>
-        {ports.map(({ port, bx, by, cx }, i) => {
+        {ports.map(({ port, bx, by, cx, boat }, i) => {
+          if (!boat) return null;
           const flip = bx < cx;
           if (tilted) {
             standing.push({
@@ -336,6 +351,29 @@ export const Board = memo(function Board({
               <g transform={`translate(${bx} ${by}) scale(${flip ? -PIECE_SCALE : PIECE_SCALE} ${PIECE_SCALE})`}>
                 <g className="boat" style={{ ['--bob' as string]: `${-(i * 0.7) % 3}s` }}>
                   <BoatArt flag={portFlag(port.type)} />
+                </g>
+              </g>
+            </g>
+          );
+        })}
+        {/* Twee zeilbootjes die in open zee heen en weer varen */}
+        {sails.map((p, i) => {
+          const drift = { ['--d' as string]: `${-(i * 23 + 7)}s` } as CSSProperties;
+          if (tilted) {
+            standing.push({
+              y: p.y,
+              el: <StandingPiece key={`sail${i}`} kind="boat" x={p.x} y={p.y} bounds={bounds} flag={SAIL_FLAG} className="sail" style={drift} />,
+            });
+            return null;
+          }
+          return (
+            <g key={`sail${i}`} filter={tinted ? 'url(#eil-mood)' : undefined} transform={`translate(${p.x} ${p.y})`}>
+              <g className="sail" style={drift}>
+                <ellipse cx={0} cy={0} rx={S * 0.26} ry={S * 0.06} className="boat-wake" />
+                <g transform={`scale(${PIECE_SCALE * 0.85})`}>
+                  <g className="boat" style={{ ['--bob' as string]: `${-i * 1.3}s` }}>
+                    <BoatArt flag={SAIL_FLAG} />
+                  </g>
                 </g>
               </g>
             </g>
@@ -380,9 +418,9 @@ export const Board = memo(function Board({
           const cy = hex.center.y * S;
           const red = number === 6 || number === 8;
           // Gekanteld: het getalfiche ligt er net iets scheef op (vast per tegel).
-          const tokenTurn = tilted ? `rotate(${Math.round((wobble(hex.id, 5) - 0.5) * 90) / 10} ${cx} ${cy + S * 0.13})` : undefined;
-          const ty = cy + S * 0.13;
-          const r = S * 0.28;
+          const ty = cy + S * TOKEN_Y;
+          const tokenTurn = tilted ? `rotate(${Math.round((wobble(hex.id, 5) - 0.5) * 90) / 10} ${cx} ${ty})` : undefined;
+          const r = S * TOKEN_R;
           const dots = pips(number);
           return (
             <g key={hex.id} className="token" transform={tokenTurn}>
@@ -390,12 +428,12 @@ export const Board = memo(function Board({
               {/* Gekanteld: de dikte van het fiche */}
               {tilted && <circle cx={cx} cy={ty + 2.5} r={r} className="token-side" />}
               <circle cx={cx} cy={ty} r={r} className="token-rim" />
-              <circle cx={cx} cy={ty - 1.2} r={r - 2.2} className="token-disc" />
-              <text x={cx} y={ty - S * 0.06} className={`token-number${red ? ' red' : ''}`}>
+              <circle cx={cx} cy={ty - 1.2} r={r - 2.4} className="token-disc" />
+              <text x={cx} y={ty - S * 0.07} className={`token-number${red ? ' red' : ''}`}>
                 {number}
               </text>
               {Array.from({ length: dots }, (_, i) => (
-                <circle key={i} cx={cx + (i - (dots - 1) / 2) * S * 0.068} cy={ty + S * 0.15} r={S * 0.027} className={`pip${red ? ' red' : ''}`} />
+                <circle key={i} cx={cx + (i - (dots - 1) / 2) * S * 0.076} cy={ty + S * 0.175} r={S * 0.03} className={`pip${red ? ' red' : ''}`} />
               ))}
             </g>
           );
@@ -587,7 +625,7 @@ export const Board = memo(function Board({
         return (
           <g key={`hv${v}`} className="vertex-target" onClick={() => onVertex(v)} data-vertex={v}>
             <circle cx={x * S} cy={y * S} r={S * 0.4} className="vertex-hit" />
-            <circle cx={x * S} cy={y * S} r={S * 0.22} className="vertex-glow" />
+            <circle cx={x * S} cy={y * S} r={S * 0.18} className="vertex-glow" />
             <circle cx={x * S} cy={y * S} r={S * 0.13} className="vertex-mark" />
           </g>
         );
@@ -651,11 +689,23 @@ interface PortSpot {
   /** Waar het bootje ligt (pixels, de waterlijn): naast het dek, aan de kant die verder weg ligt op het scherm. */
   bx: number;
   by: number;
+  /**
+   * Om en om ligt er een bootje: rond het eiland geteld (vanaf boven, met de klok mee) bij de tweede,
+   * vierde, … haven. Bij een oneven aantal liggen er zo nooit twee bootjes naast elkaar.
+   */
+  boat: boolean;
 }
 
 /** Waar de havens liggen: steigers vanaf de kust, het bordje iets verder in zee. */
 function portSpots(ports: BoardData['board']['ports'], graph: BoardGraph, pos: (v: number) => { x: number; y: number }): PortSpot[] {
-  return ports.map((port) => {
+  const angle = (port: BoardData['board']['ports'][number]) => {
+    const [a, b] = graph.edges[port.edge]!.vertices.map(pos) as [{ x: number; y: number }, { x: number; y: number }];
+    // Vanaf boven (−90°) met de klok mee: 0 tot 2π.
+    return (Math.atan2(a.y + b.y, a.x + b.x) + Math.PI * 2.5) % (Math.PI * 2);
+  };
+  const order = ports.map((port, i) => ({ i, at: angle(port) })).sort((p, q) => p.at - q.at);
+  const rank = new Map(order.map((o, k) => [o.i, k]));
+  return ports.map((port, i) => {
     const [a, b] = graph.edges[port.edge]!.vertices.map(pos) as [{ x: number; y: number }, { x: number; y: number }];
     const mx = (a.x + b.x) / 2;
     const my = (a.y + b.y) / 2;
@@ -671,9 +721,12 @@ function portSpots(ports: BoardData['board']['ports'], graph: BoardGraph, pos: (
       tx = -tx;
       ty = -ty;
     }
-    return { port, a, b, cx, cy, bx: cx + (tx * 0.6 + nx * 0.06) * S, by: cy + (ty * 0.6 + ny * 0.06) * S };
+    return { port, a, b, cx, cy, bx: cx + (tx * 0.6 + nx * 0.06) * S, by: cy + (ty * 0.6 + ny * 0.06) * S, boat: rank.get(i)! % 2 === 1 };
   });
 }
+
+/** De wimpel van de zeilbootjes in open zee. */
+const SAIL_FLAG = '#e04f3a';
 
 /** De wimpel van het havenbootje: de kleur van de grondstof, wit bij een 3:1-haven. */
 function portFlag(type: PortType): string {

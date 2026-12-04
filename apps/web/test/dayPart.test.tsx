@@ -36,20 +36,22 @@ const board = (mood?: DayPart, opts: { scene?: 'tilt' | 'flat'; highlights?: Hig
 const count = (html: string, cls: string) => html.split(`class="${cls}"`).length - 1;
 
 describe('dagdelen: de klok', () => {
-  it('dag van 6 tot 18 uur, schemer van 18 tot 22 uur, nacht van 22 tot 6 uur', () => {
+  it('dag van 6 tot 18 uur, schemer van 18 tot 23 uur, nacht van 23 tot 6 uur', () => {
     expect(dayPartAt(at(5, 59))).toBe('nacht');
     expect(dayPartAt(at(6, 0))).toBe('dag');
     expect(dayPartAt(at(12, 30))).toBe('dag');
     expect(dayPartAt(at(17, 59))).toBe('dag');
     expect(dayPartAt(at(18, 0))).toBe('schemer');
-    expect(dayPartAt(at(21, 59))).toBe('schemer');
-    expect(dayPartAt(at(22, 0))).toBe('nacht');
+    expect(dayPartAt(at(22, 0))).toBe('schemer');
+    expect(dayPartAt(at(22, 59))).toBe('schemer');
+    expect(dayPartAt(at(23, 0))).toBe('nacht');
     expect(dayPartAt(at(0, 0))).toBe('nacht');
   });
 
   it('weet wanneer het volgende dagdeel begint (ook over middernacht)', () => {
     expect(nextDayPartChange(at(10, 30))).toEqual(at(18));
-    expect(nextDayPartChange(at(18, 0))).toEqual(at(22));
+    expect(nextDayPartChange(at(18, 0))).toEqual(at(23));
+    expect(nextDayPartChange(at(22, 30))).toEqual(at(23));
     expect(nextDayPartChange(at(3, 0))).toEqual(at(6));
     expect(nextDayPartChange(at(23, 15))).toEqual(new Date(2026, 11, 5, 6, 0));
   });
@@ -115,7 +117,7 @@ describe('dagdelen: de keuze in het menu', () => {
     expect(html).toContain('aria-label="Sfeer op het eiland"');
     expect(html).toContain('nu nacht');
     expect(html).toContain('<button type="button" aria-pressed="true" title="Volgt de klok: dag 6–18 uur');
-    expect(html).toContain('Dag 6–18 uur, schemer 18–22 uur, nacht 22–6 uur.');
+    expect(html).toContain('Dag 6–18 uur, schemer 18–23 uur, nacht 23–6 uur.');
     expect(html.split('<button').length - 1).toBe(4);
   });
 

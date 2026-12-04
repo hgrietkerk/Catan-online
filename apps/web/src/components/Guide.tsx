@@ -221,8 +221,8 @@ function Rules({ context }: { context: GuideContext }) {
         <li>
           <strong>Met de bank</strong>: 4 dezelfde kaarten voor 1 naar keuze. Heb je een dorp of stad aan een haven, dan 3 voor
           1, of 2 voor 1 met de grondstof van die haven. Een haven ligt aan het eind van twee houten steigers; de hoeken waar
-          die steigers de kust raken, zijn de plekken die bij de haven horen. Het wimpeltje op het bootje heeft de kleur van de
-          grondstof (wit bij 3:1).
+          die steigers de kust raken, zijn de plekken die bij de haven horen. Ligt er een bootje bij (om en om), dan heeft zijn
+          wimpeltje de kleur van de grondstof (wit bij 3:1).
         </li>
         <li>
           <strong>Met spelers</strong>: doe een voorstel. De anderen nemen het aan, weigeren of doen een tegenbod. Ruilen kan
@@ -366,9 +366,13 @@ function Online({ context }: { context: GuideContext }) {
           recht van boven op, met <strong>3D-bord</strong> kantelt het weer. Je keuze wordt op dit apparaat onthouden.
         </li>
         <li>
-          Het eiland volgt de klok: overdag licht, van 18 tot 22 uur <strong>schemer</strong> en van 22 tot 6 uur{' '}
+          Het eiland volgt de klok: overdag licht, van 18 tot 23 uur <strong>schemer</strong> en van 23 tot 6 uur{' '}
           <strong>nacht</strong>, met lichtjes in de huizen en vuurvliegjes in het bos. Onder <strong>Menu → Sfeer</strong>{' '}
           kies je de klok of altijd dag, schemer of nacht.
+        </li>
+        <li>
+          Het eiland leeft: bomen wiegen, schapen grazen, molens draaien, uit de steenoven komt rook, golfjes rollen naar
+          het strand en in open zee varen twee zeilbootjes. Alles is versiering; met <em>minder beweging</em> staat het stil.
         </li>
         <li>
           Bouwen is een feestje: bij een dorp of stad schudt het bord even, met confetti, een lichtbundel,{' '}

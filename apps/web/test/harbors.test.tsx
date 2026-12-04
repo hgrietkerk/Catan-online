@@ -50,32 +50,54 @@ describe('havens op steigers met bootjes', () => {
     expect(count(html, 'port')).toBe(ports.length);
   });
 
-  it('bij elke haven een bootje, met een wimpel in de kleur van de grondstof (wit bij 3:1)', () => {
+  /** Havenbordjes en bootjes (kielzog) uit de tekening, in pixels. */
+  const discs = (html: string) =>
+    [...html.matchAll(/<circle cx="([-\d.e]+)" cy="([-\d.e]+)" r="[\d.]+" class="port-disc"/g)].map((m) => ({ x: Number(m[1]), y: Number(m[2]) }));
+  /** Het kielzog van de havenbootjes (de zeilbootjes tekenen het hunne rond hun eigen midden). */
+  const wakes = (html: string) =>
+    [...html.matchAll(/<ellipse cx="([-\d.e]+)" cy="([-\d.e]+)" rx="18" ry="[\d.]+" class="boat-wake"/g)].map((m) => ({ x: Number(m[1]), y: Number(m[2]) }));
+  const sailing = (html: string) =>
+    [...html.matchAll(/<g transform="translate\(([-\d.]+) ([-\d.]+)\)"><g class="sail"/g)].map((m) => ({ x: Number(m[1]), y: Number(m[2]) }));
+  const near = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y) < 60 * 0.8;
+  const harborBoats = Math.floor(ports.length / 2);
+
+  it('om en om ligt er bij een haven een bootje, rond het eiland geteld', () => {
     const html = board();
-    expect(count(html, 'boat')).toBe(ports.length);
-    expect(count(html, 'boat-wake')).toBe(ports.length);
-    for (const port of ports) {
-      const flag = port.type === 'generic' ? '#ffffff' : RESOURCE_FX_COLOR[port.type];
-      expect(html).toContain(`fill="${flag}"`);
-    }
+    const badges = discs(html);
+    expect(badges).toHaveLength(ports.length);
+    const boats = wakes(html).filter((w) => badges.some((d) => near(d, w)));
+    expect(boats).toHaveLength(harborBoats);
+    // Rond het eiland (vanaf boven, met de klok mee): niet, wel, niet, wel … nooit twee naast elkaar.
+    const ring = [...badges].sort((p, q) => (Math.atan2(p.y, p.x) + Math.PI * 2.5) % (Math.PI * 2) - (Math.atan2(q.y, q.x) + Math.PI * 2.5) % (Math.PI * 2));
+    expect(ring.map((d) => boats.some((b) => near(d, b)))).toEqual(ring.map((_, k) => k % 2 === 1));
+  });
+
+  it('het havenbootje heeft een wimpel in de kleur van de grondstof (wit bij 3:1); de zeilbootjes een rode', () => {
+    const html = board();
+    // Havenbootjes plus de twee zeilbootjes in open zee.
+    expect(count(html, 'boat')).toBe(harborBoats + 2);
+    expect(count(html, 'boat-wake')).toBe(harborBoats + 2);
+    expect(html.match(/<path d="M 0\.3 -21\.6[^>]*fill="([^"]+)"/g)).toHaveLength(harborBoats + 2);
+    const flags = new Set([...html.matchAll(/<path d="M 0\.3 -21\.6[^>]*fill="([^"]+)"/g)].map((m) => m[1]));
+    const allowed = new Set(['#e04f3a', '#ffffff', ...Object.values(RESOURCE_FX_COLOR)]);
+    for (const f of flags) expect(allowed.has(f!)).toBe(true);
+    expect(flags.has('#e04f3a')).toBe(true);
   });
 
   it('gekanteld staan de bootjes rechtop, als staand stuk', () => {
     const html = board('tilt');
-    expect(count(html, 'stand stand-boat')).toBe(ports.length);
+    expect(count(html, 'stand stand-boat')).toBe(harborBoats);
+    expect(count(html, 'stand stand-boat sail')).toBe(2);
     expect(count(html, 'boat')).toBe(0);
-    // Het kielzog blijft plat op het water.
-    expect(count(html, 'boat-wake')).toBe(ports.length);
+    // Het kielzog van de havenbootjes blijft plat op het water.
+    expect(count(html, 'boat-wake')).toBe(harborBoats);
   });
 
-  it('het bootje ligt naast het dek, niet erop of op het land', () => {
+  it('alle bootjes liggen in zee, niet op het land', () => {
     const graph = graphForBoard(state.board);
     const html = board();
-    const boats = [...html.matchAll(/class="boat-wake" cx="([-\d.]+)" cy="([-\d.]+)"|cx="([-\d.]+)" cy="([-\d.]+)"[^>]*class="boat-wake"/g)].map((m) => ({
-      x: Number(m[1] ?? m[3]),
-      y: Number(m[2] ?? m[4]),
-    }));
-    expect(boats).toHaveLength(ports.length);
+    const boats = [...wakes(html), ...sailing(html)];
+    expect(boats).toHaveLength(harborBoats + 2);
     const centers = graph.hexes.map((h) => ({ x: h.center.x * 60, y: h.center.y * 60 }));
     for (const b of boats) {
       // Ver genoeg van elk tegelmidden: in zee.

@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 
 /**
  * Dagdelen: het eiland volgt de klok van wie kijkt. Overdag (6 tot 18 uur) zoals altijd, van 18 tot
- * 22 uur schemer (warm, een lage zon), van 22 tot 6 uur nacht (blauw, met lichtjes in de huizen en
+ * 23 uur schemer (warm, een lage zon), van 23 tot 6 uur nacht (blauw, met lichtjes in de huizen en
  * vuurvliegjes in het bos). In het menu kun je ook een vaste sfeer kiezen.
  */
 export type DayPart = 'dag' | 'schemer' | 'nacht';
@@ -21,11 +21,11 @@ export const MOOD_CHOICES: { value: MoodChoice; label: string }[] = [
 const STARTS: { hour: number; part: DayPart }[] = [
   { hour: 6, part: 'dag' },
   { hour: 18, part: 'schemer' },
-  { hour: 22, part: 'nacht' },
+  { hour: 23, part: 'nacht' },
 ];
 
 /** Uitleg bij "Klok". */
-export const CLOCK_NOTE = 'Dag 6–18 uur, schemer 18–22 uur, nacht 22–6 uur.';
+export const CLOCK_NOTE = 'Dag 6–18 uur, schemer 18–23 uur, nacht 23–6 uur.';
 
 /** Het dagdeel op dit moment (plaatselijke tijd). */
 export function dayPartAt(date: Date): DayPart {
@@ -35,7 +35,7 @@ export function dayPartAt(date: Date): DayPart {
   return part;
 }
 
-/** Het eerstvolgende moment waarop het dagdeel wisselt (6, 18 of 22 uur), na `date`. */
+/** Het eerstvolgende moment waarop het dagdeel wisselt (6, 18 of 23 uur), na `date`. */
 export function nextDayPartChange(date: Date): Date {
   for (const s of STARTS) {
     const at = new Date(date);
@@ -69,7 +69,7 @@ export function saveMood(choice: MoodChoice) {
   }
 }
 
-/** Het dagdeel volgens de klok; wisselt vanzelf om 6, 18 en 22 uur (en na terugkomen in de app). */
+/** Het dagdeel volgens de klok; wisselt vanzelf om 6, 18 en 23 uur (en na terugkomen in de app). */
 export function useClockDayPart(): DayPart {
   const [part, setPart] = useState(() => dayPartAt(new Date()));
   useEffect(() => {
