@@ -13,6 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.10.0",
     "@catan-online/engine": "0.1.0",
     "@catan-online/protocol": "0.1.0",
     "pg": "^8.13.1",

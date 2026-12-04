@@ -370,6 +370,13 @@ function Online({ context }: { context: GuideContext }) {
           De host kiest of de chat netjes is (grove woorden worden sterretjes) of de volwassenenversie (18+). Iedereen kan zelf
           een speler dempen.
         </li>
+        <li>
+          Zitten er bots aan tafel, dan kunnen ze <strong>meepraten in de chat</strong>: noem er een bij naam (&ldquo;Hoi
+          Ada&rdquo;) en hij antwoordt, ieder op zijn eigen manier. Speel je alleen tegen bots, dan antwoordt er altijd een.
+          Een bot weet wat er op tafel ligt en kent zijn eigen kaarten (die verklapt hij niet); afspraken maken in de chat kan
+          niet, ruilen gaat via <strong>Ruilen</strong>. Of de bots praten, hangt af van de server: de chat zegt het als ze
+          meedoen.
+        </li>
       </ul>
     </>
   );

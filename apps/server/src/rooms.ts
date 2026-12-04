@@ -45,6 +45,7 @@ import {
   type SignalData,
   type TurnTimer,
 } from '@catan-online/protocol';
+import { botChatRequest, pickResponder, type BotChatter } from './botchat.js';
 import { advanceClock, shiftClock, type TurnClock } from './clock.js';
 import { hashPin, randomPin, verifyPin } from './pin.js';
 import { MemoryStore, type Appended, type LoadedRoom, type RoomStore, type StoredRoom } from './store.js';
@@ -114,6 +115,14 @@ export class Room {
   pausedAt = 0;
   autopilotKey = '';
 
+  // Pratende bots
+  /** Welke bot straks antwoordt (na wat bedenktijd), op wie. */
+  botChatDue: { token: string; to: string; at: number } | null = null;
+  /** Er is al een antwoord onderweg. */
+  botChatBusy = false;
+  /** Wanneer de bots in dit uur iets zeiden (limiet per kamer). */
+  botChatTimes: number[] = [];
+
   constructor(
     readonly code: string,
     public lastActivity: number,
@@ -156,6 +165,14 @@ export interface RoomManagerOptions {
   notify?: Notifier | null;
   /** Publieke VAPID-sleutel die browsers nodig hebben om zich voor pushmeldingen aan te melden. */
   pushKey?: string | null;
+  /** Laat bots antwoorden in de chat (Claude); `null` = bots zwijgen. */
+  botChat?: BotChatter | null;
+  /** Bedenktijd voor een bot antwoordt; een nieuw bericht in die tijd schuift het antwoord op (ms). */
+  botChatDelayMs?: number;
+  /** Hoeveel berichten de bots samen per kamer per uur mogen sturen. */
+  botChatPerHour?: number;
+  /** Hoeveel berichten alle bots samen per dag mogen sturen (kosten). */
+  botChatPerDay?: number;
   store?: RoomStore;
   now?: () => number;
   log?: (message: string) => void;
@@ -225,6 +242,10 @@ export class RoomManager {
   private readonly sessions = new Map<Connection, { room: Room; member: Member | null }>();
   private readonly opts: Required<RoomManagerOptions>;
   private readonly random = createRandom(randomInt(2 ** 31));
+  /** Berichten van pratende bots vandaag (over alle kamers), en welke dag dat is. */
+  private botChatDay = '';
+  private botChatToday = 0;
+  private botChatLimitLogged = '';
 
   constructor(options: RoomManagerOptions = {}) {
     this.opts = {
@@ -239,6 +260,10 @@ export class RoomManager {
       idleAsyncMs: 21 * 24 * 60 * 60_000,
       notify: null,
       pushKey: null,
+      botChat: null,
+      botChatDelayMs: 1500,
+      botChatPerHour: 30,
+      botChatPerDay: 300,
       store: new MemoryStore(),
       now: Date.now,
       log: () => undefined,
@@ -251,7 +276,7 @@ export class RoomManager {
   }
 
   stats() {
-    return { rooms: this.rooms.size, connections: this.sessions.size, store: this.opts.store.kind };
+    return { rooms: this.rooms.size, connections: this.sessions.size, store: this.opts.store.kind, botChatToday: this.botChatToday };
   }
 
   handle(conn: Connection, msg: ClientMessage): void {
@@ -362,6 +387,7 @@ export class RoomManager {
   tick(): void {
     const now = this.opts.now();
     for (const room of this.rooms.values()) {
+      this.botChatStep(room, now);
       if (room.status !== 'playing' || !room.game) continue;
 
       // Geen mens verbonden: spel pauzeren (geen bots, geen timer) tot iemand terugkomt.
@@ -926,6 +952,96 @@ export class RoomManager {
     if (room.chat.length > CHAT_HISTORY) room.chat.splice(0, room.chat.length - CHAT_HISTORY);
     this.forEach(room, (c) => c.send({ type: 'chat', messages: [message] }));
     this.persist(room);
+    this.queueBotChat(room, message);
+  }
+
+  // -------------------------------------------------------------------------
+  // Pratende bots
+  // -------------------------------------------------------------------------
+
+  /** Moet er een bot op dit bericht antwoorden? Dan na wat bedenktijd (een nieuw bericht schuift het op). */
+  private queueBotChat(room: Room, message: ChatMessage) {
+    if (!this.opts.botChat || room.status === 'finished') return;
+    const bots = room.members.filter((m) => m.bot).map((m) => ({ id: m.id, name: m.name }));
+    const now = this.opts.now();
+    const id = pickResponder({
+      message,
+      chat: room.chat,
+      bots,
+      humans: room.members.filter((m) => !m.bot).length,
+      now,
+      random: Math.random,
+    });
+    const bot = id === null ? undefined : room.members.find((m) => m.bot && m.id === id);
+    if (bot) room.botChatDue = { token: bot.token, to: message.from, at: now + this.opts.botChatDelayMs };
+  }
+
+  /** Binnen de limieten (per kamer per uur, alle kamers per dag)? Telt het bericht dan meteen mee. */
+  private allowBotChat(room: Room, now: number): boolean {
+    room.botChatTimes = room.botChatTimes.filter((t) => now - t < 60 * 60_000);
+    if (room.botChatTimes.length >= this.opts.botChatPerHour) return false;
+    const day = new Date(now).toISOString().slice(0, 10);
+    if (day !== this.botChatDay) {
+      this.botChatDay = day;
+      this.botChatToday = 0;
+    }
+    if (this.botChatToday >= this.opts.botChatPerDay) {
+      if (this.botChatLimitLogged !== day) this.opts.log(`bot-chat: daglimiet van ${this.opts.botChatPerDay} berichten bereikt`);
+      this.botChatLimitLogged = day;
+      return false;
+    }
+    this.botChatToday++;
+    room.botChatTimes.push(now);
+    return true;
+  }
+
+  private botChatStep(room: Room, now: number) {
+    const due = room.botChatDue;
+    const chatter = this.opts.botChat;
+    if (!due || !chatter || room.botChatBusy || now < due.at) return;
+    room.botChatDue = null;
+    const bot = room.members.find((m) => m.bot && m.token === due.token);
+    if (!bot || !this.allowBotChat(room, now)) return;
+    const names: string[] = [];
+    const isBot: boolean[] = [];
+    for (const m of room.members) {
+      names[m.id] = m.name;
+      isBot[m.id] = m.bot;
+    }
+    const request = botChatRequest({
+      bot: bot.id,
+      names,
+      bots: isBot,
+      status: room.status,
+      game: room.game,
+      events: room.events,
+      chat: room.chat,
+      victoryPoints: room.settings.victoryPoints,
+      botLevel: room.settings.botLevel,
+      chatFilter: room.settings.chatFilter,
+      to: due.to,
+    });
+    room.botChatBusy = true;
+    void chatter(request)
+      .catch((err: unknown) => {
+        this.opts.log(`bot-chat: ${(err as Error).message}`);
+        return null;
+      })
+      .then((text) => {
+        room.botChatBusy = false;
+        // Kamer opgeruimd of bot vertrokken terwijl hij nadacht: dan niets.
+        if (!text || this.rooms.get(room.code) !== room || !room.members.includes(bot)) return;
+        const message: ChatMessage = {
+          from: bot.name,
+          player: bot.id,
+          text: room.settings.chatFilter ? filterProfanity(text) : text,
+          at: this.opts.now(),
+        };
+        room.chat.push(message);
+        if (room.chat.length > CHAT_HISTORY) room.chat.splice(0, room.chat.length - CHAT_HISTORY);
+        this.forEach(room, (c) => c.send({ type: 'chat', messages: [message] }));
+        this.persist(room);
+      });
   }
 
   // -------------------------------------------------------------------------
@@ -1096,6 +1212,7 @@ export class RoomManager {
       protocol: PROTOCOL_VERSION,
       iceServers: this.opts.iceServers,
       pushKey: this.opts.notify ? this.opts.pushKey : null,
+      botChat: this.opts.botChat !== null,
     });
     if (room.game) {
       const viewer = member ? member.id : null;

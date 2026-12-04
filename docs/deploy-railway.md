@@ -52,6 +52,10 @@ De tabellen (`rooms`, `room_events`, `room_actions`, `app_config`) maakt de serv
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | automatisch | Sleutels voor seintjes (Web Push). Niet nodig: zonder deze variabelen maakt de server ze zelf en bewaart ze in Postgres. |
 | `VAPID_SUBJECT` | `https://<RAILWAY_PUBLIC_DOMAIN>` | Contactadres voor de pushdiensten (`https://…` of `mailto:…`). |
 | `PUSH_NOTIFICATIONS` | aan | `off` zet seintjes uit. |
+| `ANTHROPIC_API_KEY` | leeg | Laat bots meepraten in de chat (via Claude). Zonder sleutel zwijgen ze. Zie [Pratende bots](#pratende-bots-claude). |
+| `BOT_CHAT_MODEL` | `claude-opus-5-5` | Het model dat de bots laat praten. |
+| `BOT_CHAT_PER_DAY` | `300` | Zoveel chatberichten mogen alle bots samen per dag sturen (begrenst de kosten). |
+| `BOT_CHAT_PER_HOUR` | `30` | Zoveel chatberichten mogen de bots per kamer per uur sturen. |
 
 ### Seintjes (pushmeldingen)
 
@@ -61,6 +65,15 @@ Bij spellen *op je gemak* (10 minuten tot 24 uur per beurt) krijgt wie aan de be
 - Liever vaste sleutels buiten de database? Maak ze met `npx web-push generate-vapid-keys` en zet ze in `VAPID_PUBLIC_KEY` en `VAPID_PRIVATE_KEY`. Wissel ze niet zomaar: oude abonnementen werken dan niet meer.
 - `/health` toont `"push": true` als seintjes aan staan.
 - Seintjes werken alleen via https (Railway-domeinen zijn https). Op iPhone en iPad moet de speler Eiland eerst via Safari → Delen → **Zet op beginscherm** installeren (iOS 16.4 of nieuwer).
+
+### Pratende bots (Claude)
+
+Met een API-sleutel van Anthropic praten de bots mee in de chat: noem een bot bij naam ("Hoi Ada") en hij antwoordt met een kort berichtje, in zijn eigen karakter. Speel je als enige mens tegen bots, dan antwoordt er altijd een. Hoe de bots spelen, verandert niet: dat blijft de spelcomputer.
+
+- Maak een sleutel in de Claude Console (platform.claude.com → **API keys**; dat is een apart account met eigen betaling, los van een Claude-abonnement) en zet hem bij de spelservice in `ANTHROPIC_API_KEY`. Na de herstart staat in de log "bots praten mee in de chat" en toont `/health` `"botChat": true`.
+- **Kosten.** Een antwoord kost met het standaardmodel ongeveer 1 à 2 cent (de bot leest de stand, de laatste gebeurtenissen en de laatste 20 chatberichten). Met `BOT_CHAT_PER_DAY` (standaard 300 berichten per dag, dus hooguit een paar euro) en `BOT_CHAT_PER_HOUR` (30 per kamer) begrens je dat; daarboven zwijgen de bots tot de volgende dag (of het volgende uur). Stel in de Console ook een bestedingslimiet in.
+- **Wat de bot weet**: wat iedereen op tafel ziet (punten, aantal kaarten, gespeelde ridders, de laatste gebeurtenissen), zijn eigen kaarten (die hij niet precies verklapt) en de chat. Kaarten van anderen en wat er bij een diefstal tussen anderen gestolen werd, ziet hij niet.
+- Gaat er iets mis (sleutel ongeldig, limiet bij Anthropic, storing), dan zegt de bot niets en staat de reden in de log (`bot-chat: …`).
 
 ### Spraak en video: wanneer heb je een TURN-server nodig?
 
