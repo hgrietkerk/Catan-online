@@ -56,6 +56,19 @@ export function saveSession(s: StoredSession) {
   write(SESSION_KEY, null);
 }
 
+/**
+ * Spellen die je met naam en pincode hebt opgehaald (zie `MY_GAMES_PATH`) bij je bewaarde kamers
+ * zetten, bovenaan en in de volgorde van de server (laatst actief eerst). Andere kamers blijven staan.
+ */
+export function rememberSessions(found: { code: string; token: string }[]) {
+  const others = loadSessions().filter((s) => !found.some((f) => f.code === s.code));
+  // Altijd later dan wat er al stond, ook binnen dezelfde milliseconde.
+  const top = Math.max(Date.now(), ...others.map((s) => (s.at ?? 0) + found.length));
+  const fresh = found.map(({ code, token }, i) => ({ code, token, at: top - i }));
+  write(SESSIONS_KEY, [...fresh, ...others].slice(0, MAX_SESSIONS));
+  write(SESSION_KEY, null);
+}
+
 export function forgetSession(code: string | null) {
   if (!code) return;
   write(SESSIONS_KEY, loadSessions().filter((s) => s.code !== code));

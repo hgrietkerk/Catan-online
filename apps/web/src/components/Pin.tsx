@@ -1,5 +1,14 @@
 import type { PlayerId } from '@catan-online/engine';
-import { claimPath, cleanPin, PIN_LENGTH, type ClaimResult, type RoomInfo, type RoomPreview } from '@catan-online/protocol';
+import {
+  claimPath,
+  cleanPin,
+  MY_GAMES_PATH,
+  PIN_LENGTH,
+  type ClaimResult,
+  type MyGamesResult,
+  type RoomInfo,
+  type RoomPreview,
+} from '@catan-online/protocol';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { inviteLink, loadPin, saveName, savePin } from '../online/session';
 import { whatsappLink } from './NotifyPanel';
@@ -73,6 +82,34 @@ async function claimSeat(code: string, name: string, pin: string): Promise<Claim
     });
     const data = (await res.json()) as ClaimResult;
     if (data && typeof data === 'object' && ('token' in data || 'error' in data)) return data;
+  } catch {
+    // hieronder
+  }
+  return { error: 'Geen verbinding met de server. Probeer het zo nog eens.', reason: 'invalid' };
+}
+
+/** Wat er misging bij het ophalen van je spellen, in gewone taal. */
+export function myGamesMessage(result: Extract<MyGamesResult, { error: string }>, now = Date.now()): string {
+  switch (result.reason) {
+    case 'wrong':
+      return 'Geen lopende spellen gevonden met deze naam en pincode. Gebruik precies de naam waarmee je meespeelt.';
+    case 'locked':
+      return `Te vaak een verkeerde pincode.${result.retryIn ? ` Je kunt het om ${clockTime(now + result.retryIn)} weer proberen.` : ''}`;
+    default:
+      return result.error;
+  }
+}
+
+/** Al je lopende spellen ophalen met naam en pincode; bij een netwerkfout een nette melding. */
+export async function findMyGames(name: string, pin: string): Promise<MyGamesResult> {
+  try {
+    const res = await fetch(MY_GAMES_PATH, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ name, pin }),
+    });
+    const data = (await res.json()) as MyGamesResult;
+    if (data && typeof data === 'object' && (Array.isArray((data as { games?: unknown }).games) || 'error' in data)) return data;
   } catch {
     // hieronder
   }

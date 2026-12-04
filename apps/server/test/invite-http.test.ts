@@ -44,11 +44,11 @@ function get(path: string, headers: Record<string, string> = {}) {
 }
 
 function post(path: string, body: string) {
-  return new Promise<{ status: number; body: string }>((resolve, reject) => {
+  return new Promise<{ status: number; body: string; headers: Record<string, unknown> }>((resolve, reject) => {
     const req = request({ host: '127.0.0.1', port, path, method: 'POST', headers: { 'content-type': 'application/json' } }, (res) => {
       let text = '';
       res.on('data', (c) => (text += c));
-      res.on('end', () => resolve({ status: res.statusCode!, body: text }));
+      res.on('end', () => resolve({ status: res.statusCode!, body: text, headers: res.headers }));
     });
     req.on('error', reject);
     req.end(body);
@@ -174,6 +174,33 @@ describe('plek terugnemen met naam en pincode via http', () => {
     expect((await post(path, JSON.stringify({ name: 'x'.repeat(2000), pin: '2468' }))).status).not.toBe(200);
     expect((await post('/api/kamer/ZZZZZ/plek', JSON.stringify({ name: 'Hermen', pin: '2468' }))).status).toBe(404);
     expect((await get(path)).status).toBe(405);
+    ws.close();
+  });
+});
+
+describe('al je spellen ophalen via http', () => {
+  it('goede naam en pincode: je spellen met token; anders een duidelijke fout', async () => {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+    const messages: ServerMessage[] = [];
+    ws.on('message', (d) => messages.push(JSON.parse(d.toString())));
+    await new Promise((r) => ws.once('open', r));
+    ws.send(JSON.stringify({ type: 'create', name: 'Wieteke', pin: '1357' }));
+    for (let i = 0; i < 100 && !messages.some((m) => m.type === 'welcome'); i++) await new Promise((r) => setTimeout(r, 20));
+    const welcome = messages.find((m) => m.type === 'welcome') as Extract<ServerMessage, { type: 'welcome' }>;
+
+    const ok = await post('/api/mijn-spellen', JSON.stringify({ name: 'wieteke', pin: '1357' }));
+    expect(ok.status).toBe(200);
+    expect(ok.headers['cache-control']).toBe('no-store');
+    expect(JSON.parse(ok.body)).toEqual({
+      games: [{ code: welcome.code, token: welcome.token, status: 'lobby', name: 'Wieteke', others: [], yourTurn: false, turn: null, at: expect.any(Number) }],
+    });
+
+    const wrong = await post('/api/mijn-spellen', JSON.stringify({ name: 'Wieteke', pin: '2468' }));
+    expect(wrong.status).toBe(403);
+    expect(JSON.parse(wrong.body)).toMatchObject({ reason: 'wrong' });
+    expect((await post('/api/mijn-spellen', JSON.stringify({ name: 'Wieteke', pin: '12' }))).status).toBe(400);
+    expect((await post('/api/mijn-spellen', 'geen json')).status).toBe(400);
+    expect((await get('/api/mijn-spellen')).status).toBe(405);
     ws.close();
   });
 });

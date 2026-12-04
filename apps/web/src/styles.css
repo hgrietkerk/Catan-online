@@ -4290,6 +4290,33 @@ input.code-input {
   font-size: 19px;
 }
 
+.resume p {
+  margin: 0;
+}
+
+/* Opgehaald met naam en pincode: per spel wie er meedoen en of je aan zet bent. */
+.resume .button-row button.resume-game {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  text-align: left;
+}
+
+.resume-info {
+  font-size: 13px;
+  font-weight: 400;
+  opacity: 0.85;
+}
+
+.resume-game.your-turn .resume-info {
+  font-weight: 600;
+  opacity: 1;
+}
+
 .setting-label {
   display: inline-flex;
   align-items: center;

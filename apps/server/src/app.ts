@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { cleanPin, cleanRoomCode, TURN_PARAM, type ClaimResult } from '@catan-online/protocol';
+import { cleanPin, cleanRoomCode, MY_GAMES_PATH, TURN_PARAM, type ClaimResult, type MyGamesResult } from '@catan-online/protocol';
 import { clientAddress, createLookupLimiter, publicOrigin, renderLinkPreview } from './invite.js';
 import { RoomManager, type RoomManagerOptions } from './rooms.js';
 import { attachSockets, type SocketOptions } from './sockets.js';
@@ -37,6 +37,12 @@ const CLAIM_STATUS: Record<Exclude<ClaimResult, { token: string }>['reason'], nu
   'no-pin': 409,
   unknown: 404,
   'not-found': 404,
+  invalid: 400,
+};
+
+const MY_GAMES_STATUS: Record<Extract<MyGamesResult, { error: string }>['reason'], number> = {
+  wrong: 403,
+  locked: 429,
   invalid: 400,
 };
 
@@ -131,6 +137,19 @@ export function createApp(options: AppOptions): { server: Server; manager: RoomM
         if (!pin || typeof body?.name !== 'string') return sendJson(res, 400, { error: 'Vul je naam en een pincode van 4 cijfers in.', reason: 'invalid' });
         const result = manager.claim(code, body.name, pin);
         sendJson(res, 'token' in result ? 200 : CLAIM_STATUS[result.reason], result);
+      });
+      return;
+    }
+    if (path === MY_GAMES_PATH) {
+      if (req.method !== 'POST') return sendJson(res, 405, { error: 'Alleen POST.', reason: 'invalid' });
+      if (!allowLookup(clientAddress(req))) {
+        return sendJson(res, 429, { error: 'Te veel verzoeken, probeer het zo opnieuw.', reason: 'locked', retryIn: 60_000 });
+      }
+      void readJson(req).then((body) => {
+        const pin = cleanPin(body?.pin);
+        if (!pin || typeof body?.name !== 'string') return sendJson(res, 400, { error: 'Vul je naam en een pincode van 4 cijfers in.', reason: 'invalid' });
+        const result = manager.findGames(body.name, pin);
+        sendJson(res, 'games' in result ? 200 : MY_GAMES_STATUS[result.reason], result);
       });
       return;
     }
