@@ -4,6 +4,7 @@ import { PLAYER_COLORS } from '../game/labels';
 import { TRAINING_NOTE } from '../game/settings';
 import type { HotseatGame, HouseRules as HouseRulesOptions } from '../game/useHotseatGame';
 import type { Intent } from '../online/client';
+import { gameSummary } from '../online/myRooms';
 import { loadName, loadPin, loadSessions, rememberSessions, saveName, savePin, type StoredSession } from '../online/session';
 import { GuideButton } from './Guide';
 import { DEFAULT_RULES, HouseRules, type HouseRulesValue } from './HouseRules';
@@ -90,13 +91,6 @@ export function StartScreen(props: Props) {
       </nav>
     </Pregame>
   );
-}
-
-/** "Jij bent aan zet · beurt 12 · met Anna en Bram" */
-export function gameSummary(game: MyGame): string {
-  const stage = game.status === 'lobby' ? 'wachtkamer' : game.turn === 0 ? 'opbouwronde' : `beurt ${game.turn}`;
-  const names = game.others.length > 1 ? `${game.others.slice(0, -1).join(', ')} en ${game.others.at(-1)}` : game.others[0];
-  return [game.yourTurn && 'Jij bent aan zet', stage, names && `met ${names}`].filter(Boolean).join(' · ');
 }
 
 /** Spellen waar je nog in zit: terug naar je kamer, of verder aan één scherm. */

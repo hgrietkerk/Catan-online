@@ -201,6 +201,12 @@ describe('al je spellen ophalen via http', () => {
     expect((await post('/api/mijn-spellen', JSON.stringify({ name: 'Wieteke', pin: '12' }))).status).toBe(400);
     expect((await post('/api/mijn-spellen', 'geen json')).status).toBe(400);
     expect((await get('/api/mijn-spellen')).status).toBe(405);
+
+    // Met de bewaarde plek (token): zonder pincode.
+    const seats = await post('/api/mijn-spellen', JSON.stringify({ seats: [{ code: welcome.code, token: welcome.token }, { code: 'ZZZZZ', token: 'z'.repeat(32) }] }));
+    expect(seats.status).toBe(200);
+    expect(JSON.parse(seats.body).games.map((g: { code: string }) => g.code)).toEqual([welcome.code]);
+    expect((await post('/api/mijn-spellen', JSON.stringify({ seats: 'onzin' }))).status).toBe(400);
     ws.close();
   });
 });

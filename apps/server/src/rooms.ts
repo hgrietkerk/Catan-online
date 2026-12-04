@@ -32,6 +32,7 @@ import {
   type IceServerConfig,
   type MyGame,
   type MyGamesResult,
+  type SeatKey,
   type PushPayload,
   type PushSubscriptionData,
   type Reaction,
@@ -510,6 +511,18 @@ export class RoomManager {
     this.persist(room);
     this.opts.log(`kamer ${room.code}: plek teruggenomen met pincode`);
     return { token: member.token };
+  }
+
+  /**
+   * Hoe het ervoor staat in de kamers die een browser al kent (kamercode + token), in dezelfde
+   * volgorde. Plekken die niet (meer) bestaan, bots en afgelopen spellen vallen weg.
+   */
+  gamesForSeats(seats: SeatKey[]): MyGame[] {
+    return seats.flatMap(({ code, token }) => {
+      const room = this.rooms.get(code);
+      const member = room?.members.find((m) => m.token === token && !m.bot);
+      return room && member && room.status !== 'finished' ? [myGame(room, member)] : [];
+    });
   }
 
   /**

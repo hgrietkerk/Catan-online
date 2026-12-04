@@ -80,6 +80,8 @@ export interface GameTableProps {
   leave: { label: string; onClick: () => void };
   /** Extra in het menu, boven die knop (bijv. "Handen afschermen"). */
   menuExtra?: ReactNode;
+  /** Naast "Kamer ABCDE" in de kopbalk, bijv. knoppen naar je andere kamers. */
+  barExtra?: ReactNode;
   /** Tabblad Gesprek in de zijlade (online: spraak en video, seintjes). */
   sideExtra?: ReactNode;
   /** De chat aan tafel (online): altijd in beeld, linksboven naast het bord of op de telefoon eronder. */
@@ -408,6 +410,7 @@ export function GameTable(props: GameTableProps) {
       <header className="gamebar">
         <span className="wordmark">Eiland</span>
         <span className="room-pill">{props.subtitle}</span>
+        {props.barExtra}
         <div className="gamebar-actions">
           {props.onAroundChange && me !== null && (
             // Eén knop: je ziet waar je naartoe wisselt.
