@@ -1003,7 +1003,7 @@ details.group summary h3 {
 }
 
 .board-scene.mood-nacht .stand-boat svg {
-  filter: brightness(0.62) saturate(0.7);
+  filter: brightness(0.8) saturate(0.88);
 }
 
 @keyframes eil-bob {
