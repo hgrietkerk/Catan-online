@@ -6,7 +6,7 @@ import type { CSSProperties, ReactNode } from 'react';
  * linksboven: de schaduw van elk stuk valt plat op het bord, naar rechtsvoor.
  */
 
-export type StandKind = 'settlement' | 'city' | 'robber';
+export type StandKind = 'settlement' | 'city' | 'robber' | 'boat';
 
 /** Eén stukeenheid is zoveel bordeenheden. */
 export const PIECE_SCALE = 1.3;
@@ -38,6 +38,15 @@ const SILHOUETTE: Record<StandKind, [number, number][]> = {
     [-4, 19],
     [-5, 14],
   ],
+  boat: [
+    [-10, 0],
+    [10, 0],
+    [10, 4],
+    [1, 6],
+    [1, 20],
+    [-6, 6],
+    [-10, 4],
+  ],
 };
 
 /** Tekenvlak per stuk (de voet op y = 0) en zijn breedte in stukeenheden. */
@@ -45,6 +54,7 @@ const VIEWBOX: Record<StandKind, { box: string; width: number }> = {
   settlement: { box: '-16 -25 32 26', width: 32 },
   city: { box: '-21 -28 42 29', width: 42 },
   robber: { box: '-9 -27 18 28', width: 18 },
+  boat: { box: '-12 -23 24 24', width: 24 },
 };
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -114,6 +124,24 @@ function Robber() {
   );
 }
 
+/**
+ * Een zeilbootje (eigen tekening): houten romp, mast, twee zeilen en een wimpel in de kleur van de
+ * haven. De waterlijn ligt op y = 0, zodat het ook als staand stuk werkt.
+ */
+export function BoatArt({ flag }: { flag: string }) {
+  const ink = { stroke: '#3d2613', strokeWidth: 0.9, strokeLinejoin: 'round' } as const;
+  return (
+    <>
+      <path d="M -10 -4.5 L 10 -4.5 Q 8.5 -0.4 4.5 0 L -5.5 0 Q -9 -0.4 -10 -4.5 Z" fill="#8a5a2b" {...ink} />
+      <path d="M -9.2 -3.4 L 9.2 -3.4" stroke="rgb(255 255 255 / 0.35)" strokeWidth={0.9} strokeLinecap="round" />
+      <path d="M 0 -4.5 L 0 -21" stroke="#3d2613" strokeWidth={1.3} strokeLinecap="round" />
+      <path d="M 1 -20 L 1 -6 L 8.5 -6 Z" fill="#fbf6e9" {...ink} />
+      <path d="M -1 -17.5 L -1 -6 L -6.5 -6 Z" fill="#efe4c8" {...ink} />
+      <path d="M 0.3 -21.6 L 5.2 -20.4 L 0.3 -19.2 Z" fill={flag} stroke="#3d2613" strokeWidth={0.6} strokeLinejoin="round" />
+    </>
+  );
+}
+
 export interface StandProps {
   kind: StandKind;
   /** Spelerskleur (niet bij de rover). */
@@ -130,13 +158,17 @@ export interface StandProps {
   flip?: boolean;
   /** Net gebouwd: valt op zijn plek. */
   drop?: boolean;
+  /** Bootje: de kleur van de wimpel. */
+  flag?: string;
   className?: string;
+  style?: CSSProperties;
 }
 
 /** Eén staand stuk, als HTML-element in het gekantelde vlak (klikken gaan erdoorheen naar het bord). */
-export function StandingPiece({ kind, color = '#888', x, y, bounds, flip = false, drop = false, className }: StandProps) {
+export function StandingPiece({ kind, color = '#888', x, y, bounds, flip = false, drop = false, flag = '#fbf6e9', className, style: extra }: StandProps) {
   const view = VIEWBOX[kind];
   const style: CSSProperties = {
+    ...extra,
     left: pct((x - bounds.x) / bounds.w),
     top: pct((y - bounds.y) / bounds.h),
     width: pct((view.width * PIECE_SCALE) / bounds.w),
@@ -144,6 +176,7 @@ export function StandingPiece({ kind, color = '#888', x, y, bounds, flip = false
   let art: ReactNode;
   if (kind === 'settlement') art = <Settlement color={color} lit={flip} />;
   else if (kind === 'city') art = <City color={color} lit={flip} />;
+  else if (kind === 'boat') art = <BoatArt flag={flag} />;
   else art = <Robber />;
   return (
     <div className={['stand', `stand-${kind}`, drop && 'drop', className].filter(Boolean).join(' ')} style={style} aria-hidden>

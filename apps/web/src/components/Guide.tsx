@@ -220,7 +220,9 @@ function Rules({ context }: { context: GuideContext }) {
       <ul>
         <li>
           <strong>Met de bank</strong>: 4 dezelfde kaarten voor 1 naar keuze. Heb je een dorp of stad aan een haven, dan 3 voor
-          1, of 2 voor 1 met de grondstof van die haven.
+          1, of 2 voor 1 met de grondstof van die haven. Een haven ligt aan het eind van twee houten steigers; de hoeken waar
+          die steigers de kust raken, zijn de plekken die bij de haven horen. Het wimpeltje op het bootje heeft de kleur van de
+          grondstof (wit bij 3:1).
         </li>
         <li>
           <strong>Met spelers</strong>: doe een voorstel. De anderen nemen het aan, weigeren of doen een tegenbod. Ruilen kan
