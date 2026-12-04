@@ -5,6 +5,6 @@ Berichten tussen browser en server, gedeeld door [`apps/server`](../../apps/serv
 | Richting | Berichten |
 |---|---|
 | client → server | `create`, `join`, `resume`, `leave`, `start`, `action`, `chat` |
-| server → client | `welcome` (code + sessietoken), `room` (lobby/spelers), `game` (gefilterde `PlayerView` + legale acties), `events` (gefilterd; `replay` na hervatten), `rejected` (regelfout bij een actie), `chat`, `error` |
+| server → client | `welcome` (code + sessietoken; `botChat`: bots praten mee in de chat), `room` (lobby/spelers), `game` (gefilterde `PlayerView` + legale acties), `events` (gefilterd; `replay` na hervatten), `rejected` (regelfout bij een actie), `chat`, `error` |
 
 `parseClientMessage` controleert de vorm van binnenkomende berichten (grootte, types, kamercode, token, naam- en chatlengte). De spelregels en alle actieparameters worden door de engine gecontroleerd.

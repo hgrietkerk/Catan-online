@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
-import { Chat } from '../src/components/Chat';
+import { botChatTip, Chat } from '../src/components/Chat';
 import { TableChat } from '../src/components/TableChat';
 import { FLOAT_MARGIN, floatStyle, movePanel, parseLayout, resizePanel, toLayout } from '../src/game/floatLayout';
 
@@ -42,6 +42,18 @@ describe('chat aan tafel', () => {
     );
     expect(html).toContain('aria-label="Chat tonen"');
     expect(html).not.toContain('count-badge');
+  });
+});
+
+describe('pratende bots', () => {
+  it('zolang de chat leeg is: een tip om een bot bij naam te noemen', () => {
+    expect(botChatTip(['Bot Ada', 'Bot Bo'])).toBe('De bots praten mee: noem er een bij naam, bijvoorbeeld „Hoi Ada”.');
+    expect(botChatTip([])).toBeNull();
+    const empty = renderToStaticMarkup(<Chat messages={[]} onSend={noop} bots={['Bot Ada']} />);
+    expect(empty).toContain('Nog geen berichten. De bots praten mee');
+    // Zonder pratende bots (of als er al berichten zijn) geen tip.
+    expect(renderToStaticMarkup(<Chat messages={[]} onSend={noop} />)).not.toContain('praten mee');
+    expect(renderToStaticMarkup(<Chat messages={messages} onSend={noop} bots={['Bot Ada']} />)).not.toContain('praten mee');
   });
 });
 

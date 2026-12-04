@@ -51,6 +51,8 @@ export interface OnlineSnapshot {
   iceServers: IceServerConfig[];
   /** Publieke sleutel voor pushmeldingen, als de server die kan sturen. */
   pushKey: string | null;
+  /** De bots praten mee in de chat (de server is gekoppeld aan Claude). */
+  botChat: boolean;
   /** Tijdelijke melding (bijv. een geweigerde actie). */
   notice: string | null;
   /** Onherstelbaar: terug naar het startscherm. */
@@ -78,6 +80,7 @@ const INITIAL: OnlineSnapshot = {
   live: [],
   iceServers: [],
   pushKey: null,
+  botChat: false,
   notice: null,
   fatal: null,
   replaced: false,
@@ -258,7 +261,13 @@ export class OnlineClient {
         // Spelers krijgen een token om te hervatten; een toeschouwer (geen token)
         // komt na verbindingsverlies gewoon opnieuw binnen via zijn `join`.
         if (msg.token) saveSession({ code: msg.code, token: msg.token });
-        this.update({ code: msg.code, token: msg.token, iceServers: msg.iceServers ?? [], pushKey: msg.pushKey ?? null });
+        this.update({
+          code: msg.code,
+          token: msg.token,
+          iceServers: msg.iceServers ?? [],
+          pushKey: msg.pushKey ?? null,
+          botChat: msg.botChat === true,
+        });
         return;
       case 'signal':
         this.signalHandler?.(msg.from, msg.data);

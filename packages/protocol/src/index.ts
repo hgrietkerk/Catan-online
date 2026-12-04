@@ -12,6 +12,7 @@
 import type { Action, Advice, GameEvent, PlayerId, PlayerView, RuleError } from '@catan-online/engine';
 
 export { filterProfanity } from './profanity.js';
+export * from './labels.js';
 
 export const PROTOCOL_VERSION = 1;
 export const WS_PATH = '/ws';
@@ -498,8 +499,17 @@ export type ServerMessage =
   /**
    * `token` is `null` voor toeschouwers (die kunnen niet hervatten als speler). `iceServers` voor spraak/video.
    * `pushKey`: publieke VAPID-sleutel als de server pushmeldingen kan sturen.
+   * `botChat`: bots antwoorden in de chat (de server is gekoppeld aan Claude).
    */
-  | { type: 'welcome'; code: string; token: string | null; protocol: number; iceServers?: IceServerConfig[]; pushKey?: string | null }
+  | {
+      type: 'welcome';
+      code: string;
+      token: string | null;
+      protocol: number;
+      iceServers?: IceServerConfig[];
+      pushKey?: string | null;
+      botChat?: boolean;
+    }
   | { type: 'room'; room: RoomInfo }
   /**
    * Gefilterde spelstatus voor deze ontvanger, plus de legale acties die hij/zij nu heeft.

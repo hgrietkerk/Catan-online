@@ -560,11 +560,16 @@ function Lobby({ snapshot, room, client, call, push, onLeave, onSwitch }: Screen
 
         <section className="panel lobby-extra" aria-label="Chat">
           {call.state.joined && <CallPanel call={call} room={room} colors={false} />}
-          <Chat messages={snapshot.chat} onSend={(t) => client.sendChat(t)} adult={!settings.chatFilter} />
+          <Chat messages={snapshot.chat} onSend={(t) => client.sendChat(t)} adult={!settings.chatFilter} bots={chatBots(snapshot, room)} />
         </section>
       </div>
     </div>
   );
+}
+
+/** De bots in deze kamer die meepraten in de chat (leeg als de server niet aan Claude gekoppeld is). */
+function chatBots(snapshot: OnlineSnapshot, room: { players: { name: string; bot: boolean }[] }): string[] {
+  return snapshot.botChat ? room.players.filter((p) => p.bot).map((p) => p.name) : [];
 }
 
 function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEnd, onSwitch }: ScreenProps) {
@@ -741,7 +746,15 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
             {async && <NotifyPanel push={push} isPlayer={me !== null} whatsapp={nudge} />}
           </>
         }
-        chat={<Chat messages={snapshot.chat} onSend={(t) => client.sendChat(t)} muted={mutedNames} adult={!room.settings.chatFilter} />}
+        chat={
+          <Chat
+            messages={snapshot.chat}
+            onSend={(t) => client.sendChat(t)}
+            muted={mutedNames}
+            adult={!room.settings.chatFilter}
+            bots={chatBots(snapshot, room)}
+          />
+        }
         social={social}
         table={table}
         gameOverActions={<Rematch room={room} client={client} onLeave={onLeave} />}

@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import type { IceServerConfig } from '@catan-online/protocol';
 import { createApp } from './app.js';
+import { BOT_CHAT_MODEL, claudeChatter } from './botchat.js';
 import { createPushNotifier } from './push.js';
 import { MemoryStore, PostgresStore, type RoomStore } from './store.js';
 
@@ -70,13 +71,41 @@ async function openStore(): Promise<RoomStore> {
   }
 }
 
+/**
+ * Pratende bots: met `ANTHROPIC_API_KEY` antwoorden bots in de chat (via Claude). `BOT_CHAT_MODEL` kiest het
+ * model; `BOT_CHAT_PER_DAY` en `BOT_CHAT_PER_HOUR` begrenzen het aantal berichten (alle kamers per dag, per kamer per uur).
+ */
+const positive = (value: string | undefined, fallback: number) => {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 0 ? n : fallback;
+};
+const anthropicKey = process.env.ANTHROPIC_API_KEY?.trim();
+const botChatModel = process.env.BOT_CHAT_MODEL?.trim() || BOT_CHAT_MODEL;
+const botChat = anthropicKey ? claudeChatter({ apiKey: anthropicKey, model: botChatModel, log }) : null;
+const botChatPerDay = positive(process.env.BOT_CHAT_PER_DAY, 300);
+const botChatPerHour = positive(process.env.BOT_CHAT_PER_HOUR, 30);
+log(
+  botChat
+    ? `bots praten mee in de chat (${botChatModel}, hooguit ${botChatPerDay} berichten per dag)`
+    : 'geen ANTHROPIC_API_KEY: bots zwijgen in de chat',
+);
+
 const store = await openStore();
 const push = await createPushNotifier(store, process.env, log);
 const app = createApp({
   webDist,
   allowedOrigins,
-  rooms: { store, log, iceServers, notify: push?.notify ?? null, pushKey: push?.publicKey ?? null },
-  health: { databaseConfig, turn: turnUrls.length > 0, push: push !== null },
+  rooms: {
+    store,
+    log,
+    iceServers,
+    notify: push?.notify ?? null,
+    pushKey: push?.publicKey ?? null,
+    botChat,
+    botChatPerDay,
+    botChatPerHour,
+  },
+  health: { databaseConfig, turn: turnUrls.length > 0, push: push !== null, botChat: botChat !== null },
 });
 const restored = app.manager.restore(await store.load());
 if (restored > 0) log(`${restored} kamer(s) hersteld uit de opslag`);

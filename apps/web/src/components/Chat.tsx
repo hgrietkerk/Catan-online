@@ -9,9 +9,17 @@ interface Props {
   muted?: Set<string>;
   /** Volwassenenversie: grove woorden worden niet weggesterd. */
   adult?: boolean;
+  /** Bots die meepraten (als de server aan Claude gekoppeld is): voor de tip zolang de chat leeg is. */
+  bots?: string[];
 }
 
-export function Chat({ messages: all, onSend, muted, adult }: Props) {
+/** "Noem een bot bij naam, bijvoorbeeld „Hoi Ada”, en hij praat terug." */
+export function botChatTip(bots: string[]): string | null {
+  const first = bots[0]?.replace(/^bot\s+/i, '');
+  return first ? `De bots praten mee: noem er een bij naam, bijvoorbeeld „Hoi ${first}”.` : null;
+}
+
+export function Chat({ messages: all, onSend, muted, adult, bots = [] }: Props) {
   const [text, setText] = useState('');
   const messages = muted && muted.size > 0 ? all.filter((m) => m.player === null || !muted.has(m.from)) : all;
   const hidden = all.length - messages.length;
@@ -32,7 +40,7 @@ export function Chat({ messages: all, onSend, muted, adult }: Props) {
         )}
       </h3>
       <ol ref={listRef}>
-        {messages.length === 0 && <li className="muted small">Nog geen berichten.</li>}
+        {messages.length === 0 && <li className="muted small">Nog geen berichten. {botChatTip(bots)}</li>}
         {hidden > 0 && (
           <li className="muted small">
             {hidden} {hidden === 1 ? 'bericht' : 'berichten'} van gedempte spelers verborgen.
