@@ -1946,6 +1946,17 @@ details.group summary h3 {
   text-align: center;
 }
 
+/* Zo breed als de tekst: een kort balkje onder de beurtbalk, geen brede strook. */
+.notices > .clock-notes {
+  width: auto;
+}
+
+/* Hoe lang er al gewacht wordt: tikt elke seconde, zonder te verspringen. */
+.clock-waited {
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
 /* Bordgebied: het bord in het midden, de anderen eromheen. */
 .arena {
   flex: 1 0 auto;

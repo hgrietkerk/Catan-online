@@ -27,41 +27,56 @@ export function showsPausedClock(timer: LocalTimer, actor: PlayerId | null | und
   return !timer.waitingFor.includes(actor) && !(me !== null && timer.waitingFor.includes(me));
 }
 
+/** "0:45", "3:12" of vanaf een uur "1:05:12": hoe lang er al gewacht wordt (tikt elke seconde). */
+export function formatElapsed(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = String(s % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+}
+
 /**
- * Bij afleggen of een ruilvoorstel: de beurtklok van wie aan de beurt is staat stil. Staat die klok al in de
- * beurtbalk (`clock`), dan zegt de tekst in plaats van de resterende tijd hoe lang de anderen nog hebben.
+ * Hoe lang wie aan de beurt is al op de anderen wacht (ms). De termijn van de anderen begon op
+ * `deadline − span`; heeft het spel stilgestaan (niemand online), dan schuift dat begin mee.
  */
-export function pausedText(
-  timer: LocalTimer,
-  names: string[],
-  me: PlayerId | null,
-  clock?: { total: number; now: number },
-): string | null {
+export function waitedMs(timer: LocalTimer, now: number): number {
+  return timer.span ? Math.max(0, now - (timer.deadline - timer.span)) : 0;
+}
+
+/** De tekst onder de beurtbalk als wie aan de beurt is op de anderen wacht, in delen (de tijd tikt). */
+export interface WaitNote {
+  /** "Erik wacht nu" of "Je wacht nu" */
+  who: string;
+  /** "3:12" */
+  time: string;
+  /** "op de antwoorden op het ruilvoorstel." */
+  rest: string;
+}
+
+/**
+ * Bij afleggen of een ruilvoorstel staat de beurtklok van wie aan de beurt is stil (dat staat al in de
+ * beurtbalk). Hier staat hoe lang die al wacht: "Erik wacht nu 3:12 op de antwoorden op het ruilvoorstel."
+ */
+export function waitNote(timer: LocalTimer, names: string[], me: PlayerId | null, now: number): WaitNote | null {
   if (!timer.paused) return null;
-  const { player, left } = timer.paused;
-  const whose = player === me ? 'Jouw beurtklok' : `De beurtklok van ${names[player] ?? 'de speler aan de beurt'}`;
-  const discard = timer.kind === 'discard';
-  const until = discard
-    ? 'tot iedereen heeft afgelegd'
-    : player === me
-      ? 'tot er op je ruilvoorstel is geantwoord'
-      : 'tot er op het ruilvoorstel is geantwoord';
-  if (!clock) return `⏸ ${whose} staat stil (nog ${formatLeft(Math.ceil(left / 1000))}) ${until}.`;
-  // De termijn van de anderen: op je gemak tot een tijdstip, anders hoeveel tijd er nog is.
-  const async = clock.total >= ASYNC_TURN_SECONDS;
-  const rest = formatLeft(countdown(timer, clock.total, me, clock.now).left);
-  const them = discard
-    ? async
-      ? `Afleggen kan tot ${formatUntil(timer.deadline)}.`
-      : `Nog ${rest} om af te leggen.`
-    : player === me
-      ? async
-        ? `De anderen kunnen antwoorden tot ${formatUntil(timer.deadline)}.`
-        : `De anderen hebben nog ${rest} om te antwoorden.`
-      : async
-        ? `Antwoorden kan tot ${formatUntil(timer.deadline)}.`
-        : `Nog ${rest} om te antwoorden.`;
-  return `⏸ ${whose} staat stil ${until}. ${them}`;
+  const { player } = timer.paused;
+  const who = player === me ? 'Je wacht nu' : `${names[player] ?? 'De speler aan de beurt'} wacht nu`;
+  const time = formatElapsed(waitedMs(timer, now) / 1000);
+  if (timer.kind === 'discard') return { who, time, rest: 'tot iedereen heeft afgelegd.' };
+  const rest =
+    player === me
+      ? 'op de antwoorden op je ruilvoorstel.'
+      : me !== null && timer.waitingFor.includes(me)
+        ? 'op jouw antwoord op het ruilvoorstel.'
+        : 'op de antwoorden op het ruilvoorstel.';
+  return { who, time, rest };
+}
+
+/** Dezelfde tekst als één zin (voor tests en schermlezers). */
+export function pausedText(timer: LocalTimer, names: string[], me: PlayerId | null, now = Date.now()): string | null {
+  const note = waitNote(timer, names, me, now);
+  return note && `⏱ ${note.who} ${note.time} ${note.rest}`;
 }
 
 /** "1:45" bij minuten, "23 u 59 m" bij uren (op je gemak). */
@@ -158,16 +173,28 @@ export function TurnClock({ timer, me, total, actor }: Props) {
   );
 }
 
-/** Onder de beurtbalk: een stilstaande beurtklok, en (als je bijna geen tijd meer hebt) wat er dan gebeurt. */
-export function ClockNotes({ timer, me, total, names, actor }: Props & { names: string[] }) {
+/** Onder de beurtbalk: hoe lang wie aan de beurt is al wacht, en (als je bijna geen tijd meer hebt) wat er dan gebeurt. */
+export function ClockNotes({ timer, me, total, names }: Props & { names: string[] }) {
   const now = useNow(1000);
   const c = countdown(timer, total, me, now);
-  const paused = pausedText(timer, names, me, showsPausedClock(timer, actor, me) ? { total, now } : undefined);
-  if (!paused && !(c.mine && c.urgent)) return null;
+  const wait = waitNote(timer, names, me, now);
+  if (!wait && !(c.mine && c.urgent)) return null;
+  // Het uiterste tijdstip staat er niet meer bij (de balk was te vol), maar wel als je de muis erop houdt.
+  const limit =
+    wait && timer.kind === 'discard'
+      ? `Afleggen kan tot ${formatUntil(timer.deadline)}; daarna legt een bot af voor wie nog moet.`
+      : wait
+        ? `Antwoorden kan tot ${formatUntil(timer.deadline)}; wie dan niet heeft geantwoord, zegt nee.`
+        : undefined;
   return (
-    <p className="clock-notes">
-      {paused}
-      {paused && c.mine && c.urgent && ' '}
+    <p className="clock-notes" title={limit}>
+      {wait && (
+        <>
+          <span aria-hidden>⏱ </span>
+          {wait.who} <strong className="clock-waited">{wait.time}</strong> {wait.rest}
+        </>
+      )}
+      {wait && c.mine && c.urgent && ' '}
       {c.mine && c.urgent && expiryHint(timer.kind)}
     </p>
   );
