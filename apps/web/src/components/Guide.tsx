@@ -364,6 +364,11 @@ function Online({ context }: { context: GuideContext }) {
           recht van boven op, met <strong>3D-bord</strong> kantelt het weer. Je keuze wordt op dit apparaat onthouden.
         </li>
         <li>
+          Het eiland volgt de klok: overdag licht, van 18 tot 22 uur <strong>schemer</strong> en van 22 tot 6 uur{' '}
+          <strong>nacht</strong>, met lichtjes in de huizen en vuurvliegjes in het bos. Onder <strong>Menu → Sfeer</strong>{' '}
+          kies je de klok of altijd dag, schemer of nacht.
+        </li>
+        <li>
           Stuur een emoji-reactie, of geef iemand die lang nadenkt een seintje met <strong>👉 Por</strong>.
         </li>
         <li>

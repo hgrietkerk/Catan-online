@@ -1,10 +1,7 @@
-/* ---------- Ontwerp: houten tafel, kartonnen panelen ---------- */
+/* ---------- Ontwerp: een eiland in open zee, kartonnen panelen ---------- */
 
 :root {
   /* Tafel en panelen */
-  --wood: radial-gradient(120% 90% at 50% 40%, #7a5231 0%, #5b3b22 55%, #3d2613 100%);
-  --wood-grain: repeating-linear-gradient(93deg, rgb(0 0 0 / 0.08) 0 2px, rgb(255 255 255 / 0.025) 2px 6px, transparent 6px 14px);
-  --wood-dark: #3d2613;
   --surface: #fbf6e9;
   --surface-2: #f5ecd7;
   --seg: #efe2c4;
@@ -25,7 +22,7 @@
   --title-shadow: #6b3407;
   --on-wood: #fbf6e9;
   --on-wood-muted: #e3d3b0;
-  --bar-dark: rgb(30 18 8 / 0.55);
+  --bar-dark: rgb(6 28 48 / 0.55);
   --scrim: rgb(30 18 8 / 0.6);
   /* Selectie (segmentknoppen, tabbladen) */
   --accent: #2a2418;
@@ -33,8 +30,11 @@
   --danger-bg: #f7dcd8;
   --danger-text: #8c1d18;
   /* Bord */
-  --sea: #4f8fc0;
-  --sea-edge: #3d7aa9;
+  /* Open zee (de achtergrond van de app): licht boven, dieper onder */
+  --sea-top: #4f97c6;
+  --sea-bottom: #1d5c87;
+  --wave-a: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='470' height='290'%3E%3Cg fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M24 34q13-7 26 0'/%3E%3Cpath d='M228 22q10-6 20 0'/%3E%3Cpath d='M372 76q16-8 32 0'/%3E%3Cpath d='M120 128q12-7 24 0'/%3E%3Cpath d='M300 176q14-7 28 0'/%3E%3Cpath d='M40 222q11-6 22 0'/%3E%3Cpath d='M190 262q15-8 30 0'/%3E%3C/g%3E%3C/svg%3E");
+  --wave-b: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='530' height='340'%3E%3Cg fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M92 20q12-7 24 0'/%3E%3Cpath d='M330 56q15-8 30 0'/%3E%3Cpath d='M470 140q10-6 20 0'/%3E%3Cpath d='M30 150q14-7 28 0'/%3E%3Cpath d='M214 168q11-6 22 0'/%3E%3Cpath d='M390 250q13-7 26 0'/%3E%3Cpath d='M130 300q16-8 32 0'/%3E%3C/g%3E%3C/svg%3E");
   --token: #f5ecd7;
   --token-text: #2a2a2a;
   --token-red: #b3261e;
@@ -56,8 +56,94 @@
   box-sizing: border-box;
 }
 
+/*
+ * Dagdelen: de zee kleurt mee via een tint die over de zee wordt vermenigvuldigd (wit = overdag, geen
+ * verschil), en bij schemer een lage zon linksboven. Geregistreerd, zodat de wissel zacht overloopt.
+ */
+@property --mood-tint {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #ffffff;
+}
+
+@property --sun {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+:root {
+  --mood-tint: #ffffff;
+  --sun: 0;
+  --wave: 0.3;
+  transition:
+    --mood-tint 2.5s ease,
+    --sun 2.5s ease;
+}
+
+:root[data-mood='schemer'] {
+  --mood-tint: #ffdcb0;
+  --sun: 0.32;
+  --wave: 0.26;
+}
+
+:root[data-mood='nacht'] {
+  --mood-tint: #5a6aa6;
+  --wave: 0.12;
+}
+
+/* De zee: verloop van licht naar diep, een paar donkere plekken (diep water, wolkschaduw). */
 html {
-  background: var(--wood-dark);
+  background-color: var(--sea-bottom);
+  background-image:
+    linear-gradient(var(--mood-tint), var(--mood-tint)),
+    radial-gradient(circle at 6% 0, rgb(255 170 70 / var(--sun)), transparent 60%),
+    radial-gradient(ellipse 30vmax 13vmax at 8% 22%, rgb(6 36 64 / 0.22), transparent 70%),
+    radial-gradient(ellipse 34vmax 15vmax at 90% 84%, rgb(6 36 64 / 0.2), transparent 70%),
+    radial-gradient(ellipse 22vmax 9vmax at 72% 10%, rgb(6 36 64 / 0.12), transparent 70%),
+    linear-gradient(180deg, var(--sea-top), var(--sea-bottom));
+  background-blend-mode: multiply, normal, normal, normal, normal, normal;
+  background-attachment: fixed;
+}
+
+/* Golfjes: twee lagen die om beurten opkomen en wegebben (alleen doorzichtigheid: licht voor de telefoon). */
+body::before,
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--wave-a);
+  opacity: 0;
+  animation: eil-waves 9s ease-in-out infinite;
+}
+
+body::after {
+  background-image: var(--wave-b);
+  background-position: 170px 110px;
+  animation-delay: -4.5s;
+}
+
+@keyframes eil-waves {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: var(--wave);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::before {
+    animation: none;
+    opacity: var(--wave);
+  }
+
+  body::after {
+    display: none;
+  }
 }
 
 body {
@@ -65,9 +151,6 @@ body {
   position: relative;
   min-height: 100vh;
   min-height: 100dvh;
-  background-color: var(--wood-dark);
-  background-image: var(--wood-grain), var(--wood);
-  background-attachment: fixed;
   color: var(--text);
   font: 400 15px/1.45 var(--sans);
   -webkit-font-smoothing: antialiased;
@@ -670,15 +753,19 @@ details.group summary h3 {
   touch-action: manipulation;
 }
 
-.sea {
-  fill: var(--sea);
-  stroke: var(--sea-edge);
-  stroke-width: 8;
+/* Ondiep water rond het eiland: twee lichte banden (per laag één kleur, dus geen dubbele randen). */
+.shallow polygon {
+  fill: #8fe3dc;
+  stroke: #8fe3dc;
   stroke-linejoin: round;
 }
 
-.sea-shadow {
-  fill: rgb(0 0 0 / 0.35);
+.shallow-86 {
+  opacity: 0.18;
+}
+
+.shallow-52 {
+  opacity: 0.26;
 }
 
 .hex-tile {
@@ -779,11 +866,87 @@ details.group summary h3 {
   animation: pulse 1.4s ease-in-out infinite;
 }
 
-.hex.clickable:hover .hex-highlight {
+.hex-highlight {
+  cursor: pointer;
+}
+
+.hex-highlight:hover {
   fill-opacity: 0.38;
 }
 
-.port .pier {
+/* Getalfiches liggen boven de tegels; een tik erop telt als een tik op de tegel. */
+.tokens {
+  pointer-events: none;
+}
+
+/* ---------- Dagdelen: schemer en nacht ---------- */
+
+/* Licht dat erbij komt (lage zon, lampen) telt op bij wat eronder ligt; zonder blend-modus gewoon doorschijnend. */
+.mood-sun,
+.mood-lamp {
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+.mood-lights {
+  animation: eil-mood-in 2.5s ease-out both;
+}
+
+@keyframes eil-mood-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* 's Nachts branden de lampen: ramen en deuren geel. */
+.board.mood-nacht .building-window,
+.board-scene.mood-nacht .stand-window {
+  fill: #ffd766;
+}
+
+.board.mood-nacht .building-door,
+.board-scene.mood-nacht .stand-door {
+  fill: #ffc24d;
+}
+
+.firefly {
+  fill: #e6ff8f;
+  animation: eil-firefly 4s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes eil-firefly {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  35% {
+    opacity: 0.95;
+  }
+  55% {
+    opacity: 0.85;
+    transform: translate(5px, -4px);
+  }
+  80% {
+    opacity: 0;
+    transform: translate(9px, -1px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mood-lights {
+    animation: none;
+  }
+
+  .firefly {
+    animation: none;
+    opacity: 0.7;
+  }
+}
+
+.pier {
   stroke: #8b6a43;
   stroke-width: 6;
   stroke-linecap: round;
@@ -1711,6 +1874,32 @@ details.group summary h3 {
 
 .menu-tilt .seg > button {
   min-width: 64px;
+}
+
+/* Sfeer: klok of een vast dagdeel (vier knoppen onder elkaar met het kopje) */
+.menu-mood {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 0;
+}
+
+.menu-mood-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.menu-mood .seg > button {
+  padding: 0 6px;
+  font-size: 13.5px;
+}
+
+.menu-mood-note {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
 }
 
 .menu-check {
@@ -5724,18 +5913,7 @@ button.advice-link[aria-expanded='true'] {
   min-height: 0;
 }
 
-/* Dikte: zijkant van het zeeframe, de kust en de tegels; schaduw op de tafel. */
-.sea-cast {
-  fill: rgb(0 0 0 / 0.5);
-}
-
-.sea-side {
-  fill: #2b5981;
-  stroke: #2b5981;
-  stroke-width: 8;
-  stroke-linejoin: round;
-}
-
+/* Dikte: de kust en de tegels steken boven het water uit. */
 .coast-side polygon {
   fill: #c2ab73;
   stroke: #c2ab73;

@@ -11,6 +11,7 @@ import {
 export type BoardData = Pick<GameState, 'board' | 'robber' | 'vertices' | 'edges'>;
 import { memo, useRef, type CSSProperties, type ReactElement } from 'react';
 import { stageGeometry, TILT_DEG, wobble } from '../game/boardTilt';
+import type { DayPart } from '../game/dayPart';
 import { PLAYER_COLORS, RESOURCE_ICON, RESOURCE_LABEL, TERRAIN_LABEL } from '../game/labels';
 import { ResourceIcon, TerrainIcon } from './BoardIcons';
 import { patternId, TERRAIN_BASE, TerrainDefs } from './TerrainPatterns';
@@ -61,6 +62,11 @@ interface BoardProps {
    * Zonder: alleen de platte SVG (telefoon, tablet, achtergrond).
    */
   scene?: 'tilt' | 'flat';
+  /**
+   * Dagdeel: overdag zoals altijd; bij schemer warm met een lage zon, 's nachts blauw met lichtjes.
+   * Alleen zee en land kleuren mee: getallen, havens, stukken en keuzes blijven goed leesbaar.
+   */
+  mood?: DayPart;
 }
 
 /** Hoeveel van het rooster een tegel beslaat; de rest is een zandvoeg. */
@@ -78,7 +84,7 @@ interface Layout {
   pos: (v: number) => { x: number; y: number };
   bounds: { x: number; y: number; w: number; h: number };
   hexPoints: string[];
-  /** Zeshoek van zee rond het eiland (in pixels). */
+  /** Zeshoek rond het eiland (in pixels): de maat van het bord en het vlak voor licht en zon. */
   sea: { x: number; y: number }[];
 }
 
@@ -175,6 +181,7 @@ export const Board = memo(function Board({
   onHex,
   flash,
   scene,
+  mood = 'dag',
 }: BoardProps) {
   const inset = TILE_SCALE;
   const { graph, pos, bounds, hexPoints, sea } = layoutFor(graphForBoard(state.board));
@@ -182,76 +189,120 @@ export const Board = memo(function Board({
   const fresh = useFreshPieces(state);
   const seaPoints = sea.map((p) => `${p.x},${p.y}`).join(' ');
   const tilted = scene === 'tilt';
+  const tinted = mood !== 'dag';
+  const ports = portSpots(state.board.ports, graph, pos);
   // Gekanteld: rechts van het midden staan de stukken gespiegeld (zijvlak in het licht).
   const midX = bounds.x + bounds.w / 2;
   const standing: { y: number; el: ReactElement }[] = [];
   const svg = (
     <svg
-      className={tilted ? 'board tilted' : 'board'}
+      className={['board', tilted && 'tilted', tinted && `mood-${mood}`].filter(Boolean).join(' ')}
       viewBox={`${bounds.x} ${bounds.y} ${bounds.w} ${bounds.h}`}
       role="img"
       aria-label="Speelbord"
     >
       <TerrainDefs />
-      {tilted && (
-        <defs>
-          {/* Eén lichtbron linksboven: de achterste rij iets donkerder, vooraan een zweem licht. */}
+      {tinted && <MoodDefs mood={mood} />}
+      <defs>
+        {/* De vorm van het eiland: licht en zon blijven op het land, het water eromheen is de achtergrond */}
+        <clipPath id="eil-island">
+          {hexPoints.map((points, i) => (
+            <polygon key={i} points={points} />
+          ))}
+        </clipPath>
+        {tilted && (
+          /* Eén lichtbron linksboven: de achterste rij iets donkerder, vooraan een zweem licht. */
           <linearGradient id="eil-light" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#1a0f05" stopOpacity={0.24} />
             <stop offset="0.55" stopColor="#1a0f05" stopOpacity={0} />
             <stop offset="1" stopColor="#ffffff" stopOpacity={0.08} />
           </linearGradient>
-          <filter id="eil-blur" x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur stdDeviation="9" />
-          </filter>
-        </defs>
-      )}
+        )}
+      </defs>
 
-      {/* Zee met schaduw op de tafel; gekanteld ook de zijkant van het bord */}
-      {tilted ? (
-        <>
-          <polygon points={seaPoints} transform="translate(30 42)" className="sea-cast" filter="url(#eil-blur)" aria-hidden />
-          <polygon points={seaPoints} transform="translate(0 15)" className="sea-side" aria-hidden />
-        </>
-      ) : (
-        <polygon points={seaPoints} transform="translate(0 7)" className="sea-shadow" aria-hidden />
-      )}
-      <polygon points={seaPoints} className="sea" aria-hidden />
+      {/* Zee en land: bij schemer en 's nachts met een kleurfilter (alleen deze laag) */}
+      <g className="ground" filter={tinted ? 'url(#eil-mood)' : undefined}>
+        {/* Het eiland ligt in open zee (de achtergrond): rondom ondiep, lichter water */}
+        <g className="shallows" aria-hidden>
+          {[86, 52].map((width) => (
+            <g key={width} className={`shallow shallow-${width}`}>
+              {hexPoints.map((points, i) => (
+                <polygon key={i} points={points} strokeWidth={width} />
+              ))}
+            </g>
+          ))}
+        </g>
 
-      {/* Branding en zandstrand rond het eiland */}
-      <g className="foam" aria-hidden>
-        {hexPoints.map((points, i) => (
-          <polygon key={i} points={points} />
-        ))}
-      </g>
-      {tilted && (
-        <g className="coast-side" transform="translate(0 7)" aria-hidden>
+        {/* Branding en zandstrand rond het eiland */}
+        <g className="foam" aria-hidden>
           {hexPoints.map((points, i) => (
             <polygon key={i} points={points} />
           ))}
         </g>
-      )}
-      <g className="coast" aria-hidden>
-        {hexPoints.map((points, i) => (
-          <polygon key={i} points={points} />
+        {tilted && (
+          <g className="coast-side" transform="translate(0 7)" aria-hidden>
+            {hexPoints.map((points, i) => (
+              <polygon key={i} points={points} />
+            ))}
+          </g>
+        )}
+        <g className="coast" aria-hidden>
+          {hexPoints.map((points, i) => (
+            <polygon key={i} points={points} />
+          ))}
+        </g>
+
+        {/* Havens: de steigers horen bij het land, het bordje erboven blijft leesbaar */}
+        {ports.map(({ a, b, cx, cy }, i) => (
+          <g key={i} className="pier-pair" aria-hidden>
+            <line x1={a.x * S} y1={a.y * S} x2={cx} y2={cy} className="pier" />
+            <line x1={b.x * S} y1={b.y * S} x2={cx} y2={cy} className="pier" />
+          </g>
         ))}
+
+        {/* Tegels */}
+        {graph.hexes.map((hex) => {
+          const tile = state.board.hexes[hex.id]!;
+          const points = hexPoints[hex.id]!;
+          const cx = hex.center.x * S;
+          const cy = hex.center.y * S;
+          const clickable = highlights.hexes.has(hex.id);
+          const shrink = `translate(${cx} ${cy}) scale(${inset}) translate(${-cx} ${-cy})`;
+          return (
+            <g
+              key={hex.id}
+              className={`hex${clickable ? ' clickable' : ''}`}
+              onClick={clickable ? () => onHex(hex.id) : undefined}
+              data-hex={hex.id}
+            >
+              <title>{`${TERRAIN_LABEL[tile.terrain]}${tile.number ? ` (${tile.number})` : ''}`}</title>
+              {/* Losse tegel: iets kleiner dan het rooster, zodat er zandvoegen ontstaan */}
+              {/* Gekanteld: de dikte van de tegel, in de randkleur van het terrein */}
+              {tilted && <polygon points={points} transform={`translate(0 4.5) ${shrink}`} fill={TERRAIN_EDGE[tile.terrain]} className="hex-side" />}
+              <g transform={shrink}>
+                <polygon points={points} fill={`url(#${patternId(tile.terrain)})`} className="hex-tile" />
+                <polygon points={points} fill={TERRAIN_BASE[tile.terrain]} className="hex-soften" />
+                <polygon points={points} className="hex-bevel" />
+                <polygon points={points} className="hex-edge" stroke={TERRAIN_EDGE[tile.terrain]} />
+              </g>
+              <TerrainIcon terrain={tile.terrain} x={cx} y={cy - S * 0.42} size={S * 0.42} />
+            </g>
+          );
+        })}
       </g>
 
-      {/* Havens */}
-      {state.board.ports.map((port, i) => {
-        const [a, b] = graph.edges[port.edge]!.vertices.map(pos) as [{ x: number; y: number }, { x: number; y: number }];
-        const mx = (a.x + b.x) / 2;
-        const my = (a.y + b.y) / 2;
-        const len = Math.hypot(mx, my);
-        const cx = (mx + (mx / len) * 0.72) * S;
-        const cy = (my + (my / len) * 0.72) * S;
+      {/* Schemer: een lage zon linksboven; nacht: licht bij huizen en havens, vuurvliegjes in het bos */}
+      {tinted && (
+        <MoodLights mood={mood} state={state} graph={graph} pos={pos} seaPoints={seaPoints} ports={ports} />
+      )}
+
+      {/* Havenbordjes */}
+      {ports.map(({ port, cx, cy }, i) => {
         const { ratio, icon } = portLabel(port.type);
         const title = port.type === 'generic' ? 'Haven 3:1 (elke grondstof)' : `Haven 2:1 (${RESOURCE_LABEL[port.type]})`;
         return (
           <g key={i} className="port">
             <title>{title}</title>
-            <line x1={a.x * S} y1={a.y * S} x2={cx} y2={cy} className="pier" />
-            <line x1={b.x * S} y1={b.y * S} x2={cx} y2={cy} className="pier" />
             <circle cx={cx} cy={cy + 2} r={S * 0.36} className="port-shadow" />
             <circle cx={cx} cy={cy} r={S * 0.36} className="port-disc" />
             {port.type === 'generic' ? (
@@ -268,60 +319,46 @@ export const Board = memo(function Board({
         );
       })}
 
-      {/* Tegels */}
-      {graph.hexes.map((hex) => {
-        const tile = state.board.hexes[hex.id]!;
-        const points = hexPoints[hex.id]!;
-        const cx = hex.center.x * S;
-        const cy = hex.center.y * S;
-        const clickable = highlights.hexes.has(hex.id);
-        const red = tile.number === 6 || tile.number === 8;
-        const shrink = `translate(${cx} ${cy}) scale(${inset}) translate(${-cx} ${-cy})`;
-        // Gekanteld: het getalfiche ligt er net iets scheef op (vast per tegel).
-        const tokenTurn = tilted ? `rotate(${Math.round((wobble(hex.id, 5) - 0.5) * 90) / 10} ${cx} ${cy + S * 0.13})` : undefined;
-        return (
-          <g
-            key={hex.id}
-            className={`hex${clickable ? ' clickable' : ''}`}
-            onClick={clickable ? () => onHex(hex.id) : undefined}
-            data-hex={hex.id}
-          >
-            <title>{`${TERRAIN_LABEL[tile.terrain]}${tile.number ? ` (${tile.number})` : ''}`}</title>
-            {/* Losse tegel: iets kleiner dan het rooster, zodat er zandvoegen ontstaan */}
-            {/* Gekanteld: de dikte van de tegel, in de randkleur van het terrein */}
-            {tilted && <polygon points={points} transform={`translate(0 4.5) ${shrink}`} fill={TERRAIN_EDGE[tile.terrain]} className="hex-side" />}
-            <g transform={shrink}>
-              <polygon points={points} fill={`url(#${patternId(tile.terrain)})`} className="hex-tile" />
-              <polygon points={points} fill={TERRAIN_BASE[tile.terrain]} className="hex-soften" />
-              <polygon points={points} className="hex-bevel" />
-              <polygon points={points} className="hex-edge" stroke={TERRAIN_EDGE[tile.terrain]} />
+      {/* Getalfiches (klikken gaan erdoorheen naar de tegel) */}
+      <g className="tokens">
+        {graph.hexes.map((hex) => {
+          const number = state.board.hexes[hex.id]!.number;
+          if (number === null) return null;
+          const cx = hex.center.x * S;
+          const cy = hex.center.y * S;
+          const red = number === 6 || number === 8;
+          // Gekanteld: het getalfiche ligt er net iets scheef op (vast per tegel).
+          const tokenTurn = tilted ? `rotate(${Math.round((wobble(hex.id, 5) - 0.5) * 90) / 10} ${cx} ${cy + S * 0.13})` : undefined;
+          return (
+            <g key={hex.id} className="token" transform={tokenTurn}>
+              <rect x={cx - S * 0.27} y={cy - S * 0.12 + 2.5} width={S * 0.54} height={S * 0.5} rx={S * 0.1} className="token-shadow" />
+              <rect x={cx - S * 0.27} y={cy - S * 0.12} width={S * 0.54} height={S * 0.5} rx={S * 0.1} className="token-disc" />
+              <text x={cx} y={cy + S * 0.09} className={`token-number${red ? ' red' : ''}`}>
+                {number}
+              </text>
+              {Array.from({ length: pips(number) }, (_, i) => (
+                <circle
+                  key={i}
+                  cx={cx + (i - (pips(number) - 1) / 2) * S * 0.07}
+                  cy={cy + S * 0.28}
+                  r={S * 0.024}
+                  className={`pip${red ? ' red' : ''}`}
+                />
+              ))}
             </g>
-            <TerrainIcon terrain={tile.terrain} x={cx} y={cy - S * 0.42} size={S * 0.42} />
-            {tile.number !== null && (
-              <g className="token" transform={tokenTurn}>
-                <rect x={cx - S * 0.27} y={cy - S * 0.12 + 2.5} width={S * 0.54} height={S * 0.5} rx={S * 0.1} className="token-shadow" />
-                <rect x={cx - S * 0.27} y={cy - S * 0.12} width={S * 0.54} height={S * 0.5} rx={S * 0.1} className="token-disc" />
-                <text x={cx} y={cy + S * 0.09} className={`token-number${red ? ' red' : ''}`}>
-                  {tile.number}
-                </text>
-                {Array.from({ length: pips(tile.number) }, (_, i) => (
-                  <circle
-                    key={i}
-                    cx={cx + (i - (pips(tile.number!) - 1) / 2) * S * 0.07}
-                    cy={cy + S * 0.28}
-                    r={S * 0.024}
-                    className={`pip${red ? ' red' : ''}`}
-                  />
-                ))}
-              </g>
-            )}
-            {clickable && <polygon points={points} className="hex-highlight" />}
-          </g>
-        );
-      })}
+          );
+        })}
+      </g>
+
+      {/* Tegels waar de rover heen kan */}
+      {graph.hexes.map((hex) =>
+        highlights.hexes.has(hex.id) ? (
+          <polygon key={`hh${hex.id}`} points={hexPoints[hex.id]} className="hex-highlight" onClick={() => onHex(hex.id)} />
+        ) : null,
+      )}
 
       {/* Gekanteld: licht over het hele bord, achterin iets donkerder */}
-      {tilted && <polygon points={seaPoints} fill="url(#eil-light)" className="board-light" aria-hidden />}
+      {tilted && <polygon points={seaPoints} fill="url(#eil-light)" clipPath="url(#eil-island)" className="board-light" aria-hidden />}
 
       {/* Rover: één element dat naar de nieuwe tegel schuift (gekanteld: staand, met alleen zijn schaduw hier) */}
       {tilted ? (
@@ -553,7 +590,10 @@ export const Board = memo(function Board({
   };
   standing.sort((a, b) => a.y - b.y);
   return (
-    <div className={`board-scene${tilted ? ' tilted' : ''}`} style={{ ['--tilt' as string]: `${TILT_DEG}deg` }}>
+    <div
+      className={['board-scene', tilted && 'tilted', tinted && `mood-${mood}`].filter(Boolean).join(' ')}
+      style={{ ['--tilt' as string]: `${TILT_DEG}deg` }}
+    >
       <div className="board-podium" style={podium}>
         <div className="board-plane">
           {svg}
@@ -568,6 +608,118 @@ export const Board = memo(function Board({
     </div>
   );
 });
+
+interface PortSpot {
+  port: BoardData['board']['ports'][number];
+  /** De twee hoeken aan de kust waar de steigers beginnen (bordeenheden). */
+  a: { x: number; y: number };
+  b: { x: number; y: number };
+  /** Het havenbordje in zee (pixels). */
+  cx: number;
+  cy: number;
+}
+
+/** Waar de havens liggen: steigers vanaf de kust, het bordje iets verder in zee. */
+function portSpots(ports: BoardData['board']['ports'], graph: BoardGraph, pos: (v: number) => { x: number; y: number }): PortSpot[] {
+  return ports.map((port) => {
+    const [a, b] = graph.edges[port.edge]!.vertices.map(pos) as [{ x: number; y: number }, { x: number; y: number }];
+    const mx = (a.x + b.x) / 2;
+    const my = (a.y + b.y) / 2;
+    const len = Math.hypot(mx, my);
+    return { port, a, b, cx: (mx + (mx / len) * 0.72) * S, cy: (my + (my / len) * 0.72) * S };
+  });
+}
+
+/**
+ * Kleur per dagdeel, als filter op zee en land: eerst wat grauwer, dan vermenigvuldigd met een
+ * tint (net als een gekleurde lamp). sRGB, zodat de tint precies klopt.
+ */
+const MOOD_FILTER: Record<Exclude<DayPart, 'dag'>, { saturate: number; tint: [number, number, number] }> = {
+  schemer: { saturate: 1.05, tint: [1, 0.86, 0.68] },
+  nacht: { saturate: 0.65, tint: [0.5, 0.56, 0.8] },
+};
+
+function MoodDefs({ mood }: { mood: DayPart }) {
+  if (mood === 'dag') return null;
+  const { saturate, tint } = MOOD_FILTER[mood];
+  const [r, g, b] = tint;
+  return (
+    <defs>
+      <filter id="eil-mood" colorInterpolationFilters="sRGB">
+        <feColorMatrix type="saturate" values={String(saturate)} />
+        <feColorMatrix type="matrix" values={`${r} 0 0 0 0  0 ${g} 0 0 0  0 0 ${b} 0 0  0 0 0 1 0`} />
+      </filter>
+      {/* Lage zon linksboven */}
+      <radialGradient id="eil-sun" cx="0.08" cy="0" r="0.95">
+        <stop offset="0" stopColor="#ffaa46" stopOpacity={0.5} />
+        <stop offset="1" stopColor="#ff7828" stopOpacity={0} />
+      </radialGradient>
+      {/* Lamplicht: warm in het midden, zacht uitlopend */}
+      <radialGradient id="eil-lamp">
+        <stop offset="0" stopColor="#ffd27a" stopOpacity={0.85} />
+        <stop offset="0.45" stopColor="#ffc35a" stopOpacity={0.38} />
+        <stop offset="1" stopColor="#ffb040" stopOpacity={0} />
+      </radialGradient>
+    </defs>
+  );
+}
+
+/** Vuurvliegjes per bostegel. */
+const FIREFLIES = 4;
+
+function MoodLights({
+  mood,
+  state,
+  graph,
+  pos,
+  seaPoints,
+  ports,
+}: {
+  mood: DayPart;
+  state: BoardData;
+  graph: BoardGraph;
+  pos: (v: number) => { x: number; y: number };
+  seaPoints: string;
+  ports: PortSpot[];
+}) {
+  if (mood === 'schemer') {
+    return (
+      <g className="mood-lights" aria-hidden>
+        <polygon points={seaPoints} fill="url(#eil-sun)" clipPath="url(#eil-island)" className="mood-sun" />
+      </g>
+    );
+  }
+  if (mood !== 'nacht') return null;
+  return (
+    <g className="mood-lights" aria-hidden>
+      {/* Licht uit de ramen valt om het huis op de grond */}
+      {state.vertices.map((b, v) => {
+        if (!b) return null;
+        const { x, y } = pos(v);
+        return <circle key={`l${v}`} cx={x * S} cy={y * S} r={S * (b.kind === 'city' ? 0.85 : 0.6)} fill="url(#eil-lamp)" className="mood-lamp" />;
+      })}
+      {/* Een lantaarn aan elke haven */}
+      {ports.map(({ cx, cy }, i) => (
+        <circle key={`p${i}`} cx={cx} cy={cy} r={S * 0.62} fill="url(#eil-lamp)" className="mood-lamp" />
+      ))}
+      {/* Vuurvliegjes in het bos (vaste plekken per tegel, elk in een eigen ritme) */}
+      {graph.hexes.flatMap((hex) => {
+        if (state.board.hexes[hex.id]!.terrain !== 'forest') return [];
+        return Array.from({ length: FIREFLIES }, (_, k) => {
+          const angle = wobble(hex.id, 20 + k) * Math.PI * 2;
+          const dist = 0.25 + wobble(hex.id, 30 + k) * 0.5;
+          const x = (hex.center.x + Math.cos(angle) * dist) * S;
+          const y = (hex.center.y + Math.sin(angle) * dist * 0.85) * S;
+          const style: CSSProperties = {
+            animationDuration: `${(3.2 + wobble(hex.id, 40 + k) * 2.4).toFixed(1)}s`,
+            animationDelay: `${(-wobble(hex.id, 50 + k) * 4).toFixed(1)}s`,
+          };
+          return <circle key={`f${hex.id}-${k}`} cx={x} cy={y} r={2.2} className="firefly" style={style} />;
+        });
+      })}
+    </g>
+  );
+}
 
 /** De aangeraden plek: een wit gestreepte ring om een hoekpunt, langs een weg of binnen een tegel (met donkere rand voor contrast). */
 function TipMark({

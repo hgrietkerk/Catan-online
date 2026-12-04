@@ -81,7 +81,7 @@ function Settlement({ color, lit }: { color: string; lit: boolean }) {
       <Face points="8,0 14,-4 14,-15 8,-11" color={color} shade={side(lit)} />
       <Face points="0,-19 6,-23 14,-15 8,-11" color={color} shade={roof(lit)} />
       <Face points="-8,0 8,0 8,-11 0,-19 -8,-11" color={color} />
-      <rect x={-2.2} y={-6.5} width={4.4} height={6.5} rx={0.6} fill="rgb(0 0 0 / 0.45)" />
+      <rect x={-2.2} y={-6.5} width={4.4} height={6.5} rx={0.6} fill="rgb(0 0 0 / 0.45)" className="stand-door" />
       <path d="M -6.6 -11 L 0 -17.6" stroke="rgb(255 255 255 / 0.35)" strokeWidth={1.2} strokeLinecap="round" />
     </>
   );
@@ -95,8 +95,8 @@ function City({ color, lit }: { color: string; lit: boolean }) {
       <Face points="2,-22 8,-26 19,-26 13,-22" color={color} shade="rgb(255 255 255 / 0.3)" />
       <Face points="-14,0 2,0 2,-10 -6,-17 -14,-10" color={color} />
       <rect x={2} y={-22} width={11} height={22} fill={color} {...LINE} />
-      <rect x={-8.2} y={-6} width={4.4} height={6} rx={0.6} fill="rgb(0 0 0 / 0.45)" />
-      <rect x={5.5} y={-18} width={4} height={4} rx={0.5} fill="rgb(255 248 200 / 0.9)" stroke="#1b1b1b" strokeWidth={0.8} />
+      <rect x={-8.2} y={-6} width={4.4} height={6} rx={0.6} fill="rgb(0 0 0 / 0.45)" className="stand-door" />
+      <rect x={5.5} y={-18} width={4} height={4} rx={0.5} fill="rgb(255 248 200 / 0.9)" stroke="#1b1b1b" strokeWidth={0.8} className="stand-window" />
       <path d="M -12.6 -10 L -6 -15.8" stroke="rgb(255 255 255 / 0.35)" strokeWidth={1.2} strokeLinecap="round" />
     </>
   );

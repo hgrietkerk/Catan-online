@@ -15,6 +15,7 @@ import {
   setRoomInUrl,
   turnFromUrl,
 } from './online/session';
+import { usePageMood } from './game/dayPart';
 
 type Screen =
   | { kind: 'start'; message?: string }
@@ -52,6 +53,8 @@ function roomScreen(code: string): Screen {
 }
 
 export function App() {
+  // De zee op de achtergrond volgt het dagdeel (dag, schemer, nacht).
+  usePageMood();
   const [screen, setScreen] = useState<Screen>(initialScreen);
   // Elk nieuw scherm krijgt een nieuwe key, zodat alle schermstatus opnieuw begint.
   const [key, setKey] = useState(0);

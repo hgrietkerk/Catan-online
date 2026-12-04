@@ -42,6 +42,8 @@ import { RecapTicker, TurnRecapPanel } from './TurnRecap';
 import { WinnerDialog } from './WinnerDialog';
 import { useMediaQuery } from '../game/useMediaQuery';
 import { canTilt, loadTilt, saveTilt } from '../game/boardTilt';
+import { useMood } from '../game/dayPart';
+import { MoodPicker } from './MoodPicker';
 
 export interface GameTableProps {
   view: PlayerView;
@@ -164,6 +166,8 @@ export function GameTable(props: GameTableProps) {
     saveTilt(next);
   };
   const tiltable = canTilt();
+  // Dagdeel: het eiland volgt de klok (dag, schemer, nacht), of een vaste keuze uit het menu.
+  const mood = useMood();
   // Smal scherm: de kopbalk past dan niet meer op één regel met nog een knop; daar staat de keuze in het menu.
   const phoneBar = useMediaQuery('(max-width: 680px)');
   const setDrawer = (next: { open: boolean; tab: DrawerTab }) => {
@@ -466,12 +470,11 @@ export function GameTable(props: GameTableProps) {
               onSelect: () => setDrawer({ open: !(drawer.open && tab === id), tab: id }),
             }))}
             extra={
-              menuTilt || props.menuExtra ? (
-                <>
-                  {menuTilt}
-                  {props.menuExtra}
-                </>
-              ) : undefined
+              <>
+                {menuTilt}
+                <MoodPicker choice={mood.choice} part={mood.part} onChange={mood.setChoice} />
+                {props.menuExtra}
+              </>
             }
             leave={props.leave}
           />
@@ -524,6 +527,7 @@ export function GameTable(props: GameTableProps) {
                 tip={tip}
                 flash={flash}
                 scene={tiltable ? (tilt ? 'tilt' : 'flat') : undefined}
+                mood={mood.part}
                 onVertex={(vertex) => act(mode === 'city' ? { type: 'buildCity', vertex } : { type: 'placeSettlement', vertex })}
                 onEdge={(edge) => act({ type: 'placeRoad', edge })}
                 onHex={(hex) => act({ type: 'moveRobber', hex })}

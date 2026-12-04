@@ -82,17 +82,19 @@ describe('gekanteld bord: tekenen', () => {
     expect(count(html, 'hex-side')).toBe(0);
   });
 
-  it('gekanteld: dikte van zeeframe, kust en tegels, schaduw op tafel en licht van linksboven', () => {
+  it('gekanteld: kust en tegels steken boven het water uit, licht van linksboven alleen op het land', () => {
     const html = board('tilt');
     expect(html).toContain('class="board-scene tilted"');
     expect(html).toContain('class="board tilted"');
-    expect(count(html, 'sea-cast')).toBe(1);
-    expect(count(html, 'sea-side')).toBe(1);
+    // Geen zeeframe meer: het eiland ligt in open zee (de achtergrond van de app).
+    expect(html).not.toContain('sea-cast');
+    expect(html).not.toContain('sea-side');
     expect(html).toContain('<g class="coast-side" transform="translate(0 7)"');
     expect(count(html, 'hex-side')).toBe(19);
     expect(html).toContain('translate(0 4.5)');
     expect(count(html, 'board-light')).toBe(1);
     expect(html).toContain('id="eil-light"');
+    expect(html).toMatch(/clip-path="url\(#eil-island\)" class="board-light"/);
   });
 
   it('gekanteld: dorpen, steden en de rover staan rechtop buiten de SVG, met een schaduw erin', () => {
