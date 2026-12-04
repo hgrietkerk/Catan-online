@@ -9,11 +9,13 @@ import {
 
 /** Wat het bord nodig heeft; zowel `GameState` als `PlayerView` voldoen hieraan. */
 export type BoardData = Pick<GameState, 'board' | 'robber' | 'vertices' | 'edges'>;
-import { memo, useRef } from 'react';
+import { memo, useRef, type CSSProperties, type ReactElement } from 'react';
 import type { BoardLook } from '../game/boardLook';
+import { stageGeometry, TILT_DEG, wobble } from '../game/boardTilt';
 import { PLAYER_COLORS, RESOURCE_ICON, RESOURCE_LABEL, TERRAIN_LABEL } from '../game/labels';
 import { ResourceIcon, TerrainIcon } from './BoardIcons';
 import { patternId, TERRAIN_BASE, TerrainDefs } from './TerrainPatterns';
+import { castPoints, StandingPiece } from './TiltPieces';
 
 /** Pixels per bordeenheid (straal van een zeshoek). */
 const S = 60;
@@ -56,6 +58,12 @@ interface BoardProps {
   onHex: (hex: number) => void;
   /** Proef: andere bordweergaven om te vergelijken (per apparaat aan te zetten in het menu). */
   look?: BoardLook;
+  /**
+   * Groot scherm: het bord in een scène die kan kantelen. `tilt` = schuin als een voorwerp op tafel
+   * (dikte, licht en staande stukken), `flat` = plat zoals altijd, maar klaar om te kantelen.
+   * Zonder: alleen de platte SVG (telefoon, tablet, achtergrond).
+   */
+  scene?: 'tilt' | 'flat';
 }
 
 /** Hoeveel van het rooster een tegel beslaat: met zandrand (A) ligt het patroon verder naar binnen. */
@@ -172,23 +180,50 @@ export const Board = memo(function Board({
   onHex,
   flash,
   look = NO_LOOK,
+  scene,
 }: BoardProps) {
   const inset = tileScale(look);
   const { graph, pos, bounds, hexPoints, sea } = layoutFor(graphForBoard(state.board));
   const robber = graph.hexes[state.robber]!.center;
   const fresh = useFreshPieces(state);
   const seaPoints = sea.map((p) => `${p.x},${p.y}`).join(' ');
-  return (
+  const tilted = scene === 'tilt';
+  // Gekanteld: rechts van het midden staan de stukken gespiegeld (zijvlak in het licht).
+  const midX = bounds.x + bounds.w / 2;
+  const standing: { y: number; el: ReactElement }[] = [];
+  const svg = (
     <svg
-      className={['board', look.sand && 'look-sand', look.pieces && 'look-pieces', look.calm && 'look-calm'].filter(Boolean).join(' ')}
+      className={['board', look.sand && 'look-sand', look.pieces && 'look-pieces', look.calm && 'look-calm', tilted && 'tilted']
+        .filter(Boolean)
+        .join(' ')}
       viewBox={`${bounds.x} ${bounds.y} ${bounds.w} ${bounds.h}`}
       role="img"
       aria-label="Speelbord"
     >
       <TerrainDefs />
+      {tilted && (
+        <defs>
+          {/* Eén lichtbron linksboven: de achterste rij iets donkerder, vooraan een zweem licht. */}
+          <linearGradient id="eil-light" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#1a0f05" stopOpacity={0.24} />
+            <stop offset="0.55" stopColor="#1a0f05" stopOpacity={0} />
+            <stop offset="1" stopColor="#ffffff" stopOpacity={0.08} />
+          </linearGradient>
+          <filter id="eil-blur" x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation="9" />
+          </filter>
+        </defs>
+      )}
 
-      {/* Zee met schaduw op de tafel */}
-      <polygon points={seaPoints} transform="translate(0 7)" className="sea-shadow" aria-hidden />
+      {/* Zee met schaduw op de tafel; gekanteld ook de zijkant van het bord */}
+      {tilted ? (
+        <>
+          <polygon points={seaPoints} transform="translate(30 42)" className="sea-cast" filter="url(#eil-blur)" aria-hidden />
+          <polygon points={seaPoints} transform="translate(0 15)" className="sea-side" aria-hidden />
+        </>
+      ) : (
+        <polygon points={seaPoints} transform="translate(0 7)" className="sea-shadow" aria-hidden />
+      )}
       <polygon points={seaPoints} className="sea" aria-hidden />
 
       {/* Branding en zandstrand rond het eiland */}
@@ -197,6 +232,13 @@ export const Board = memo(function Board({
           <polygon key={i} points={points} />
         ))}
       </g>
+      {tilted && (
+        <g className="coast-side" transform="translate(0 7)" aria-hidden>
+          {hexPoints.map((points, i) => (
+            <polygon key={i} points={points} />
+          ))}
+        </g>
+      )}
       <g className="coast" aria-hidden>
         {hexPoints.map((points, i) => (
           <polygon key={i} points={points} />
@@ -242,6 +284,9 @@ export const Board = memo(function Board({
         const cy = hex.center.y * S;
         const clickable = highlights.hexes.has(hex.id);
         const red = tile.number === 6 || tile.number === 8;
+        const shrink = `translate(${cx} ${cy}) scale(${inset}) translate(${-cx} ${-cy})`;
+        // Gekanteld: het getalfiche ligt er net iets scheef op (vast per tegel).
+        const tokenTurn = tilted ? `rotate(${Math.round((wobble(hex.id, 5) - 0.5) * 90) / 10} ${cx} ${cy + S * 0.13})` : undefined;
         return (
           <g
             key={hex.id}
@@ -254,7 +299,9 @@ export const Board = memo(function Board({
             {look.sand && (
               <polygon points={points} transform={`translate(${cx} ${cy}) scale(0.985) translate(${-cx} ${-cy})`} className="hex-frame" />
             )}
-            <g transform={`translate(${cx} ${cy}) scale(${inset}) translate(${-cx} ${-cy})`}>
+            {/* Gekanteld: de dikte van de tegel, in de randkleur van het terrein */}
+            {tilted && <polygon points={points} transform={`translate(0 4.5) ${shrink}`} fill={TERRAIN_EDGE[tile.terrain]} className="hex-side" />}
+            <g transform={shrink}>
               <polygon points={points} fill={`url(#${patternId(tile.terrain)})`} className="hex-tile" />
               <polygon points={points} fill={TERRAIN_BASE[tile.terrain]} className="hex-soften" />
               {look.calm && <polygon points={points} className="hex-mute" />}
@@ -263,7 +310,7 @@ export const Board = memo(function Board({
             </g>
             <TerrainIcon terrain={tile.terrain} x={cx} y={cy - S * 0.42} size={S * 0.42} />
             {tile.number !== null && (
-              <g className="token">
+              <g className="token" transform={tokenTurn}>
                 <rect x={cx - S * 0.27} y={cy - S * 0.12 + 2.5} width={S * 0.54} height={S * 0.5} rx={S * 0.1} className="token-shadow" />
                 <rect x={cx - S * 0.27} y={cy - S * 0.12} width={S * 0.54} height={S * 0.5} rx={S * 0.1} className="token-disc" />
                 <text x={cx} y={cy + S * 0.09} className={`token-number${red ? ' red' : ''}`}>
@@ -285,19 +332,24 @@ export const Board = memo(function Board({
         );
       })}
 
-      {/* Rover: één element dat naar de nieuwe tegel schuift */}
-      <g
-        className="robber"
-        aria-label="Rover"
-        style={{ transform: `translate(${robber.x * S}px, ${robber.y * S}px)` }}
-      >
-        <ellipse cx={S * 0.42} cy={S * 0.36} rx={S * 0.16} ry={S * 0.05} className="robber-shadow" />
-        <path
-          d={`M ${S * 0.3} ${S * 0.36} Q ${S * 0.3} ${-S * 0.02} ${S * 0.42} ${-S * 0.02} Q ${S * 0.54} ${-S * 0.02} ${S * 0.54} ${S * 0.36} Z`}
-          className="robber-body"
-        />
-        <circle cx={S * 0.42} cy={-S * 0.08} r={S * 0.1} className="robber-body" />
-      </g>
+      {/* Gekanteld: licht over het hele bord, achterin iets donkerder */}
+      {tilted && <polygon points={seaPoints} fill="url(#eil-light)" className="board-light" aria-hidden />}
+
+      {/* Rover: één element dat naar de nieuwe tegel schuift (gekanteld: staand, met alleen zijn schaduw hier) */}
+      {tilted ? (
+        <g className="robber-cast" style={{ transform: `translate(${robber.x * S + S * 0.42}px, ${robber.y * S + S * 0.36}px)` }} aria-hidden>
+          <polygon points={castPoints('robber', 0, 0)} className="piece-cast" />
+        </g>
+      ) : (
+        <g className="robber" aria-label="Rover" style={{ transform: `translate(${robber.x * S}px, ${robber.y * S}px)` }}>
+          <ellipse cx={S * 0.42} cy={S * 0.36} rx={S * 0.16} ry={S * 0.05} className="robber-shadow" />
+          <path
+            d={`M ${S * 0.3} ${S * 0.36} Q ${S * 0.3} ${-S * 0.02} ${S * 0.42} ${-S * 0.02} Q ${S * 0.54} ${-S * 0.02} ${S * 0.54} ${S * 0.36} Z`}
+            className="robber-body"
+          />
+          <circle cx={S * 0.42} cy={-S * 0.08} r={S * 0.1} className="robber-body" />
+        </g>
+      )}
 
       {/* Wegen */}
       {/* Nieuw sinds je vorige beurt: gloed onder wegen */}
@@ -316,11 +368,31 @@ export const Board = memo(function Board({
         const y1 = (a.y + (b.y - a.y) * t) * S;
         const x2 = (b.x + (a.x - b.x) * t) * S;
         const y2 = (b.y + (a.y - b.y) * t) * S;
+        const line = { x1, y1, x2, y2 };
+        if (tilted) {
+          // Een houten latje: schaduw naar rechtsvoor, een donkere zijkant, een lichte bovenrand, en net niet recht.
+          const turn = Math.round((wobble(e, 1) - 0.5) * 50) / 10;
+          const dx = Math.round((wobble(e, 2) - 0.5) * 24) / 10;
+          const dy = Math.round((wobble(e, 3) - 0.5) * 24) / 10;
+          return (
+            <g
+              key={e}
+              className={fresh(`e${e}`) ? 'road draw' : 'road'}
+              transform={`rotate(${turn} ${(x1 + x2) / 2} ${(y1 + y2) / 2}) translate(${dx} ${dy})`}
+            >
+              <line {...line} transform="translate(5 4)" className="road-cast" />
+              <line {...line} transform="translate(0 3)" className="road-side" />
+              <line {...line} className="road-outline" />
+              <line {...line} stroke={PLAYER_COLORS[owner]} className="road-fill" />
+              <line {...line} transform="translate(0 -1.6)" className="road-top" />
+            </g>
+          );
+        }
         return (
           <g key={e} className={fresh(`e${e}`) ? 'road draw' : 'road'}>
-            {look.pieces && <line x1={x1} y1={y1} x2={x2} y2={y2} className="road-halo" />}
-            <line x1={x1} y1={y1} x2={x2} y2={y2} className="road-outline" />
-            <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={PLAYER_COLORS[owner]} className="road-fill" />
+            {look.pieces && <line {...line} className="road-halo" />}
+            <line {...line} className="road-outline" />
+            <line {...line} stroke={PLAYER_COLORS[owner]} className="road-fill" />
           </g>
         );
       })}
@@ -351,6 +423,33 @@ export const Board = memo(function Board({
         const k = S * (look.pieces ? 0.25 : 0.2);
         const color = PLAYER_COLORS[b.owner];
         const isNew = fresh(`v${v}-${b.kind}`);
+        if (tilted) {
+          // Staand stuk (in het vlak, buiten de SVG); hier alleen zijn schaduw en de ring als hij net neerkomt.
+          const fx = px + (wobble(v, 3) - 0.5) * 4;
+          const fy = py + 7 + (wobble(v, 4) - 0.5) * 3;
+          const flip = px > midX;
+          standing.push({
+            y: fy,
+            el: (
+              <StandingPiece
+                key={`${v}-${b.kind}-${b.owner}`}
+                kind={b.kind}
+                color={color}
+                x={fx}
+                y={fy}
+                bounds={bounds}
+                flip={flip}
+                drop={isNew}
+              />
+            ),
+          });
+          return (
+            <g key={`${v}-${b.kind}-${b.owner}`} className={isNew ? 'building-cast drop' : 'building-cast'} aria-hidden>
+              <polygon points={castPoints(b.kind, fx, fy, flip)} className="piece-cast" />
+              {isNew && <circle cx={px} cy={py} r={S * 0.27} className="ripple" />}
+            </g>
+          );
+        }
         return (
           <g key={`${v}-${b.kind}-${b.owner}`} className={isNew ? 'building drop' : 'building'}>
             <title>{b.kind === 'settlement' ? 'Dorp' : 'Stad'}</title>
@@ -454,6 +553,32 @@ export const Board = memo(function Board({
         );
       })}
     </svg>
+  );
+  if (!scene) return svg;
+
+  // Scène: podium (maat en perspectief) → vlak (de kanteling) → het bord en de staande stukken.
+  const stage = stageGeometry(bounds.w, bounds.h, tilted);
+  const podium: CSSProperties = {
+    width: stage.width,
+    aspectRatio: `${bounds.w} / ${bounds.h}`,
+    transform: `translate(-50%, ${stage.shift}%)`,
+    perspective: stage.perspective,
+  };
+  standing.sort((a, b) => a.y - b.y);
+  return (
+    <div className={`board-scene${tilted ? ' tilted' : ''}`} style={{ ['--tilt' as string]: `${TILT_DEG}deg` }}>
+      <div className="board-podium" style={podium}>
+        <div className="board-plane">
+          {svg}
+          {tilted && (
+            <>
+              {standing.map((s) => s.el)}
+              <StandingPiece kind="robber" x={robber.x * S + S * 0.42} y={robber.y * S + S * 0.36} bounds={bounds} className="robber-stand" />
+            </>
+          )}
+        </div>
+      </div>
+    </div>
   );
 });
 

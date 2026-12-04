@@ -43,6 +43,7 @@ import { ClockNotes, TurnClock } from './TurnClock';
 import { RecapTicker, TurnRecapPanel } from './TurnRecap';
 import { WinnerDialog } from './WinnerDialog';
 import { useMediaQuery } from '../game/useMediaQuery';
+import { canTilt, loadTilt, saveTilt, TILT_MIN_WIDTH } from '../game/boardTilt';
 
 export interface GameTableProps {
   view: PlayerView;
@@ -158,6 +159,13 @@ export function GameTable(props: GameTableProps) {
   const [drawer, setDrawerState] = useState(loadDrawer);
   // Proef: bordweergave A/B/C, per apparaat (Menu → Bord).
   const [look, setLookState] = useState(loadBoardLook);
+  // Groot scherm: het bord gekanteld (3D) of plat, per apparaat bewaard. Standaard gekanteld.
+  const [tilt, setTiltState] = useState(loadTilt);
+  const setTilt = (next: boolean) => {
+    setTiltState(next);
+    saveTilt(next);
+  };
+  const tiltable = useMediaQuery(`(min-width: ${TILT_MIN_WIDTH}px)`) && canTilt();
   const setLook = (next: BoardLook) => {
     setLookState(next);
     saveBoardLook(next);
@@ -404,6 +412,17 @@ export function GameTable(props: GameTableProps) {
               {around ? 'Groot bord' : 'Rond het bord'}
             </button>
           )}
+          {tiltable && (
+            // Net als hierboven: de knop zegt waar je naartoe wisselt.
+            <button
+              type="button"
+              className="bar-button tilt-switch"
+              title={tilt ? 'Het bord plat bekijken, recht van boven' : 'Het bord schuin bekijken, als een echt bord op tafel'}
+              onClick={() => setTilt(!tilt)}
+            >
+              {tilt ? 'Plat bord' : '3D-bord'}
+            </button>
+          )}
           <GuideButton
             className="bar-button icon"
             topic={props.online && isAsyncGame({ turnSeconds: props.turnSeconds ?? null }) ? 'async' : 'rules'}
@@ -492,6 +511,7 @@ export function GameTable(props: GameTableProps) {
                 tip={tip}
                 flash={flash}
                 look={look}
+                scene={tiltable ? (tilt ? 'tilt' : 'flat') : undefined}
                 onVertex={(vertex) => act(mode === 'city' ? { type: 'buildCity', vertex } : { type: 'placeSettlement', vertex })}
                 onEdge={(edge) => act({ type: 'placeRoad', edge })}
                 onHex={(hex) => act({ type: 'moveRobber', hex })}
