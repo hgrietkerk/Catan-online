@@ -1382,19 +1382,6 @@ details.group summary h3 {
   animation: eil-flash 1.2s ease-out both;
 }
 
-.fly-card {
-  pointer-events: none;
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: eil-fly 1.1s cubic-bezier(0.5, 0, 0.3, 1) both;
-}
-
-.fly-face {
-  fill: var(--card);
-  stroke: #fbf6e9;
-  stroke-width: 2;
-}
-
 @keyframes eil-drop {
   0% {
     transform: translateY(-40px) scale(1.5);
@@ -1442,22 +1429,6 @@ details.group summary h3 {
   }
 }
 
-@keyframes eil-fly {
-  0% {
-    transform: translate(0, 0) scale(1.4);
-    opacity: 0;
-  }
-  15% {
-    opacity: 1;
-  }
-  75% {
-    opacity: 1;
-  }
-  100% {
-    transform: translate(var(--tx), var(--ty)) scale(0.8);
-    opacity: 0;
-  }
-}
 
 .robber {
   pointer-events: none;
@@ -1498,8 +1469,7 @@ details.group summary h3 {
   .hex-flash {
     animation: none;
   }
-  .ripple,
-  .fly-card {
+  .ripple {
     display: none;
   }
   .hex-flash {
@@ -1547,6 +1517,21 @@ details.group summary h3 {
   height: 100vh;
   height: 100dvh;
   min-height: 560px;
+}
+
+/* De effectenlaag: één canvas over het hele scherm, boven bord en stoelen, onder de kopbalk en vensters. */
+.fx-layer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 15;
+}
+
+/* Het meetpuntje van de effectenlaag: onzichtbaar en nooit in de weg. */
+.fx-probe {
+  pointer-events: none;
 }
 
 /* Kopbalk */

@@ -26,6 +26,7 @@ import { Avatar } from './Avatar';
 import { Board, type Highlights, type RollFlash } from './Board';
 import { DiceStats } from './DiceStats';
 import { DiceTray } from './DiceTray';
+import { FxLayer } from './FxLayer';
 import { GameMenu } from './GameMenu';
 import { GuideButton } from './Guide';
 import { describeRules } from './HouseRules';
@@ -199,31 +200,15 @@ export function GameTable(props: GameTableProps) {
     return entries.slice(-300);
   }, [props.events, props.intro, names]);
 
-  // Na een nieuwe worp: tegels lichten op, je oogst vliegt naar je hand en staat even in het dock.
+  // Na een nieuwe worp: tegels lichten op en je oogst staat even in het dock (de kaarten vliegen in de effectenlaag).
   const firstRolls = useRef(stats.rolls.length);
+  /** Het bordgebied: de effectenlaag zoekt daarin het bord (plekken en schudden). */
+  const stageRef = useRef<HTMLDivElement>(null);
   const flash = useMemo<RollFlash | undefined>(() => {
     const last = stats.rolls.at(-1);
     if (last === undefined || last === 7 || stats.rolls.length === firstRolls.current) return undefined;
     const hexes = view.board.hexes.flatMap((tile, h) => (tile.number === last && h !== view.robber ? [h] : []));
-    const produced = [...props.events].reverse().find((e) => e.type === 'resourcesProduced' || e.type === 'diceRolled');
-    const mine = me !== null && produced?.type === 'resourcesProduced' ? { ...produced.gains[me]! } : null;
-    const cards: RollFlash['cards'] = [];
-    if (mine) {
-      const graph = graphForBoard(view.board);
-      for (const h of hexes) {
-        const resource = TERRAIN_RESOURCE[view.board.hexes[h]!.terrain];
-        if (!resource) continue;
-        for (const v of graph.hexes[h]!.vertices) {
-          const b = view.vertices[v];
-          if (b?.owner !== me) continue;
-          for (let n = b.kind === 'city' ? 2 : 1; n > 0 && mine[resource] > 0 && cards.length < 8; n--) {
-            mine[resource]--;
-            cards.push({ hex: h, resource });
-          }
-        }
-      }
-    }
-    return { id: stats.rolls.length, hexes, cards };
+    return { id: stats.rolls.length, hexes };
     // Alleen opnieuw bij een nieuwe worp.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stats.rolls.length]);
@@ -519,7 +504,7 @@ export function GameTable(props: GameTableProps) {
             {seats.filter((s) => s.pos === 'left').map(renderSeat)}
             {topSeats.length > 0 && <div className="seats-top">{topSeats.map(renderSeat)}</div>}
             {seats.filter((s) => s.pos === 'right').map(renderSeat)}
-            <div className="board-stage">
+            <div className="board-stage" ref={stageRef}>
               <Board
                 state={view}
                 highlights={highlights}
@@ -592,6 +577,8 @@ export function GameTable(props: GameTableProps) {
           )}
           {me === null && view.phase !== 'gameOver' && <p className="spectator-note panel">Je kijkt mee als toeschouwer.</p>}
         </main>
+
+        <FxLayer events={props.events} board={view} me={me} stage={stageRef} paused={!!cover} />
 
         {drawer.open && (
           <aside className="drawer" id="zijlade" aria-label="Spelers, gesprek en logboek">
