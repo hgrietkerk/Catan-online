@@ -815,13 +815,22 @@ details.group summary h3 {
 
 .road-outline {
   stroke: #1b1b1b;
-  stroke-width: 12;
+  stroke-width: 14;
   stroke-linecap: round;
 }
 
 .road-fill {
-  stroke-width: 8;
+  stroke-width: 10;
   stroke-linecap: round;
+}
+
+/* Gekanteld: smallere latjes, met hun eigen zijkant en bovenrand. */
+.board.tilted .road-outline {
+  stroke-width: 12;
+}
+
+.board.tilted .road-fill {
+  stroke-width: 8;
 }
 
 .building {
@@ -854,14 +863,7 @@ details.group summary h3 {
   fill: rgb(0 0 0 / 0.3);
 }
 
-/* Proef bordweergave (Menu → Bord): A zandrand, B grote stukken, C rustige tegels. */
-.hex-frame {
-  fill: #f1e2b4;
-  stroke: #d9c48a;
-  stroke-width: 1.5;
-  stroke-linejoin: round;
-}
-
+/* Lichte rand om wegen en huizen op het platte bord, zodat de spelerskleuren loskomen van de tegels. */
 .road-halo {
   stroke: #fbf6e9;
   stroke-width: 19;
@@ -873,25 +875,6 @@ details.group summary h3 {
   stroke: #fbf6e9;
   stroke-width: 6;
   stroke-linejoin: round;
-}
-
-.board.look-pieces .road-outline {
-  stroke-width: 14;
-}
-
-.board.look-pieces .road-fill {
-  stroke-width: 10;
-}
-
-/* C: een lichte waas over het patroon (geen CSS-filter: werkt ook in Safari). */
-.board.look-calm .hex-soften {
-  opacity: 0.5;
-}
-
-.hex-mute {
-  fill: #f3ead3;
-  opacity: 0.3;
-  pointer-events: none;
 }
 
 /* Tekst die direct op de zee-achtergrond staat. */
@@ -1607,46 +1590,22 @@ details.group summary h3 {
   padding-right: 12px;
 }
 
-/* Proef in het menu: bordweergave A, B en C (los of samen). */
-.look-picker {
+/* Telefoon en smalle tablet (tot 680 px): 3D of plat bord in het menu (in de kopbalk is geen plek). */
+.menu-tilt {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-top: 2px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
 }
 
-.look-title {
-  margin: 0;
+.menu-tilt-label {
   font-size: 15px;
   font-weight: 600;
 }
 
-.look-title span {
-  margin-left: 4px;
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.look-options {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-}
-
-.look-options button {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  min-height: 52px;
-  padding: 4px 2px;
-  font-size: 12px;
-  line-height: 1.15;
-}
-
-.look-options strong {
-  font: 400 19px/1 var(--serif);
+.menu-tilt .seg > button {
+  min-width: 64px;
 }
 
 .menu-check {
@@ -5581,7 +5540,7 @@ button.advice-link[aria-expanded='true'] {
 }
 
 /*
- * Gekanteld bord (vanaf 900 px, Kopbalk → 3D-bord / Plat bord). Het bordgebied is een container; daarin
+ * Gekanteld bord (Kopbalk → 3D-bord / Plat bord; tot 680 px Menu → Bord). Het bordgebied is een container; daarin
  * een podium (maat en perspectief, uit `stageGeometry`) met een vlak dat kantelt. Op het vlak liggen de
  * SVG (alles wat plat op het bord ligt) en de staande stukken. Geen overflow, opacity of filter op het
  * vlak: dat maakt de 3D-context plat. De kantelhoek komt als --tilt uit `TILT_DEG`.
@@ -5734,5 +5693,12 @@ button.advice-link[aria-expanded='true'] {
   .robber-stand,
   .robber-cast {
     transition: none;
+  }
+}
+
+/* Telefoon: een gekanteld bord is minder hoog, dus het bordgebied ook. */
+@media (max-width: 600px) {
+  .board-stage:has(> .board-scene.tilted) {
+    aspect-ratio: 1 / 0.76;
   }
 }

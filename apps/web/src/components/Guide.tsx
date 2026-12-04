@@ -359,14 +359,9 @@ function Online({ context }: { context: GuideContext }) {
           je heen wisselt.
         </li>
         <li>
-          Proef: onder <strong>Menu → Bord</strong> probeer je welke weergave het best leest: <strong>A</strong> zandrand om
-          elke tegel, <strong>B</strong> grotere stukken met een lichte rand, <strong>C</strong> rustigere tegels. Los of samen,
-          alleen op dit apparaat.
-        </li>
-        <li>
-          Op een groot scherm ligt het bord <strong>schuin</strong>, als een echt bord op tafel: huizen en steden staan
-          rechtop en hebben een schaduw. Met <strong>Plat bord</strong> in de kopbalk kijk je er recht van boven op, met{' '}
-          <strong>3D-bord</strong> kantelt het weer. Je keuze wordt op dit apparaat onthouden.
+          Het bord ligt <strong>schuin</strong>, als een echt bord op tafel: huizen en steden staan rechtop en hebben een
+          schaduw. Met <strong>Plat bord</strong> in de kopbalk (op de telefoon: <strong>Menu → Bord</strong>) kijk je er
+          recht van boven op, met <strong>3D-bord</strong> kantelt het weer. Je keuze wordt op dit apparaat onthouden.
         </li>
         <li>
           Stuur een emoji-reactie, of geef iemand die lang nadenkt een seintje met <strong>👉 Por</strong>.

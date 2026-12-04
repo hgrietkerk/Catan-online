@@ -12,7 +12,6 @@ import {
 import { isAsyncGame } from '@catan-online/protocol';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { computeAwards } from '../game/awards';
-import { loadBoardLook, saveBoardLook, type BoardLook } from '../game/boardLook';
 import { describeEvent, PLAYER_COLORS, PLAYER_INK, RESOURCE_LABEL } from '../game/labels';
 import { buildRecaps, recapsSince } from '../game/recap';
 import { computeStats } from '../game/stats';
@@ -25,7 +24,6 @@ import { ActionSheet, type BuildMode, type DevPick, type Responder } from './Act
 import { AdvicePanel, adviceTip, loadAdviceHidden, saveAdviceHidden } from './AdvicePanel';
 import { Avatar } from './Avatar';
 import { Board, type Highlights, type RollFlash } from './Board';
-import { BoardLookPicker } from './BoardLookPicker';
 import { DiceStats } from './DiceStats';
 import { DiceTray } from './DiceTray';
 import { GameMenu } from './GameMenu';
@@ -43,7 +41,7 @@ import { ClockNotes, TurnClock } from './TurnClock';
 import { RecapTicker, TurnRecapPanel } from './TurnRecap';
 import { WinnerDialog } from './WinnerDialog';
 import { useMediaQuery } from '../game/useMediaQuery';
-import { canTilt, loadTilt, saveTilt, TILT_MIN_WIDTH } from '../game/boardTilt';
+import { canTilt, loadTilt, saveTilt } from '../game/boardTilt';
 
 export interface GameTableProps {
   view: PlayerView;
@@ -157,19 +155,15 @@ export function GameTable(props: GameTableProps) {
   const [tradeOpen, setTradeOpen] = useState(false);
   const [showWinner, setShowWinner] = useState(true);
   const [drawer, setDrawerState] = useState(loadDrawer);
-  // Proef: bordweergave A/B/C, per apparaat (Menu → Bord).
-  const [look, setLookState] = useState(loadBoardLook);
-  // Groot scherm: het bord gekanteld (3D) of plat, per apparaat bewaard. Standaard gekanteld.
+  // Het bord gekanteld (3D) of plat, per apparaat bewaard. Standaard gekanteld (als de browser het kan).
   const [tilt, setTiltState] = useState(loadTilt);
   const setTilt = (next: boolean) => {
     setTiltState(next);
     saveTilt(next);
   };
-  const tiltable = useMediaQuery(`(min-width: ${TILT_MIN_WIDTH}px)`) && canTilt();
-  const setLook = (next: BoardLook) => {
-    setLookState(next);
-    saveBoardLook(next);
-  };
+  const tiltable = canTilt();
+  // Smal scherm: de kopbalk past dan niet meer op één regel met nog een knop; daar staat de keuze in het menu.
+  const phoneBar = useMediaQuery('(max-width: 680px)');
   const setDrawer = (next: { open: boolean; tab: DrawerTab }) => {
     setDrawerState(next);
     saveDrawer(next);
@@ -392,6 +386,20 @@ export function GameTable(props: GameTableProps) {
       connected={props.connected?.[player] ?? true}
     />
   );
+  // Smal scherm: 3D of plat in het menu (in de kopbalk is daar geen plek).
+  const menuTilt = tiltable && phoneBar && (
+    <div className="menu-tilt" role="group" aria-label="Het bord bekijken">
+      <span className="menu-tilt-label">Bord</span>
+      <div className="seg">
+        <button type="button" aria-pressed={tilt} onClick={() => setTilt(true)}>
+          3D
+        </button>
+        <button type="button" aria-pressed={!tilt} onClick={() => setTilt(false)}>
+          Plat
+        </button>
+      </div>
+    </div>
+  );
   const topSeats = seats.filter((s) => s.pos === 'top');
   const rules = describeRules(view.config);
 
@@ -412,7 +420,7 @@ export function GameTable(props: GameTableProps) {
               {around ? 'Groot bord' : 'Rond het bord'}
             </button>
           )}
-          {tiltable && (
+          {tiltable && !phoneBar && (
             // Net als hierboven: de knop zegt waar je naartoe wisselt.
             <button
               type="button"
@@ -455,10 +463,12 @@ export function GameTable(props: GameTableProps) {
               onSelect: () => setDrawer({ open: !(drawer.open && tab === id), tab: id }),
             }))}
             extra={
-              <>
-                <BoardLookPicker look={look} onChange={setLook} />
-                {props.menuExtra}
-              </>
+              menuTilt || props.menuExtra ? (
+                <>
+                  {menuTilt}
+                  {props.menuExtra}
+                </>
+              ) : undefined
             }
             leave={props.leave}
           />
@@ -510,7 +520,6 @@ export function GameTable(props: GameTableProps) {
                 recent={recent}
                 tip={tip}
                 flash={flash}
-                look={look}
                 scene={tiltable ? (tilt ? 'tilt' : 'flat') : undefined}
                 onVertex={(vertex) => act(mode === 'city' ? { type: 'buildCity', vertex } : { type: 'placeSettlement', vertex })}
                 onEdge={(edge) => act({ type: 'placeRoad', edge })}
