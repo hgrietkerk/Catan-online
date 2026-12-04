@@ -348,6 +348,21 @@ export function GameTable(props: GameTableProps) {
       floating={!stacked}
     />
   );
+  // Keuzes (afleggen, stelen, een kaart afmaken, ruilaanbod): groot scherm zwevend rechts naast het bord, anders onder het bord.
+  const actionSheet = playing && (
+    <ActionSheet
+      view={view}
+      me={me}
+      names={names}
+      legal={legal}
+      dispatch={dispatchAndReset}
+      responders={props.responders}
+      devPick={devPick}
+      setDevPick={setDevPick}
+      tradeOpen={tradeOpen}
+      floating={!stacked}
+    />
+  );
   const tabs: [DrawerTab, string][] = [
     ['players', 'Spelers'],
     ...(props.sideExtra ? [['chat', 'Gesprek'] as [DrawerTab, string]] : []),
@@ -515,21 +530,10 @@ export function GameTable(props: GameTableProps) {
             </div>
             {!stacked && tableChat}
             {!stacked && advicePanel}
+            {!stacked && actionSheet}
           </div>
 
-          {playing && (
-            <ActionSheet
-              view={view}
-              me={me}
-              names={names}
-              legal={legal}
-              dispatch={dispatchAndReset}
-              responders={props.responders}
-              devPick={devPick}
-              setDevPick={setDevPick}
-              tradeOpen={tradeOpen}
-            />
-          )}
+          {stacked && actionSheet}
           {cover && <div className="cover panel">{cover}</div>}
           {stacked && tableChat}
           {playing && view.me && (

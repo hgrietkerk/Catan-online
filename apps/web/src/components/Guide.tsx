@@ -226,6 +226,10 @@ function Rules({ context }: { context: GuideContext }) {
           <strong>Met spelers</strong>: doe een voorstel. De anderen nemen het aan, weigeren of doen een tegenbod. Ruilen kan
           alleen met wie aan de beurt is.
         </li>
+        <li>
+          Een lopend voorstel (en ook afleggen of stelen) staat op een groot scherm in een smal paneel rechts naast het bord.
+          Zit het in de weg, versleep het dan aan de greep bovenaan; ↺ zet het terug.
+        </li>
       </ul>
 
       <h3>Een 7 gegooid</h3>
