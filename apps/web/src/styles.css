@@ -815,10 +815,17 @@ details.group summary h3 {
   filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.35));
 }
 
+/* Rond getalfiche: een rand, een iets opgetild crèmekleurig vlak, het getal en stippen (hoe vaker, hoe meer). */
+.token-rim {
+  fill: #c9b98f;
+}
+
+.token-side {
+  fill: #a8956a;
+}
+
 .token-disc {
   fill: #fbf6e9;
-  stroke: #c9b98f;
-  stroke-width: 1.5;
 }
 
 .token-shadow {
@@ -946,11 +953,72 @@ details.group summary h3 {
   }
 }
 
+/* Havens: houten steigers (planken met naden) naar een rond dek met meerpalen, schaduw op het water. */
 .pier {
-  stroke: #8b6a43;
-  stroke-width: 6;
-  stroke-linecap: round;
-  stroke-dasharray: 3 2.5;
+  stroke: #a87b4a;
+  stroke-width: 7;
+}
+
+.pier-seams {
+  stroke: #6b4524;
+  stroke-width: 7;
+  stroke-dasharray: 0.9 3.4;
+}
+
+.pier-shadow {
+  stroke: rgb(16 40 62 / 0.3);
+  stroke-width: 8;
+}
+
+.pier-shadow-disc {
+  fill: rgb(16 40 62 / 0.3);
+}
+
+.pier-deck {
+  fill: #a87b4a;
+  stroke: #6b4524;
+  stroke-width: 1.5;
+}
+
+.pier-post {
+  fill: #4a2f17;
+}
+
+/* Het havenbootje dobbert zacht; elk bootje op zijn eigen moment (--bob). */
+.boat,
+.stand-boat svg {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: eil-bob 3s ease-in-out var(--bob, 0s) infinite alternate;
+}
+
+.boat-wake {
+  fill: rgb(255 255 255 / 0.32);
+}
+
+/* Staand bootje op het gekantelde bord: buiten het kleurfilter, dus hier mee laten kleuren. */
+.board-scene.mood-schemer .stand-boat svg {
+  filter: sepia(0.25) brightness(0.95);
+}
+
+.board-scene.mood-nacht .stand-boat svg {
+  filter: brightness(0.62) saturate(0.7);
+}
+
+@keyframes eil-bob {
+  from {
+    transform: translateY(0) rotate(-3deg);
+  }
+  to {
+    transform: translateY(1px) rotate(3deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boat,
+  .stand-boat svg {
+    animation: none;
+  }
 }
 
 .port-disc {
