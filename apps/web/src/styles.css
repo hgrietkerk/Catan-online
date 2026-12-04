@@ -854,6 +854,46 @@ details.group summary h3 {
   fill: rgb(0 0 0 / 0.3);
 }
 
+/* Proef bordweergave (Menu → Bord): A zandrand, B grote stukken, C rustige tegels. */
+.hex-frame {
+  fill: #f1e2b4;
+  stroke: #d9c48a;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.road-halo {
+  stroke: #fbf6e9;
+  stroke-width: 19;
+  stroke-linecap: round;
+}
+
+.building-halo > * {
+  fill: #fbf6e9;
+  stroke: #fbf6e9;
+  stroke-width: 6;
+  stroke-linejoin: round;
+}
+
+.board.look-pieces .road-outline {
+  stroke-width: 14;
+}
+
+.board.look-pieces .road-fill {
+  stroke-width: 10;
+}
+
+/* C: een lichte waas over het patroon (geen CSS-filter: werkt ook in Safari). */
+.board.look-calm .hex-soften {
+  opacity: 0.5;
+}
+
+.hex-mute {
+  fill: #f3ead3;
+  opacity: 0.3;
+  pointer-events: none;
+}
+
 /* Tekst die direct op de zee-achtergrond staat. */
 .bank > .muted {
   color: var(--on-bg-muted);
@@ -1560,8 +1600,53 @@ details.group summary h3 {
 }
 
 .menu-extra {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   padding-left: 12px;
   padding-right: 12px;
+}
+
+/* Proef in het menu: bordweergave A, B en C (los of samen). */
+.look-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+.look-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.look-title span {
+  margin-left: 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.look-options {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.look-options button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-height: 52px;
+  padding: 4px 2px;
+  font-size: 12px;
+  line-height: 1.15;
+}
+
+.look-options strong {
+  font: 400 19px/1 var(--serif);
 }
 
 .menu-check {

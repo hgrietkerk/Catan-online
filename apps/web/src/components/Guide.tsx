@@ -355,6 +355,11 @@ function Online({ context }: { context: GuideContext }) {
           je heen wisselt.
         </li>
         <li>
+          Proef: onder <strong>Menu → Bord</strong> probeer je welke weergave het best leest: <strong>A</strong> zandrand om
+          elke tegel, <strong>B</strong> grotere stukken met een lichte rand, <strong>C</strong> rustigere tegels. Los of samen,
+          alleen op dit apparaat.
+        </li>
+        <li>
           Stuur een emoji-reactie, of geef iemand die lang nadenkt een seintje met <strong>👉 Por</strong>.
         </li>
         <li>
