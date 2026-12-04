@@ -739,7 +739,8 @@ function portFlag(type: PortType): string {
  */
 const MOOD_FILTER: Record<Exclude<DayPart, 'dag'>, { saturate: number; tint: [number, number, number] }> = {
   schemer: { saturate: 1.05, tint: [1, 0.86, 0.68] },
-  nacht: { saturate: 0.65, tint: [0.5, 0.56, 0.8] },
+  // Nacht: blauw, maar licht genoeg om elk terrein aan zijn kleur te herkennen.
+  nacht: { saturate: 0.88, tint: [0.7, 0.76, 0.95] },
 };
 
 function MoodDefs({ mood }: { mood: DayPart }) {
