@@ -16,6 +16,9 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import type { Intent, OnlineClient, OnlineSnapshot } from '../online/client';
 import { inviteLink, loadSeatsAround, saveSeatsAround, setRoomInUrl, turnLink } from '../online/session';
 import { useOnlineGame } from '../online/useOnlineGame';
+import { useOtherRooms, type OtherRoom } from '../online/myRooms';
+import { useMediaQuery } from '../game/useMediaQuery';
+import { MenuRooms, RoomTabs } from './RoomSwitch';
 import { useCall, type CallControls } from '../online/useCall';
 import { usePush, type PushControls } from '../online/usePush';
 import { GuideButton } from './Guide';
@@ -153,10 +156,23 @@ export function OnlineScreen({ intent, onExit, onResume }: Props) {
   if (!snapshot.room) {
     return <Centered>{snapshot.status === 'open' ? 'Kamer openen…' : 'Verbinden met de server…'}</Centered>;
   }
+  const onSwitch = (other: OtherRoom) => onResume({ kind: 'resume', code: other.code, token: other.token });
   if (snapshot.room.status === 'lobby' || !snapshot.view) {
-    return <Lobby snapshot={snapshot} room={snapshot.room} client={client} call={call} push={push} onLeave={leave} />;
+    return <Lobby snapshot={snapshot} room={snapshot.room} client={client} call={call} push={push} onLeave={leave} onSwitch={onSwitch} />;
   }
-  return <OnlineGame snapshot={snapshot} room={snapshot.room} client={client} call={call} push={push} onLeave={leave} onPause={pause} onEnd={end} />;
+  return (
+    <OnlineGame
+      snapshot={snapshot}
+      room={snapshot.room}
+      client={client}
+      call={call}
+      push={push}
+      onLeave={leave}
+      onPause={pause}
+      onEnd={end}
+      onSwitch={onSwitch}
+    />
+  );
 }
 
 const BOT_LEVEL_LABEL: Record<BotLevelSetting, string> = {
@@ -219,6 +235,8 @@ interface ScreenProps {
   onLeave: () => void;
   onPause?: () => void;
   onEnd?: () => void;
+  /** Naar een andere kamer waar je in zit (de verbinding met deze sluit, je plek blijft). */
+  onSwitch: (room: OtherRoom) => void;
 }
 
 const TIME_PRESETS: { seconds: number | null; label: string }[] = [
@@ -261,7 +279,8 @@ function SettingRow<T extends string | number | null>({
   );
 }
 
-function Lobby({ snapshot, room, client, call, push, onLeave }: ScreenProps) {
+function Lobby({ snapshot, room, client, call, push, onLeave, onSwitch }: ScreenProps) {
+  const otherRooms = useOtherRooms(room.code);
   const [copied, setCopied] = useState(false);
   const [device, setDevice] = useState(false);
   const [pinOpen, setPinOpen] = useState(false);
@@ -300,7 +319,10 @@ function Lobby({ snapshot, room, client, call, push, onLeave }: ScreenProps) {
     <div className="pregame">
       <StartBackdrop />
       <div className="lobby-col">
-        <span className="wordmark small">Eiland</span>
+        <div className="lobby-head">
+          <span className="wordmark small">Eiland</span>
+          <RoomTabs rooms={otherRooms} onSwitch={onSwitch} />
+        </div>
         <ConnectionBanner snapshot={snapshot} client={client} />
         <section className="panel lobby-panel" aria-label={`Wachtkamer van kamer ${room.code}`}>
           <div className="lobby-top">
@@ -545,7 +567,10 @@ function Lobby({ snapshot, room, client, call, push, onLeave }: ScreenProps) {
   );
 }
 
-function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEnd }: ScreenProps) {
+function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEnd, onSwitch }: ScreenProps) {
+  // Je andere kamers: in de kopbalk, op de telefoon in het Menu (daar is de kopbalk vol).
+  const otherRooms = useOtherRooms(room.code);
+  const phoneBar = useMediaQuery('(max-width: 680px)');
   const view = snapshot.view!;
   const me: PlayerId | null = room.you;
   const [leaving, setLeaving] = useState(false);
@@ -665,6 +690,8 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
             Kamer <strong className="code">{room.code}</strong>
           </>
         }
+        barExtra={!phoneBar && <RoomTabs rooms={otherRooms} onSwitch={onSwitch} />}
+        menuExtra={phoneBar && otherRooms.length > 0 ? <MenuRooms rooms={otherRooms} onSwitch={onSwitch} /> : undefined}
         info={
           <>
             {view.turn === 0 ? 'Opbouwronde' : `Beurt ${view.turn}`}

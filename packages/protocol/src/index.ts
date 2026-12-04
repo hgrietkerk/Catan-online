@@ -59,11 +59,39 @@ export type ClaimResult =
   | { error: string; reason: 'wrong' | 'locked' | 'no-pin' | 'unknown' | 'not-found' | 'invalid'; left?: number; retryIn?: number };
 
 /**
- * Pad om met naam en pincode al je lopende spellen op te halen (`POST`, body `{ name, pin }`): voor
- * een nieuw apparaat, een andere browser of het icoon op je beginscherm (dat heeft eigen opslag).
- * Een foute poging telt mee voor elke plek met die naam, net als bij het terugnemen van één plek.
+ * Pad om al je lopende spellen op te halen (`POST`). Twee manieren:
+ * - body `{ name, pin }`: voor een nieuw apparaat, een andere browser of het icoon op je beginscherm
+ *   (dat heeft eigen opslag). Een foute poging telt mee voor elke plek met die naam, net als bij het
+ *   terugnemen van één plek.
+ * - body `{ seats: [{ code, token }] }`: hoe het ervoor staat in de kamers die deze browser al kent
+ *   (de kamerknoppen in de kopbalk). Het token is de sleutel; plekken die niet (meer) bestaan of
+ *   waarvan het spel afgelopen is, vallen weg.
  */
 export const MY_GAMES_PATH = '/api/mijn-spellen';
+
+/** Een bewaarde plek: kamercode en token. */
+export interface SeatKey {
+  code: string;
+  token: string;
+}
+
+/** Zoveel plekken tegelijk opvragen (`MY_GAMES_PATH` met `seats`). */
+export const MAX_SEAT_LOOKUP = 12;
+
+const TOKEN_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
+
+/** Een geldige lijst plekken (hooguit `MAX_SEAT_LOOKUP`), of `null`. */
+export function cleanSeatKeys(value: unknown): SeatKey[] | null {
+  if (!Array.isArray(value) || value.length > MAX_SEAT_LOOKUP) return null;
+  const seats: SeatKey[] = [];
+  for (const item of value) {
+    const code = typeof item === 'object' && item !== null ? cleanRoomCode((item as SeatKey).code) : null;
+    const token = typeof item === 'object' && item !== null ? (item as SeatKey).token : null;
+    if (!code || typeof token !== 'string' || !TOKEN_PATTERN.test(token)) return null;
+    seats.push({ code, token });
+  }
+  return seats;
+}
 
 /** Een lopend spel waarin je meespeelt (antwoord op `MY_GAMES_PATH`). */
 export interface MyGame {

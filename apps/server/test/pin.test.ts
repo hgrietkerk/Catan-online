@@ -1,4 +1,4 @@
-import { PIN_FREE_TRIES, PIN_RETRY_MS, parseClientMessage, type ClientMessage, type ServerMessage } from '@catan-online/protocol';
+import { cleanSeatKeys, MAX_SEAT_LOOKUP, PIN_FREE_TRIES, PIN_RETRY_MS, parseClientMessage, type ClientMessage, type ServerMessage } from '@catan-online/protocol';
 import { describe, expect, it } from 'vitest';
 import { hashPin, randomPin, verifyPin } from '../src/pin.js';
 import { RoomManager, type Connection } from '../src/rooms.js';
@@ -262,5 +262,39 @@ describe('pincode: al je spellen ophalen met naam en pincode', () => {
     expect(manager.findGames('Bram', '7777')).toMatchObject({ reason: 'wrong' });
     now += PIN_RETRY_MS;
     expect('games' in manager.findGames('Bram', '7777')).toBe(true);
+  });
+});
+
+describe('je kamers bijwerken met de bewaarde plekken (zonder pincode)', () => {
+  it('per plek hoe het ervoor staat, in dezelfde volgorde; onbekend, bot of afgelopen valt weg', () => {
+    const { manager, anna, bram, send, code } = setup();
+    const cem = new FakeConn();
+    send(cem, { type: 'create', name: 'Cem', pin: '5555' });
+    const tweede = cem.last('welcome')!.code;
+    send(anna, { type: 'start' });
+    const seats = [
+      { code: tweede, token: cem.last('welcome')!.token! },
+      { code, token: bram.last('welcome')!.token! },
+      { code, token: 'x'.repeat(32) },
+      { code: 'ZZZZZ', token: 'y'.repeat(32) },
+    ];
+    expect(manager.gamesForSeats(seats).map((g) => [g.code, g.name, g.status])).toEqual([
+      [tweede, 'Cem', 'lobby'],
+      [code, 'Bram', 'playing'],
+    ]);
+    // Geen pincode nodig, en het telt niet als foute poging.
+    expect(manager.claim(code, 'Bram', '0042')).toHaveProperty('token');
+    manager.rooms.get(code)!.status = 'finished';
+    expect(manager.gamesForSeats(seats).map((g) => g.code)).toEqual([tweede]);
+  });
+
+  it('de lijst wordt streng gecontroleerd', () => {
+    const token = 'a'.repeat(32);
+    expect(cleanSeatKeys([{ code: 'k7m2p', token }])).toEqual([{ code: 'K7M2P', token }]);
+    expect(cleanSeatKeys([])).toEqual([]);
+    for (const bad of [null, 'K7M2P', [{ code: 'K7M2P' }], [{ code: 'K7M2P', token: 'kort' }], [{ code: 'IIIII', token }], [{ code: 'K7M2P', token: 'a b'.repeat(8) }]]) {
+      expect(cleanSeatKeys(bad)).toBeNull();
+    }
+    expect(cleanSeatKeys(Array.from({ length: MAX_SEAT_LOOKUP + 1 }, () => ({ code: 'K7M2P', token })))).toBeNull();
   });
 });

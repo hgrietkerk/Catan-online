@@ -2,7 +2,9 @@ import type { MyGame } from '@catan-online/protocol';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findMyGames, myGamesMessage } from '../src/components/Pin';
-import { gameSummary, StartScreen } from '../src/components/StartScreen';
+import { StartScreen } from '../src/components/StartScreen';
+import { MenuRooms, RoomTabs } from '../src/components/RoomSwitch';
+import { fetchSeatGames, gameSummary, otherRooms } from '../src/online/myRooms';
 import { loadSessions, rememberSessions, saveSession } from '../src/online/session';
 
 // Eenvoudige localStorage voor de tests (vitest draait hier zonder browser).
@@ -85,5 +87,48 @@ describe('mijn spellen ophalen: server en opslag', () => {
       ['CCCCC', 'c'.repeat(20)],
       ['AAAAA', 'a'.repeat(20)],
     ]);
+  });
+});
+
+describe('wisselen tussen je kamers', () => {
+  const seat = (code: string) => ({ code, token: `${code}-token-1234567890` });
+
+  it('alleen andere kamers die nog lopen, op volgorde van de code (de knoppen verspringen niet)', () => {
+    const seats = [seat('ZZZZZ'), seat('DHA35'), seat('K7M2P'), seat('AAAAA')];
+    const games = [game({ code: 'K7M2P', token: seat('K7M2P').token }), game({ code: 'AAAAA', token: seat('AAAAA').token, yourTurn: true }), game({ code: 'DHA35', token: seat('DHA35').token })];
+    // ZZZZZ kent de server niet meer; DHA35 is de kamer waar je nu bent.
+    expect(otherRooms(seats, games, 'DHA35').map((r) => r.code)).toEqual(['AAAAA', 'K7M2P']);
+    // Een ander token voor dezelfde kamer telt niet.
+    expect(otherRooms([seat('K7M2P')], [game({ code: 'K7M2P', token: 'iets-anders-1234567' })], null)).toEqual([]);
+  });
+
+  it('kopbalk: een knop per kamer, met een stip waar jij aan zet bent', () => {
+    const rooms = [
+      { ...seat('AAAAA'), game: game({ code: 'AAAAA', yourTurn: true }) },
+      { ...seat('K7M2P'), game: game({ code: 'K7M2P', status: 'lobby', turn: null, others: [] }) },
+    ];
+    const html = renderToStaticMarkup(<RoomTabs rooms={rooms} onSwitch={noop} />);
+    expect(html).toContain('aria-label="Je andere kamers"');
+    expect(html.split('<button').length - 1).toBe(2);
+    expect(html.split('turn-dot').length - 1).toBe(1);
+    expect(html).toContain('title="Naar kamer AAAAA: Jij bent aan zet · beurt 12 · met Anna, Bram en Bot Bo"');
+    expect(html).toContain('title="Naar kamer K7M2P: wachtkamer"');
+    expect(renderToStaticMarkup(<RoomTabs rooms={[]} onSwitch={noop} />)).toBe('');
+  });
+
+  it('menu (telefoon): dezelfde kamers, met wat erover te zeggen valt', () => {
+    const html = renderToStaticMarkup(<MenuRooms rooms={[{ ...seat('AAAAA'), game: game({ code: 'AAAAA', yourTurn: true }) }]} onSwitch={noop} />);
+    expect(html).toContain('Andere kamers');
+    expect(html).toContain('menu-room your-turn');
+    expect(html).toContain('Jij bent aan zet · beurt 12');
+  });
+
+  it('vraagt de server met de bewaarde plekken (geen pincode); bij een fout niets', async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ games: [game()] }), { status: 200 }));
+    vi.stubGlobal('fetch', fetch);
+    expect(await fetchSeatGames([{ code: 'K7M2P', token: 't'.repeat(24), at: 5 }])).toEqual([game()]);
+    expect(fetch).toHaveBeenCalledWith('/api/mijn-spellen', expect.objectContaining({ body: `{"seats":[{"code":"K7M2P","token":"${'t'.repeat(24)}"}]}` }));
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 429 })));
+    expect(await fetchSeatGames([{ code: 'K7M2P', token: 't'.repeat(24) }])).toBeNull();
   });
 });

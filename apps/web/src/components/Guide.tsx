@@ -468,6 +468,11 @@ function Leave() {
           Terugkomen: open dezelfde link op hetzelfde apparaat, of kies je kamer bij <strong>Verder spelen</strong> op het
           beginscherm.
         </li>
+        <li>
+          Zit je in meer kamers? Dan staan de andere naast <strong>Kamer …</strong> bovenin (op de telefoon in het Menu). Een
+          gele stip: daar ben jij aan zet. Tik erop om te wisselen. In een spel samen online neemt de bot na 30 seconden je
+          beurt over, net als bij even weg; tik op de knop van die kamer om terug te gaan.
+        </li>
       </ul>
 
       <h3>Terugkomen met je pincode</h3>

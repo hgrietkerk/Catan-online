@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { cleanPin, cleanRoomCode, MY_GAMES_PATH, TURN_PARAM, type ClaimResult, type MyGamesResult } from '@catan-online/protocol';
+import { cleanPin, cleanRoomCode, cleanSeatKeys, MY_GAMES_PATH, TURN_PARAM, type ClaimResult, type MyGamesResult } from '@catan-online/protocol';
 import { clientAddress, createLookupLimiter, publicOrigin, renderLinkPreview } from './invite.js';
 import { RoomManager, type RoomManagerOptions } from './rooms.js';
 import { attachSockets, type SocketOptions } from './sockets.js';
@@ -146,6 +146,12 @@ export function createApp(options: AppOptions): { server: Server; manager: RoomM
         return sendJson(res, 429, { error: 'Te veel verzoeken, probeer het zo opnieuw.', reason: 'locked', retryIn: 60_000 });
       }
       void readJson(req).then((body) => {
+        // Kamers die deze browser al kent: het token is de sleutel, geen pincode nodig.
+        if (body && 'seats' in body) {
+          const seats = cleanSeatKeys(body.seats);
+          if (!seats) return sendJson(res, 400, { error: 'Ongeldige lijst met plekken.', reason: 'invalid' });
+          return sendJson(res, 200, { games: manager.gamesForSeats(seats) });
+        }
         const pin = cleanPin(body?.pin);
         if (!pin || typeof body?.name !== 'string') return sendJson(res, 400, { error: 'Vul je naam en een pincode van 4 cijfers in.', reason: 'invalid' });
         const result = manager.findGames(body.name, pin);
