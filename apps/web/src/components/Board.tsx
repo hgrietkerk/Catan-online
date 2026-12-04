@@ -10,6 +10,7 @@ import {
 /** Wat het bord nodig heeft; zowel `GameState` als `PlayerView` voldoen hieraan. */
 export type BoardData = Pick<GameState, 'board' | 'robber' | 'vertices' | 'edges'>;
 import { memo, useRef } from 'react';
+import type { BoardLook } from '../game/boardLook';
 import { PLAYER_COLORS, RESOURCE_ICON, RESOURCE_LABEL, TERRAIN_LABEL } from '../game/labels';
 import { ResourceIcon, TerrainIcon } from './BoardIcons';
 import { patternId, TERRAIN_BASE, TerrainDefs } from './TerrainPatterns';
@@ -53,7 +54,14 @@ interface BoardProps {
   onVertex: (vertex: number) => void;
   onEdge: (edge: number) => void;
   onHex: (hex: number) => void;
+  /** Proef: andere bordweergaven om te vergelijken (per apparaat aan te zetten in het menu). */
+  look?: BoardLook;
 }
+
+/** Hoeveel van het rooster een tegel beslaat: met zandrand (A) ligt het patroon verder naar binnen. */
+const tileScale = (look: BoardLook) => (look.sand ? 0.84 : 0.93);
+
+const NO_LOOK: BoardLook = {};
 
 export interface BoardTip {
   vertex?: number;
@@ -154,14 +162,25 @@ function useFreshPieces(state: BoardData) {
   };
 }
 
-export const Board = memo(function Board({ state, highlights, recent, tip, onVertex, onEdge, onHex, flash }: BoardProps) {
+export const Board = memo(function Board({
+  state,
+  highlights,
+  recent,
+  tip,
+  onVertex,
+  onEdge,
+  onHex,
+  flash,
+  look = NO_LOOK,
+}: BoardProps) {
+  const inset = tileScale(look);
   const { graph, pos, bounds, hexPoints, sea } = layoutFor(graphForBoard(state.board));
   const robber = graph.hexes[state.robber]!.center;
   const fresh = useFreshPieces(state);
   const seaPoints = sea.map((p) => `${p.x},${p.y}`).join(' ');
   return (
     <svg
-      className="board"
+      className={['board', look.sand && 'look-sand', look.pieces && 'look-pieces', look.calm && 'look-calm'].filter(Boolean).join(' ')}
       viewBox={`${bounds.x} ${bounds.y} ${bounds.w} ${bounds.h}`}
       role="img"
       aria-label="Speelbord"
@@ -231,10 +250,14 @@ export const Board = memo(function Board({ state, highlights, recent, tip, onVer
             data-hex={hex.id}
           >
             <title>{`${TERRAIN_LABEL[tile.terrain]}${tile.number ? ` (${tile.number})` : ''}`}</title>
-            {/* Losse tegel: iets kleiner dan het rooster, zodat er zandvoegen ontstaan */}
-            <g transform={`translate(${cx} ${cy}) scale(0.93) translate(${-cx} ${-cy})`}>
+            {/* Losse tegel: iets kleiner dan het rooster, zodat er zandvoegen ontstaan (met A een brede zandrand) */}
+            {look.sand && (
+              <polygon points={points} transform={`translate(${cx} ${cy}) scale(0.985) translate(${-cx} ${-cy})`} className="hex-frame" />
+            )}
+            <g transform={`translate(${cx} ${cy}) scale(${inset}) translate(${-cx} ${-cy})`}>
               <polygon points={points} fill={`url(#${patternId(tile.terrain)})`} className="hex-tile" />
               <polygon points={points} fill={TERRAIN_BASE[tile.terrain]} className="hex-soften" />
+              {look.calm && <polygon points={points} className="hex-mute" />}
               <polygon points={points} className="hex-bevel" />
               <polygon points={points} className="hex-edge" stroke={TERRAIN_EDGE[tile.terrain]} />
             </g>
@@ -295,6 +318,7 @@ export const Board = memo(function Board({ state, highlights, recent, tip, onVer
         const y2 = (b.y + (a.y - b.y) * t) * S;
         return (
           <g key={e} className={fresh(`e${e}`) ? 'road draw' : 'road'}>
+            {look.pieces && <line x1={x1} y1={y1} x2={x2} y2={y2} className="road-halo" />}
             <line x1={x1} y1={y1} x2={x2} y2={y2} className="road-outline" />
             <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={PLAYER_COLORS[owner]} className="road-fill" />
           </g>
@@ -324,7 +348,7 @@ export const Board = memo(function Board({ state, highlights, recent, tip, onVer
         const { x, y } = pos(v);
         const px = x * S;
         const py = y * S;
-        const k = S * 0.2;
+        const k = S * (look.pieces ? 0.25 : 0.2);
         const color = PLAYER_COLORS[b.owner];
         const isNew = fresh(`v${v}-${b.kind}`);
         return (
@@ -332,6 +356,23 @@ export const Board = memo(function Board({ state, highlights, recent, tip, onVer
             <title>{b.kind === 'settlement' ? 'Dorp' : 'Stad'}</title>
             {isNew && <circle cx={px} cy={py} r={S * 0.27} className="ripple" aria-hidden />}
             <ellipse cx={px} cy={py + k * 0.95} rx={k * (b.kind === 'city' ? 1.6 : 1.1)} ry={k * 0.28} className="building-shadow" />
+            {/* B: lichte rand om het huis (getekend, geen filter: werkt ook in Safari) */}
+            {look.pieces && (
+              <g className="building-halo" aria-hidden>
+                {b.kind === 'settlement' ? (
+                  <>
+                    <rect x={px - k * 0.85} y={py - k * 0.15} width={k * 1.7} height={k} />
+                    <polygon points={`${px - k * 1.1},${py - k * 0.1} ${px},${py - k * 1.05} ${px + k * 1.1},${py - k * 0.1}`} />
+                  </>
+                ) : (
+                  <>
+                    <rect x={px - k * 1.45} y={py - k * 0.25} width={k * 1.6} height={k * 1.15} />
+                    <polygon points={`${px - k * 1.65},${py - k * 0.2} ${px - k * 0.65},${py - k * 1.05} ${px + k * 0.35},${py - k * 0.2}`} />
+                    <rect x={px + k * 0.05} y={py - k * 1.15} width={k * 1.3} height={k * 2.05} />
+                  </>
+                )}
+              </g>
+            )}
             {b.kind === 'settlement' ? (
               <>
                 <rect x={px - k * 0.85} y={py - k * 0.15} width={k * 1.7} height={k} fill={color} className="building-body" />
@@ -385,7 +426,7 @@ export const Board = memo(function Board({ state, highlights, recent, tip, onVer
           <polygon
             key={`f${flash.id}-${h}`}
             points={hexPoints[h]}
-            transform={`translate(${c.x * S} ${c.y * S}) scale(0.93) translate(${-c.x * S} ${-c.y * S})`}
+            transform={`translate(${c.x * S} ${c.y * S}) scale(${inset}) translate(${-c.x * S} ${-c.y * S})`}
             className="hex-flash"
             aria-hidden
           />

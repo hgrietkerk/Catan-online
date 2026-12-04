@@ -12,6 +12,7 @@ import {
 import { isAsyncGame } from '@catan-online/protocol';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { computeAwards } from '../game/awards';
+import { loadBoardLook, saveBoardLook, type BoardLook } from '../game/boardLook';
 import { describeEvent, PLAYER_COLORS, PLAYER_INK, RESOURCE_LABEL } from '../game/labels';
 import { buildRecaps, recapsSince } from '../game/recap';
 import { computeStats } from '../game/stats';
@@ -24,6 +25,7 @@ import { ActionSheet, type BuildMode, type DevPick, type Responder } from './Act
 import { AdvicePanel, adviceTip, loadAdviceHidden, saveAdviceHidden } from './AdvicePanel';
 import { Avatar } from './Avatar';
 import { Board, type Highlights, type RollFlash } from './Board';
+import { BoardLookPicker } from './BoardLookPicker';
 import { DiceStats } from './DiceStats';
 import { DiceTray } from './DiceTray';
 import { GameMenu } from './GameMenu';
@@ -154,6 +156,12 @@ export function GameTable(props: GameTableProps) {
   const [tradeOpen, setTradeOpen] = useState(false);
   const [showWinner, setShowWinner] = useState(true);
   const [drawer, setDrawerState] = useState(loadDrawer);
+  // Proef: bordweergave A/B/C, per apparaat (Menu → Bord).
+  const [look, setLookState] = useState(loadBoardLook);
+  const setLook = (next: BoardLook) => {
+    setLookState(next);
+    saveBoardLook(next);
+  };
   const setDrawer = (next: { open: boolean; tab: DrawerTab }) => {
     setDrawerState(next);
     saveDrawer(next);
@@ -412,7 +420,12 @@ export function GameTable(props: GameTableProps) {
               // Nog een keer kiezen klapt de zijlade weer dicht.
               onSelect: () => setDrawer({ open: !(drawer.open && tab === id), tab: id }),
             }))}
-            extra={props.menuExtra}
+            extra={
+              <>
+                <BoardLookPicker look={look} onChange={setLook} />
+                {props.menuExtra}
+              </>
+            }
             leave={props.leave}
           />
         </div>
@@ -463,6 +476,7 @@ export function GameTable(props: GameTableProps) {
                 recent={recent}
                 tip={tip}
                 flash={flash}
+                look={look}
                 onVertex={(vertex) => act(mode === 'city' ? { type: 'buildCity', vertex } : { type: 'placeSettlement', vertex })}
                 onEdge={(edge) => act({ type: 'placeRoad', edge })}
                 onHex={(hex) => act({ type: 'moveRobber', hex })}
