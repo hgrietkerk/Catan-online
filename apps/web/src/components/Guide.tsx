@@ -349,10 +349,10 @@ function Online({ context }: { context: GuideContext }) {
         <li>
           De chat staat tijdens het spel altijd in beeld (met <strong>–</strong> klap je hem in). Op een groot scherm sleep
           je hem aan de kopregel waarheen je wilt en maak je hem aan het hoekje rechtsonder groter of kleiner; met{' '}
-          <strong>↺</strong> staat hij weer linksboven. Onder{' '}
-          <strong>Spelers, gesprek en log</strong> zit <strong>🎙️ Spraak en video</strong>. Met{' '}
-          <strong>Rond het bord</strong> zitten de anderen (en hun camera) rondom het bord, met <strong>Groot bord</strong>{' '}
-          krijgt het bord alle ruimte.
+          <strong>↺</strong> staat hij weer linksboven. Onder <strong>Menu → 🎙️ Gesprek</strong> zit{' '}
+          <strong>Spraak en video</strong>. Met de knop <strong>Groot bord</strong> krijgt het bord alle ruimte, met{' '}
+          <strong>Rond het bord</strong> zitten de anderen (en hun camera) weer rondom het bord: de knop toont steeds waar
+          je heen wisselt.
         </li>
         <li>
           Stuur een emoji-reactie, of geef iemand die lang nadenkt een seintje met <strong>👉 Por</strong>.
@@ -389,7 +389,7 @@ function Async({ context }: { context: GuideContext }) {
           hoeveel tijd je nog hebt.
         </li>
         <li>
-          Onder <strong>Spelers, gesprek en log</strong> (tabblad Gesprek) staat het seintjespaneel. Wacht het spel op iemand die offline is, dan verschijnt de knop{' '}
+          Onder <strong>Menu → Gesprek</strong> staat het seintjespaneel. Wacht het spel op iemand die offline is, dan verschijnt de knop{' '}
           <strong>📲 Seintje aan … via WhatsApp</strong>.
         </li>
         <li>Wie weg is, staat op "offline", maar er neemt geen bot over: de plek wacht.</li>
@@ -442,7 +442,7 @@ function Leave() {
   return (
     <>
       <p className="guide-lead">
-        Tik je tijdens het spel op <strong>Verlaten</strong>, dan kies je tussen even weggaan, verder spelen op je telefoon en
+        Tik je tijdens het spel op <strong>Menu → Verlaten</strong>, dan kies je tussen even weggaan, verder spelen op je telefoon en
         het spel stoppen.
       </p>
 
@@ -486,7 +486,7 @@ function Leave() {
       <ul>
         <li>
           Je plek hoort bij het apparaat waarop je meedeed. Wil je verder op je telefoon, kies dan{' '}
-          <strong>Verder op je telefoon</strong> (bij Verlaten, in de wachtkamer of onder Spelers, gesprek en log) en scan de code
+          <strong>Verder op je telefoon</strong> (bij Menu → Verlaten, in de wachtkamer of onder Menu → Spelers) en scan de code
           met de camera van je telefoon.
         </li>
         <li>Je telefoon neemt je plek over, met dezelfde kaarten. Op het andere scherm kun je hem terugnemen met <strong>Hier verder spelen</strong>.</li>

@@ -1365,6 +1365,8 @@ details.group summary h3 {
 /* Kopbalk */
 .gamebar {
   flex: none;
+  position: relative;
+  z-index: 20;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1442,28 +1444,170 @@ details.group summary h3 {
   outline-color: var(--turn);
 }
 
-.bar-check {
+/* Weergave wisselen: de knop toont waar je heen gaat ("Groot bord" of "Rond het bord"). */
+.view-switch {
+  white-space: nowrap;
+}
+
+/* Menu in de kopbalk: zijlade (spelers, gesprek, logboek) en onderaan verlaten. */
+.game-menu {
+  position: relative;
+}
+
+.menu-button {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 14px;
+  gap: 8px;
 }
 
-.seg.dark {
-  background: rgb(0 0 0 / 0.35);
+.menu-chevron {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.15s;
 }
 
-.seg.dark > button {
-  color: var(--on-wood);
+.menu-button[aria-expanded='true'] .menu-chevron {
+  transform: rotate(180deg);
 }
 
-.seg.dark > button:hover:not(:disabled) {
-  background: rgb(251 246 233 / 0.12);
-}
-
-.seg.dark > button[aria-pressed='true'] {
+.menu-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(260px, calc(100vw - 24px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
   background: var(--surface);
   color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-panel);
+  animation: menu-in 0.14s ease-out both;
+  transform-origin: top right;
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.menu-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.menu-items,
+.menu-extra {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--divider);
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  font-size: 15px;
+}
+
+.menu-item:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+.menu-item[aria-pressed='true'],
+.menu-item[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--seg);
+  color: var(--text);
+}
+
+.menu-icon {
+  width: 22px;
+  text-align: center;
+  font-size: 17px;
+}
+
+.menu-label {
+  flex: 1;
+}
+
+.menu-state {
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.menu-extra {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+
+.menu-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.menu-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
+.menu-leave {
+  width: 100%;
+  min-height: 48px;
+  border-color: var(--danger-text);
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.menu-leave:hover:not(:disabled) {
+  background: var(--danger-text);
+  color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-panel {
+    animation: none;
+  }
+}
+
+/* Smalle telefoon: de knoppen blijven op één regel. */
+@media (max-width: 380px) {
+  .gamebar-actions {
+    gap: 6px;
+  }
+
+  .bar-button {
+    padding: 0 11px;
+  }
 }
 
 .count-badge {

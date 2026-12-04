@@ -26,6 +26,7 @@ import { Avatar } from './Avatar';
 import { Board, type Highlights, type RollFlash } from './Board';
 import { DiceStats } from './DiceStats';
 import { DiceTray } from './DiceTray';
+import { GameMenu } from './GameMenu';
 import { GuideButton } from './Guide';
 import { describeRules } from './HouseRules';
 import { InfoTabs } from './InfoTabs';
@@ -74,8 +75,10 @@ export interface GameTableProps {
   info?: ReactNode;
   /** Onderaan het tabblad Spelers (bijv. "Verder op je telefoon"). */
   playersExtra?: ReactNode;
-  /** Knoppen rechts in de kopbalk, bijv. "Verlaten". */
-  headerActions: ReactNode;
+  /** De duidelijke knop onderaan het menu: "Verlaten" (online) of "Nieuw spel" (aan één scherm). */
+  leave: { label: string; onClick: () => void };
+  /** Extra in het menu, boven die knop (bijv. "Handen afschermen"). */
+  menuExtra?: ReactNode;
   /** Tabblad Gesprek in de zijlade (online: spraak en video, seintjes). */
   sideExtra?: ReactNode;
   /** De chat aan tafel (online): altijd in beeld, linksboven naast het bord of op de telefoon eronder. */
@@ -89,7 +92,7 @@ export interface GameTableProps {
    * Met `around: false` staan ze als pillen naast de beurtbalk en krijgt het bord alle ruimte.
    */
   table?: { around?: boolean; media: (SeatMedia | null)[]; self: SeatMedia | null; selfStream: MediaStream | null };
-  /** Schakelaar "Rond het bord / Groot bord" in de kopbalk. */
+  /** Wisselknop in de kopbalk: toont waar je heen kunt ("Groot bord" of "Rond het bord"). */
   onAroundChange?: (around: boolean) => void;
   /** Microfoon en camera in het dock, als je in het gesprek zit. */
   call?: DockCall | null;
@@ -100,6 +103,7 @@ const EMPTY: Highlights = { vertices: new Set(), edges: new Set(), hexes: new Se
 const MODE_LABEL = { road: 'weg', settlement: 'dorp', city: 'stad' } as const;
 
 type DrawerTab = 'players' | 'chat' | 'log';
+const TAB_ICON: Record<DrawerTab, string> = { players: '👥', chat: '🎙️', log: '📜' };
 const DRAWER_KEY = 'eiland.drawer';
 const CHAT_HIDDEN_KEY = 'eiland.chatHidden';
 
@@ -367,14 +371,15 @@ export function GameTable(props: GameTableProps) {
         <span className="room-pill">{props.subtitle}</span>
         <div className="gamebar-actions">
           {props.onAroundChange && me !== null && (
-            <div className="seg dark" role="group" aria-label="Weergave">
-              <button type="button" aria-pressed={around} onClick={() => props.onAroundChange!(true)}>
-                Rond het bord
-              </button>
-              <button type="button" aria-pressed={!around} onClick={() => props.onAroundChange!(false)}>
-                Groot bord
-              </button>
-            </div>
+            // Eén knop: je ziet waar je naartoe wisselt.
+            <button
+              type="button"
+              className="bar-button view-switch"
+              title={around ? 'Het bord groot in beeld, de anderen bovenaan' : 'De anderen (en hun camera) rondom het bord'}
+              onClick={() => props.onAroundChange!(!around)}
+            >
+              {around ? 'Groot bord' : 'Rond het bord'}
+            </button>
           )}
           <GuideButton
             className="bar-button icon"
@@ -399,16 +404,17 @@ export function GameTable(props: GameTableProps) {
           >
             <span aria-hidden>{soundOn ? '🔊' : '🔇'}</span>
           </button>
-          <button
-            type="button"
-            className="bar-button"
-            aria-expanded={drawer.open}
-            aria-controls="zijlade"
-            onClick={() => setDrawer({ ...drawer, open: !drawer.open })}
-          >
-            {props.sideExtra ? 'Spelers, gesprek en log' : 'Spelers en log'}
-          </button>
-          {props.headerActions}
+          <GameMenu
+            items={tabs.map(([id, label]) => ({
+              label,
+              icon: TAB_ICON[id],
+              open: drawer.open && tab === id,
+              // Nog een keer kiezen klapt de zijlade weer dicht.
+              onSelect: () => setDrawer({ open: !(drawer.open && tab === id), tab: id }),
+            }))}
+            extra={props.menuExtra}
+            leave={props.leave}
+          />
         </div>
       </header>
 
