@@ -404,18 +404,8 @@ function Lobby({ snapshot, room, client, call, push, onLeave }: ScreenProps) {
                     value={settings.victoryPoints}
                     onChange={(victoryPoints) => update({ victoryPoints })}
                   />
-                  <SettingRow
-                    label="Training"
-                    options={[
-                      { value: 'uit', label: 'Uit' },
-                      { value: 'aan', label: 'Aan' },
-                    ]}
-                    value={settings.training ? 'aan' : 'uit'}
-                    onChange={(v) => update({ training: v === 'aan' })}
-                  />
-                  <p className="muted small setting-note">{TRAINING_NOTE}</p>
                   <button type="button" className="more-toggle" aria-expanded={more} onClick={() => setMore(!more)}>
-                    {more ? 'Minder instellingen' : 'Meer instellingen'}
+                    {more ? 'Minder instellingen' : settings.training ? 'Meer instellingen · training staat aan' : 'Meer instellingen'}
                   </button>
                   {more && (
                     <div className="more-settings">
@@ -461,6 +451,16 @@ function Lobby({ snapshot, room, client, call, push, onLeave }: ScreenProps) {
                         value={settings.botSpeed}
                         onChange={(botSpeed) => update({ botSpeed })}
                       />
+                      <SettingRow
+                        label="Training"
+                        options={[
+                          { value: 'uit', label: 'Uit' },
+                          { value: 'aan', label: 'Aan' },
+                        ]}
+                        value={settings.training ? 'aan' : 'uit'}
+                        onChange={(v) => update({ training: v === 'aan' })}
+                      />
+                      <p className="muted small setting-note">{TRAINING_NOTE}</p>
                     </div>
                   )}
                 </>

@@ -257,7 +257,8 @@ function Rules({ context }: { context: GuideContext }) {
       <h3>Leren met de ultra-bot (training)</h3>
       <ul>
         <li>
-          Zet <strong>Training</strong> aan in de wachtkamer (of bij <em>Aan één scherm</em> op het startscherm). De ultra-bot, de
+          Zet <strong>Training</strong> aan in de wachtkamer, onder <em>Meer instellingen</em> (of bij <em>Aan één scherm</em> op
+          het startscherm). De ultra-bot, de
           sterkste bot van Eiland, kijkt dan met iedereen mee.
         </li>
         <li>
@@ -281,8 +282,8 @@ function Rules({ context }: { context: GuideContext }) {
       <TimeRules turnSeconds={context.turnSeconds} />
 
       <p className="muted small">
-        De host kiest in de wachtkamer het aantal punten en training, en onder Meer instellingen de grens voor afleggen en de
-        vriendelijke rover.
+        De host kiest in de wachtkamer de tijd per beurt en het aantal punten, en onder Meer instellingen de grens voor
+        afleggen, de vriendelijke rover en training.
       </p>
     </>
   );
