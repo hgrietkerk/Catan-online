@@ -1607,6 +1607,24 @@ details.group summary h3 {
   padding-right: 12px;
 }
 
+/* Telefoon en smalle tablet (tot 680 px): 3D of plat bord in het menu (in de kopbalk is geen plek). */
+.menu-tilt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.menu-tilt-label {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.menu-tilt .seg > button {
+  min-width: 64px;
+}
+
 /* Proef in het menu: bordweergave A, B en C (los of samen). */
 .look-picker {
   display: flex;
@@ -5581,7 +5599,7 @@ button.advice-link[aria-expanded='true'] {
 }
 
 /*
- * Gekanteld bord (vanaf 900 px, Kopbalk → 3D-bord / Plat bord). Het bordgebied is een container; daarin
+ * Gekanteld bord (Kopbalk → 3D-bord / Plat bord; tot 680 px Menu → Bord). Het bordgebied is een container; daarin
  * een podium (maat en perspectief, uit `stageGeometry`) met een vlak dat kantelt. Op het vlak liggen de
  * SVG (alles wat plat op het bord ligt) en de staande stukken. Geen overflow, opacity of filter op het
  * vlak: dat maakt de 3D-context plat. De kantelhoek komt als --tilt uit `TILT_DEG`.
@@ -5734,5 +5752,12 @@ button.advice-link[aria-expanded='true'] {
   .robber-stand,
   .robber-cast {
     transition: none;
+  }
+}
+
+/* Telefoon: een gekanteld bord is minder hoog, dus het bordgebied ook. */
+@media (max-width: 600px) {
+  .board-stage:has(> .board-scene.tilted) {
+    aspect-ratio: 1 / 0.76;
   }
 }

@@ -1,5 +1,5 @@
 /**
- * Gekanteld bord (groot scherm): het bord ligt als een voorwerp op tafel, schuin van voren bekeken.
+ * Gekanteld bord (op elk scherm): het bord ligt als een voorwerp op tafel, schuin van voren bekeken.
  *
  * Alles hangt af van één kantelhoek: de draaiing van het vlak, de tegendraaiing van de staande stukken
  * en de maat en verschuiving van het podium. Ga niet verder dan 50°, anders worden de cijfers op de
@@ -9,9 +9,6 @@ export const TILT_DEG = 40;
 
 /** Perspectief als veelvoud van de breedte van het podium. */
 export const PERSPECTIVE = 1.6;
-
-/** Pas vanaf deze vensterbreedte kan het bord kantelen; daaronder altijd plat. */
-export const TILT_MIN_WIDTH = 900;
 
 /** Speling rond het gekantelde bord (deel van de breedte): ruimte voor de dikte en de schaduw. */
 const SLACK = 0.04;

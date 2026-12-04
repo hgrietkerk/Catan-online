@@ -364,9 +364,9 @@ function Online({ context }: { context: GuideContext }) {
           alleen op dit apparaat.
         </li>
         <li>
-          Op een groot scherm ligt het bord <strong>schuin</strong>, als een echt bord op tafel: huizen en steden staan
-          rechtop en hebben een schaduw. Met <strong>Plat bord</strong> in de kopbalk kijk je er recht van boven op, met{' '}
-          <strong>3D-bord</strong> kantelt het weer. Je keuze wordt op dit apparaat onthouden.
+          Het bord ligt <strong>schuin</strong>, als een echt bord op tafel: huizen en steden staan rechtop en hebben een
+          schaduw. Met <strong>Plat bord</strong> in de kopbalk (op de telefoon: <strong>Menu → Bord</strong>) kijk je er
+          recht van boven op, met <strong>3D-bord</strong> kantelt het weer. Je keuze wordt op dit apparaat onthouden.
         </li>
         <li>
           Stuur een emoji-reactie, of geef iemand die lang nadenkt een seintje met <strong>👉 Por</strong>.

@@ -43,7 +43,7 @@ import { ClockNotes, TurnClock } from './TurnClock';
 import { RecapTicker, TurnRecapPanel } from './TurnRecap';
 import { WinnerDialog } from './WinnerDialog';
 import { useMediaQuery } from '../game/useMediaQuery';
-import { canTilt, loadTilt, saveTilt, TILT_MIN_WIDTH } from '../game/boardTilt';
+import { canTilt, loadTilt, saveTilt } from '../game/boardTilt';
 
 export interface GameTableProps {
   view: PlayerView;
@@ -159,13 +159,15 @@ export function GameTable(props: GameTableProps) {
   const [drawer, setDrawerState] = useState(loadDrawer);
   // Proef: bordweergave A/B/C, per apparaat (Menu → Bord).
   const [look, setLookState] = useState(loadBoardLook);
-  // Groot scherm: het bord gekanteld (3D) of plat, per apparaat bewaard. Standaard gekanteld.
+  // Het bord gekanteld (3D) of plat, per apparaat bewaard. Standaard gekanteld (als de browser het kan).
   const [tilt, setTiltState] = useState(loadTilt);
   const setTilt = (next: boolean) => {
     setTiltState(next);
     saveTilt(next);
   };
-  const tiltable = useMediaQuery(`(min-width: ${TILT_MIN_WIDTH}px)`) && canTilt();
+  const tiltable = canTilt();
+  // Smal scherm: de kopbalk past dan niet meer op één regel met nog een knop; daar staat de keuze in het menu.
+  const phoneBar = useMediaQuery('(max-width: 680px)');
   const setLook = (next: BoardLook) => {
     setLookState(next);
     saveBoardLook(next);
@@ -412,7 +414,7 @@ export function GameTable(props: GameTableProps) {
               {around ? 'Groot bord' : 'Rond het bord'}
             </button>
           )}
-          {tiltable && (
+          {tiltable && !phoneBar && (
             // Net als hierboven: de knop zegt waar je naartoe wisselt.
             <button
               type="button"
@@ -456,6 +458,19 @@ export function GameTable(props: GameTableProps) {
             }))}
             extra={
               <>
+                {tiltable && phoneBar && (
+                  <div className="menu-tilt" role="group" aria-label="Het bord bekijken">
+                    <span className="menu-tilt-label">Bord</span>
+                    <div className="seg">
+                      <button type="button" aria-pressed={tilt} onClick={() => setTilt(true)}>
+                        3D
+                      </button>
+                      <button type="button" aria-pressed={!tilt} onClick={() => setTilt(false)}>
+                        Plat
+                      </button>
+                    </div>
+                  </div>
+                )}
                 <BoardLookPicker look={look} onChange={setLook} />
                 {props.menuExtra}
               </>
