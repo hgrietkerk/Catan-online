@@ -32,6 +32,19 @@ const TERRAIN_RESOURCE: Partial<Record<Terrain, Resource>> = {
   mountains: 'ore',
 };
 
+/**
+ * Komen er zoveel gebeurtenissen tegelijk bij, dan is het een inhaalslag (opnieuw verbonden, het hele
+ * spel na binnenkomst): niets afspelen. Eén zet of worp is er hooguit een handvol.
+ */
+const CATCH_UP = 12;
+
+/** Spelen we de nieuwe gebeurtenissen af? Niet bij een inhaalslag, en niet als er nog niets was en er ineens een stapel binnenkomt. */
+export function shouldPlay(before: number, after: number): boolean {
+  const added = after - before;
+  if (added <= 0 || added > CATCH_UP) return false;
+  return before > 0 || added <= 2;
+}
+
 /** Hooguit zoveel vliegende kaarten per worp (anders duurt het te lang). */
 export const MAX_FLYING_CARDS = 16;
 

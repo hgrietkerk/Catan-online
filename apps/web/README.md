@@ -61,7 +61,7 @@ npm run dev          # spelserver + Vite op http://localhost:5173 (/ws gaat via 
 - **Huisregels**: puntendoel (8/10/12/15), kaartlimiet bij een 7 (7 of 9) en de *vriendelijke rover* (niet naast spelers met minder dan 3 punten). In de wachtkamer (host, onder "Meer instellingen") en bij hot seat onder "Huisregels"; in het spel staan ze in de zijlade bij *Spelers*.
 - **Statistieken** per speler: opbrengst per grondstof, gestolen/beroofd, afgelegd, ruilen en 7'en — berekend uit de events (`src/game/stats.ts`), dus hetzelfde voor alle kijkers. De uitslag toont een samenvatting.
 - **Animaties**: rollende dobbelstenen, stukken die op het bord "ploffen", een rover die naar zijn nieuwe tegel schuift en zwevende "+🌾" bij tegels die opbrengen. Uit bij *verminderde beweging* in het besturingssysteem.
-- **Geluid** via de Web Audio API (geen bestanden): dobbelen, bouwen, kaarten, ruilen, stelen, winnen en een signaal als jij aan zet bent. Aan/uit met de luidsprekerknop (wordt onthouden).
+- **Geluid** via de Web Audio API (geen bestanden, alles zelf gemaakt uit tonen en gefilterde ruis): dobbelen, kaarten, ruilen, stelen, winnen en een signaal als jij aan zet bent. **Geluid bij de effecten** (`src/game/sfx.ts`), precies op het draaiboek van de effectenlaag (`src/game/fxTiming.ts`): bij **een dorp** een doffe bons op het moment dat het neerkomt, een klokje bij "+1 punt" en drie hamerslagen; bij **een stad** een zwaardere bons, twee halen met de zaag, stenen en hameren; bij **een weg** knerpt grind bij elke stap terwijl hij zich tekent, dan zet een houweel hem vast; bij **de oogst** glinstert elke tegel en krijgt elke vliegende kaart een **zwoesj** bij vertrek en een tikje als hij landt (hooguit tien); elke **vuurpijl** fluit omhoog en knalt met geknetter. Het geluid komt van links of rechts, naar waar het op het bord gebeurt; jouw kaarten zoeven naar het midden (je hand). Wat een ander doet klinkt zachter. Alles via één uitgang met een begrenzer, zodat veel tegelijk niet kraakt. Geen effectgeluid bij een inhaalslag of als de tab weg is; wel bij *verminderde beweging* (geluid is geen beweging). Aan/uit met de luidsprekerknop (wordt onthouden).
 
 ## Samen spelen (sociaal)
 
@@ -137,4 +137,5 @@ Voor spellen die over dagen lopen, zoals een potje met familie of vrienden die n
 | `src/components/StatsPanel.tsx`, `InfoTabs.tsx` | Statistieken en tabbladen (logboek / statistieken / dobbelstenen) |
 | `src/components/HouseRules.tsx`, `TurnClock.tsx` | Huisregels, klok in de beurtbalk |
 | `src/game/stats.ts`, `sound.ts`, `useGameFeedback.ts` | Statistieken uit events, Web Audio-geluiden en wanneer ze klinken |
+| `src/game/sfx.ts`, `src/game/fxTiming.ts` | Geluid bij de effecten (zwoesj, grind, houweel, bons, hamer, zaag, klokje, vuurwerk) en het gedeelde draaiboek van beeld en geluid |
 | `src/components/DiceStats.tsx` | Staafdiagram van de worpen |

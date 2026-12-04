@@ -1,7 +1,10 @@
 import { graphForBoard, RESOURCES, type GameEvent, type PlayerId, type Resource } from '@catan-online/engine';
 import { useEffect, useRef, type RefObject } from 'react';
 import { FxWorld, type Pt } from '../game/fx';
-import { fxCues, type FxBoard, type FxCue } from '../game/fxCues';
+import { fxCues, shouldPlay, type FxBoard, type FxCue } from '../game/fxCues';
+
+export { shouldPlay };
+import { FX_TIMING } from '../game/fxTiming';
 import { PLAYER_COLORS } from '../game/labels';
 import { useMediaQuery } from '../game/useMediaQuery';
 import { BOARD_UNIT } from './Board';
@@ -9,21 +12,7 @@ import { ResourceIcon } from './BoardIcons';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-/** De oogst begint pas als de dobbelstenen uitgerold zijn (zie eil-dice, 0,65 s). */
-const PRODUCE_DELAY = 0.55;
 
-/**
- * Komen er zoveel gebeurtenissen tegelijk bij, dan is het een inhaalslag (opnieuw verbonden, het hele
- * spel na binnenkomst): niets afspelen. Eén zet of worp is er hooguit een handvol.
- */
-const CATCH_UP = 12;
-
-/** Spelen we de nieuwe gebeurtenissen af? Niet bij een inhaalslag, en niet als er nog niets was en er ineens een stapel binnenkomt. */
-export function shouldPlay(before: number, after: number): boolean {
-  const added = after - before;
-  if (added <= 0 || added > CATCH_UP) return false;
-  return before > 0 || added <= 2;
-}
 
 interface Props {
   /** Alle gebeurtenissen tot nu toe; alleen wat er nieuw bijkomt, krijgt een effect. */
@@ -112,7 +101,7 @@ export function FxLayer({ events, board, me, stage, paused = false }: Props) {
           world.produce(
             cue.hexes.map((h) => ({ at: hex(h.hex), resource: h.resource })),
             cue.cards.map((c) => ({ from: hex(c.hex), to: target(c.player), resource: c.resource })),
-            PRODUCE_DELAY,
+            FX_TIMING.produceDelay,
           );
         } else if (cue.kind === 'points') {
           let spot = origin;

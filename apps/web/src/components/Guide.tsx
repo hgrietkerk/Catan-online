@@ -380,6 +380,11 @@ function Online({ context }: { context: GuideContext }) {
           wie ze krijgt. Staat op je apparaat <em>minder beweging</em> aan, dan blijft het rustig.
         </li>
         <li>
+          Met geluid aan hoor je het ook: een bons en hamerslagen bij een huis, een zaag en stenen bij een stad, knerpend
+          grind en een houweel bij een weg, een <strong>zwoesj</strong> voor elke kaart die naar een hand vliegt en
+          fluitend vuurwerk. De luidsprekerknop zet alles uit.
+        </li>
+        <li>
           Stuur een emoji-reactie, of geef iemand die lang nadenkt een seintje met <strong>👉 Por</strong>.
         </li>
         <li>

@@ -228,7 +228,7 @@ export function GameTable(props: GameTableProps) {
   const mustDiscard = me !== null && (view.pendingDiscards[me] ?? 0) > 0;
   const myMove = view.phase !== 'gameOver' && (legal.length > 0 || mustDiscard);
   const attention = props.attentionKey !== undefined ? props.attentionKey : myMove ? 'mine' : null;
-  const { soundOn, toggleSound } = useGameFeedback(props.events, me, attention);
+  const { soundOn, toggleSound } = useGameFeedback(props.events, me, attention, view);
   const moment = useMoments(props.events, view, names);
 
   // Wat de anderen deden sinds jouw vorige beurt: overzicht, live-regel en oplichtende stukken.

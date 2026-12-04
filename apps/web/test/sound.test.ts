@@ -2,32 +2,25 @@ import { describe, expect, it } from 'vitest';
 import { soundsFor } from '../src/game/sound';
 
 describe('soundsFor', () => {
-  it('één geluid per soort gebeurtenis', () => {
+  it('één geluid per soort gebeurtenis; bouwen en wegen klinken via de effecten', () => {
     expect(
       soundsFor(
         [
           { type: 'diceRolled', player: 0, dice: [2, 3] },
           { type: 'roadPlaced', player: 0, edge: 1 },
           { type: 'roadPlaced', player: 0, edge: 2 },
-        ],
-        0,
-      ),
-    ).toEqual(['dice', 'build']);
-  });
-
-  it('een stad overstemt gewoon bouwen, winnen overstemt alles', () => {
-    expect(
-      soundsFor(
-        [
-          { type: 'roadPlaced', player: 0, edge: 1 },
           { type: 'cityBuilt', player: 0, vertex: 1 },
         ],
         0,
       ),
-    ).toEqual(['city']);
+    ).toEqual(['dice']);
+  });
+
+  it('winnen overstemt alles', () => {
     expect(
       soundsFor(
         [
+          { type: 'diceRolled', player: 0, dice: [2, 3] },
           { type: 'cityBuilt', player: 0, vertex: 1 },
           { type: 'gameWon', player: 0, points: 10 },
         ],
