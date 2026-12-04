@@ -815,13 +815,22 @@ details.group summary h3 {
 
 .road-outline {
   stroke: #1b1b1b;
-  stroke-width: 12;
+  stroke-width: 14;
   stroke-linecap: round;
 }
 
 .road-fill {
-  stroke-width: 8;
+  stroke-width: 10;
   stroke-linecap: round;
+}
+
+/* Gekanteld: smallere latjes, met hun eigen zijkant en bovenrand. */
+.board.tilted .road-outline {
+  stroke-width: 12;
+}
+
+.board.tilted .road-fill {
+  stroke-width: 8;
 }
 
 .building {
@@ -854,14 +863,7 @@ details.group summary h3 {
   fill: rgb(0 0 0 / 0.3);
 }
 
-/* Proef bordweergave (Menu → Bord): A zandrand, B grote stukken, C rustige tegels. */
-.hex-frame {
-  fill: #f1e2b4;
-  stroke: #d9c48a;
-  stroke-width: 1.5;
-  stroke-linejoin: round;
-}
-
+/* Lichte rand om wegen en huizen op het platte bord, zodat de spelerskleuren loskomen van de tegels. */
 .road-halo {
   stroke: #fbf6e9;
   stroke-width: 19;
@@ -873,25 +875,6 @@ details.group summary h3 {
   stroke: #fbf6e9;
   stroke-width: 6;
   stroke-linejoin: round;
-}
-
-.board.look-pieces .road-outline {
-  stroke-width: 14;
-}
-
-.board.look-pieces .road-fill {
-  stroke-width: 10;
-}
-
-/* C: een lichte waas over het patroon (geen CSS-filter: werkt ook in Safari). */
-.board.look-calm .hex-soften {
-  opacity: 0.5;
-}
-
-.hex-mute {
-  fill: #f3ead3;
-  opacity: 0.3;
-  pointer-events: none;
 }
 
 /* Tekst die direct op de zee-achtergrond staat. */
@@ -1623,48 +1606,6 @@ details.group summary h3 {
 
 .menu-tilt .seg > button {
   min-width: 64px;
-}
-
-/* Proef in het menu: bordweergave A, B en C (los of samen). */
-.look-picker {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-top: 2px;
-}
-
-.look-title {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.look-title span {
-  margin-left: 4px;
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.look-options {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-}
-
-.look-options button {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  min-height: 52px;
-  padding: 4px 2px;
-  font-size: 12px;
-  line-height: 1.15;
-}
-
-.look-options strong {
-  font: 400 19px/1 var(--serif);
 }
 
 .menu-check {

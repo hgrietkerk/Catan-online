@@ -10,7 +10,6 @@ import {
 /** Wat het bord nodig heeft; zowel `GameState` als `PlayerView` voldoen hieraan. */
 export type BoardData = Pick<GameState, 'board' | 'robber' | 'vertices' | 'edges'>;
 import { memo, useRef, type CSSProperties, type ReactElement } from 'react';
-import type { BoardLook } from '../game/boardLook';
 import { stageGeometry, TILT_DEG, wobble } from '../game/boardTilt';
 import { PLAYER_COLORS, RESOURCE_ICON, RESOURCE_LABEL, TERRAIN_LABEL } from '../game/labels';
 import { ResourceIcon, TerrainIcon } from './BoardIcons';
@@ -56,8 +55,6 @@ interface BoardProps {
   onVertex: (vertex: number) => void;
   onEdge: (edge: number) => void;
   onHex: (hex: number) => void;
-  /** Proef: andere bordweergaven om te vergelijken (per apparaat aan te zetten in het menu). */
-  look?: BoardLook;
   /**
    * Groot scherm: het bord in een scène die kan kantelen. `tilt` = schuin als een voorwerp op tafel
    * (dikte, licht en staande stukken), `flat` = plat zoals altijd, maar klaar om te kantelen.
@@ -66,10 +63,8 @@ interface BoardProps {
   scene?: 'tilt' | 'flat';
 }
 
-/** Hoeveel van het rooster een tegel beslaat: met zandrand (A) ligt het patroon verder naar binnen. */
-const tileScale = (look: BoardLook) => (look.sand ? 0.84 : 0.93);
-
-const NO_LOOK: BoardLook = {};
+/** Hoeveel van het rooster een tegel beslaat; de rest is een zandvoeg. */
+const TILE_SCALE = 0.93;
 
 export interface BoardTip {
   vertex?: number;
@@ -179,10 +174,9 @@ export const Board = memo(function Board({
   onEdge,
   onHex,
   flash,
-  look = NO_LOOK,
   scene,
 }: BoardProps) {
-  const inset = tileScale(look);
+  const inset = TILE_SCALE;
   const { graph, pos, bounds, hexPoints, sea } = layoutFor(graphForBoard(state.board));
   const robber = graph.hexes[state.robber]!.center;
   const fresh = useFreshPieces(state);
@@ -193,9 +187,7 @@ export const Board = memo(function Board({
   const standing: { y: number; el: ReactElement }[] = [];
   const svg = (
     <svg
-      className={['board', look.sand && 'look-sand', look.pieces && 'look-pieces', look.calm && 'look-calm', tilted && 'tilted']
-        .filter(Boolean)
-        .join(' ')}
+      className={tilted ? 'board tilted' : 'board'}
       viewBox={`${bounds.x} ${bounds.y} ${bounds.w} ${bounds.h}`}
       role="img"
       aria-label="Speelbord"
@@ -295,16 +287,12 @@ export const Board = memo(function Board({
             data-hex={hex.id}
           >
             <title>{`${TERRAIN_LABEL[tile.terrain]}${tile.number ? ` (${tile.number})` : ''}`}</title>
-            {/* Losse tegel: iets kleiner dan het rooster, zodat er zandvoegen ontstaan (met A een brede zandrand) */}
-            {look.sand && (
-              <polygon points={points} transform={`translate(${cx} ${cy}) scale(0.985) translate(${-cx} ${-cy})`} className="hex-frame" />
-            )}
+            {/* Losse tegel: iets kleiner dan het rooster, zodat er zandvoegen ontstaan */}
             {/* Gekanteld: de dikte van de tegel, in de randkleur van het terrein */}
             {tilted && <polygon points={points} transform={`translate(0 4.5) ${shrink}`} fill={TERRAIN_EDGE[tile.terrain]} className="hex-side" />}
             <g transform={shrink}>
               <polygon points={points} fill={`url(#${patternId(tile.terrain)})`} className="hex-tile" />
               <polygon points={points} fill={TERRAIN_BASE[tile.terrain]} className="hex-soften" />
-              {look.calm && <polygon points={points} className="hex-mute" />}
               <polygon points={points} className="hex-bevel" />
               <polygon points={points} className="hex-edge" stroke={TERRAIN_EDGE[tile.terrain]} />
             </g>
@@ -388,9 +376,10 @@ export const Board = memo(function Board({
             </g>
           );
         }
+        // Plat: een lichte rand om de weg, zodat de spelerskleur loskomt van de tegels.
         return (
           <g key={e} className={fresh(`e${e}`) ? 'road draw' : 'road'}>
-            {look.pieces && <line {...line} className="road-halo" />}
+            <line {...line} className="road-halo" />
             <line {...line} className="road-outline" />
             <line {...line} stroke={PLAYER_COLORS[owner]} className="road-fill" />
           </g>
@@ -420,7 +409,7 @@ export const Board = memo(function Board({
         const { x, y } = pos(v);
         const px = x * S;
         const py = y * S;
-        const k = S * (look.pieces ? 0.25 : 0.2);
+        const k = S * 0.25;
         const color = PLAYER_COLORS[b.owner];
         const isNew = fresh(`v${v}-${b.kind}`);
         if (tilted) {
@@ -455,23 +444,21 @@ export const Board = memo(function Board({
             <title>{b.kind === 'settlement' ? 'Dorp' : 'Stad'}</title>
             {isNew && <circle cx={px} cy={py} r={S * 0.27} className="ripple" aria-hidden />}
             <ellipse cx={px} cy={py + k * 0.95} rx={k * (b.kind === 'city' ? 1.6 : 1.1)} ry={k * 0.28} className="building-shadow" />
-            {/* B: lichte rand om het huis (getekend, geen filter: werkt ook in Safari) */}
-            {look.pieces && (
-              <g className="building-halo" aria-hidden>
-                {b.kind === 'settlement' ? (
-                  <>
-                    <rect x={px - k * 0.85} y={py - k * 0.15} width={k * 1.7} height={k} />
-                    <polygon points={`${px - k * 1.1},${py - k * 0.1} ${px},${py - k * 1.05} ${px + k * 1.1},${py - k * 0.1}`} />
-                  </>
-                ) : (
-                  <>
-                    <rect x={px - k * 1.45} y={py - k * 0.25} width={k * 1.6} height={k * 1.15} />
-                    <polygon points={`${px - k * 1.65},${py - k * 0.2} ${px - k * 0.65},${py - k * 1.05} ${px + k * 0.35},${py - k * 0.2}`} />
-                    <rect x={px + k * 0.05} y={py - k * 1.15} width={k * 1.3} height={k * 2.05} />
-                  </>
-                )}
-              </g>
-            )}
+            {/* Lichte rand om het huis (getekend, geen filter: werkt ook in Safari) */}
+            <g className="building-halo" aria-hidden>
+              {b.kind === 'settlement' ? (
+                <>
+                  <rect x={px - k * 0.85} y={py - k * 0.15} width={k * 1.7} height={k} />
+                  <polygon points={`${px - k * 1.1},${py - k * 0.1} ${px},${py - k * 1.05} ${px + k * 1.1},${py - k * 0.1}`} />
+                </>
+              ) : (
+                <>
+                  <rect x={px - k * 1.45} y={py - k * 0.25} width={k * 1.6} height={k * 1.15} />
+                  <polygon points={`${px - k * 1.65},${py - k * 0.2} ${px - k * 0.65},${py - k * 1.05} ${px + k * 0.35},${py - k * 0.2}`} />
+                  <rect x={px + k * 0.05} y={py - k * 1.15} width={k * 1.3} height={k * 2.05} />
+                </>
+              )}
+            </g>
             {b.kind === 'settlement' ? (
               <>
                 <rect x={px - k * 0.85} y={py - k * 0.15} width={k * 1.7} height={k} fill={color} className="building-body" />
