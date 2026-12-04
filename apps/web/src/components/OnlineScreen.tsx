@@ -687,19 +687,14 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
         onAroundChange={setSeatsAround}
         call={call.state.joined ? { mic: call.state.mic, cam: call.state.cam, toggleMic: call.toggleMic, toggleCam: call.toggleCam } : null}
         chatCount={snapshot.chat.length}
-        headerActions={
-          <button
-            type="button"
-            className="bar-button"
-            onClick={() => {
-              // Toeschouwers en na afloop: gewoon weg. Spelers kiezen: even weg of (host) stoppen.
-              if (view.phase === 'gameOver' || me === null) onLeave();
-              else setLeaving(true);
-            }}
-          >
-            Verlaten
-          </button>
-        }
+        leave={{
+          label: 'Verlaten',
+          onClick: () => {
+            // Toeschouwers en na afloop: gewoon weg. Spelers kiezen: even weg of (host) stoppen.
+            if (view.phase === 'gameOver' || me === null) onLeave();
+            else setLeaving(true);
+          },
+        }}
         banner={
           <>
             <ConnectionBanner snapshot={snapshot} client={client} />
