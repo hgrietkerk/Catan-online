@@ -69,6 +69,7 @@ export function Seat({ player, pos, name, view, media, bot, autopilot, connected
   return (
     <div
       className={classes}
+      data-player={player}
       style={{ ['--player' as string]: PLAYER_COLORS[player], ['--player-ink' as string]: PLAYER_INK[player] }}
       aria-label={`${name}${active ? ', aan zet' : ''}: ${p.publicPoints} punten, ${p.resourceCount} kaarten`}
     >
@@ -97,6 +98,7 @@ export function SeatPill({ player, name, view }: { player: PlayerId; name: strin
   return (
     <span
       className={`seat-pill${active ? ' active' : ''}`}
+      data-player={player}
       aria-label={`${name}${active ? ', aan zet' : ''}: ${p.publicPoints} punten, ${p.resourceCount} kaarten`}
     >
       <Avatar player={player} name={name} size={30} />

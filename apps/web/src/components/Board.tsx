@@ -19,6 +19,8 @@ import { castPoints, StandingPiece } from './TiltPieces';
 
 /** Pixels per bordeenheid (straal van een zeshoek). */
 const S = 60;
+/** Idem, voor wie plekken op het bord moet terugvinden (de effectenlaag). */
+export const BOARD_UNIT = S;
 
 /** Donkere rand per terrein (afgeschuinde tegel). */
 const TERRAIN_EDGE: Record<Terrain, string> = {
@@ -36,13 +38,11 @@ export interface Highlights {
   hexes: Set<number>;
 }
 
-/** Na een worp: welke tegels oplichten en welke kaartjes naar jouw hand vliegen. `id` wisselt per worp. */
+/** Na een worp: welke tegels oplichten (de kaarten vliegen in de effectenlaag). `id` wisselt per worp. */
 export interface RollFlash {
   id: number;
   /** Tegels met het gegooide getal (zonder de rover). */
   hexes: number[];
-  /** Per eigen dorp of stad aan zo'n tegel: een kaartje van de tegel naar je hand. */
-  cards: { hex: number; resource: Resource }[];
 }
 
 interface BoardProps {
@@ -542,7 +542,7 @@ export const Board = memo(function Board({
       })}
       {/* Trainingsmodus: hier raadt de ultra-bot je aan te bouwen of de rover te zetten */}
       {tip && <TipMark tip={tip} graph={graph} pos={pos} hexPoints={hexPoints} />}
-      {/* Na een worp: tegels lichten op en je oogst vliegt naar je hand */}
+      {/* Na een worp: tegels lichten op */}
       {flash?.hexes.map((h) => {
         const c = graph.hexes[h]!.center;
         return (
@@ -553,27 +553,6 @@ export const Board = memo(function Board({
             className="hex-flash"
             aria-hidden
           />
-        );
-      })}
-      {flash?.cards.map((card, i) => {
-        const c = graph.hexes[card.hex]!.center;
-        const cx = c.x * S;
-        const cy = c.y * S;
-        const target = bounds.y + bounds.h + 40;
-        return (
-          <g
-            key={`c${flash.id}-${i}`}
-            className="fly-card"
-            aria-hidden
-            style={{
-              ['--tx' as string]: `${-cx}px`,
-              ['--ty' as string]: `${target - cy}px`,
-              animationDelay: `${0.3 + i * 0.12}s`,
-            }}
-          >
-            <rect x={cx - 13} y={cy - 18} width={26} height={36} rx={4} className={`fly-face card-${card.resource}`} />
-            <ResourceIcon resource={card.resource} x={cx} y={cy} size={18} />
-          </g>
         );
       })}
     </svg>

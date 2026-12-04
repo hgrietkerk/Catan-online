@@ -369,6 +369,11 @@ function Online({ context }: { context: GuideContext }) {
           kies je de klok of altijd dag, schemer of nacht.
         </li>
         <li>
+          Bouwen is een feestje: bij een dorp of stad schudt het bord even, met confetti, een lichtbundel,{' '}
+          <strong>+1 punt</strong> en vuurwerk. Na een worp vliegen de kaarten <strong>in een boog</strong> van de tegel naar
+          wie ze krijgt. Staat op je apparaat <em>minder beweging</em> aan, dan blijft het rustig.
+        </li>
+        <li>
           Stuur een emoji-reactie, of geef iemand die lang nadenkt een seintje met <strong>👉 Por</strong>.
         </li>
         <li>
