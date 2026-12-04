@@ -10,8 +10,10 @@ import {
   type TradeOffer,
 } from '@catan-online/engine';
 import { useState, type ReactNode } from 'react';
+import { floatStyle } from '../game/floatLayout';
 import { DEV_CARD_LABEL, formatResources, RESOURCE_LABEL } from '../game/labels';
 import type { BuildMode } from '../game/turnStatus';
+import { useFloatingPanel } from '../game/useFloatingPanel';
 import { Avatar } from './Avatar';
 import { ResourceButtons, ResourceStepper } from './ResourcePicker';
 
@@ -38,7 +40,14 @@ export interface ActionSheetProps {
   setDevPick: (pick: DevPick) => void;
   /** Het ruilvenster is open: daar staat je eigen aanbod al. */
   tradeOpen: boolean;
+  /**
+   * Groot scherm: een smal paneel dat rechts naast het bord zweeft, zoals de chat. Te verslepen aan de
+   * greep bovenaan en breder of smaller te maken aan de hoek rechtsonder; plek en breedte worden onthouden.
+   */
+  floating?: boolean;
 }
+
+const SHEET_LAYOUT_KEY = 'eiland.sheetLayout';
 
 /**
  * Kaart boven het dock voor keuzes die niet op het bord of in het dock passen:
@@ -46,7 +55,8 @@ export interface ActionSheetProps {
  * Niets te kiezen: niets te zien.
  */
 export function ActionSheet(props: ActionSheetProps) {
-  const { view, me, names, legal, dispatch, responders, devPick, setDevPick, tradeOpen } = props;
+  const { view, me, names, legal, dispatch, responders, devPick, setDevPick, tradeOpen, floating = false } = props;
+  const float = useFloatingPanel(SHEET_LAYOUT_KEY, { floating, sizeHeight: false });
   const offer = view.tradeOffer;
   const parts: ReactNode[] = [];
 
@@ -84,9 +94,50 @@ export function ActionSheet(props: ActionSheetProps) {
   }
 
   if (parts.length === 0) return null;
+  if (!floating) {
+    return (
+      <section className="sheet panel" aria-label="Keuzes" id="acties">
+        {parts}
+      </section>
+    );
+  }
+  const classes = ['sheet', 'panel', 'floating', float.placed && 'placed', float.dragging && `dragging ${float.dragging}`];
   return (
-    <section className="sheet panel" aria-label="Keuzes" id="acties">
+    <section
+      ref={float.ref}
+      className={classes.filter(Boolean).join(' ')}
+      style={float.placed ? { ...floatStyle(float.layout!), right: 'auto', bottom: 'auto' } : undefined}
+      aria-label="Keuzes"
+      id="acties"
+    >
+      <button
+        type="button"
+        className="sheet-move"
+        aria-label="Keuzes verplaatsen"
+        title="Versleep dit paneel (of gebruik de pijltjestoetsen)"
+        {...float.handle('move')}
+      >
+        <svg viewBox="0 0 22 8" width="22" height="8" aria-hidden>
+          {[2, 8, 14, 20].flatMap((x) => [2, 6].map((y) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.4" />))}
+        </svg>
+      </button>
+      {float.placed && (
+        <button type="button" className="sheet-reset" onClick={float.reset} aria-label="Keuzes terug op hun plek" title="Terug op zijn plek">
+          ↺
+        </button>
+      )}
       {parts}
+      <button
+        type="button"
+        className="sheet-resize"
+        aria-label="Keuzes breder of smaller maken"
+        title="Sleep om dit paneel breder of smaller te maken (of gebruik de pijltjestoetsen)"
+        {...float.handle('resize')}
+      >
+        <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden>
+          <path d="M11 3 3 11M11 7 7 11" />
+        </svg>
+      </button>
     </section>
   );
 }

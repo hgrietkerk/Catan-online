@@ -26,7 +26,7 @@ function withOffer(): GameState {
   return s;
 }
 
-const panel = (s: GameState, me: number, responders = [] as { player: number; canAccept: boolean }[]) =>
+const panel = (s: GameState, me: number, responders = [] as { player: number; canAccept: boolean }[], floating = false) =>
   renderToStaticMarkup(
     <ActionSheet
       view={viewFor(s, me)}
@@ -38,6 +38,7 @@ const panel = (s: GameState, me: number, responders = [] as { player: number; ca
       devPick={null}
       setDevPick={() => {}}
       tradeOpen={false}
+      floating={floating}
     />,
   );
 
@@ -60,6 +61,32 @@ describe('tegenbod boven het dock', () => {
     const s = withOffer();
     s.tradeOffer!.responses[2] = null;
     expect(panel(s, 2)).toBe('');
+  });
+});
+
+describe('keuzes zwevend naast het bord (groot scherm)', () => {
+  it('een smal paneel met een greep om te verslepen en een hoek om breder te maken', () => {
+    const html = panel(withOffer(), 0, [], true);
+    expect(html).toMatch(/^<section class="sheet panel floating" aria-label="Keuzes" id="acties">/);
+    expect(html).toContain('aria-label="Keuzes verplaatsen"');
+    expect(html).toContain('aria-label="Keuzes breder of smaller maken"');
+    expect(html).toContain('Jouw ruilvoorstel');
+    expect(html).toContain('Aanbod intrekken');
+    // Nog niet versleept: geen knop om terug te zetten.
+    expect(html).not.toContain('Keuzes terug op hun plek');
+  });
+
+  it('op tablet en telefoon blijft het een strook onder het bord, zonder greep', () => {
+    const html = panel(withOffer(), 0);
+    expect(html).toMatch(/^<section class="sheet panel" aria-label="Keuzes" id="acties">/);
+    expect(html).not.toContain('Keuzes verplaatsen');
+    expect(html).not.toContain('breder of smaller');
+  });
+
+  it('niets te kiezen: ook zwevend geen leeg paneel', () => {
+    const s = withOffer();
+    s.tradeOffer!.responses[2] = null;
+    expect(panel(s, 2, [], true)).toBe('');
   });
 });
 
