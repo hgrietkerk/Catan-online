@@ -30,6 +30,8 @@ import {
   type ClaimResult,
   type ClientMessage,
   type IceServerConfig,
+  type MyGame,
+  type MyGamesResult,
   type PushPayload,
   type PushSubscriptionData,
   type Reaction,
@@ -177,6 +179,36 @@ export function waitingFor(game: GameState): PlayerId[] {
   if (game.phase === 'discard') return game.pendingDiscards.flatMap((n, p) => (n > 0 ? [p] : []));
   const pending = game.tradeOffer?.responses.flatMap((r, p) => (r === 'pending' ? [p] : [])) ?? [];
   return [game.currentPlayer, ...pending];
+}
+
+/** Hoe lang deze plek nog op slot zit na te veel foute pincodes (ms; 0 of minder = niet). */
+function pinWait(member: Member, now: number): number {
+  return (member.pinFails ?? 0) >= PIN_FREE_TRIES ? (member.pinLastFail ?? 0) + PIN_RETRY_MS - now : 0;
+}
+
+function pinFailed(member: Member, now: number) {
+  member.pinFails = (member.pinFails ?? 0) + 1;
+  member.pinLastFail = now;
+}
+
+function pinPassed(member: Member) {
+  member.pinFails = 0;
+  member.pinLastFail = undefined;
+}
+
+/** Wat je beginscherm over een spel van jou laat zien. */
+function myGame(room: Room, member: Member): MyGame {
+  const game = room.status === 'playing' ? room.game : null;
+  return {
+    code: room.code,
+    token: member.token,
+    status: room.status === 'playing' ? 'playing' : 'lobby',
+    name: member.name,
+    others: room.members.filter((m) => m !== member).map((m) => m.name),
+    yourTurn: game ? waitingFor(game).includes(member.id) : false,
+    turn: game ? game.turn : null,
+    at: room.lastActivity,
+  };
 }
 
 /**
@@ -465,22 +497,64 @@ export class RoomManager {
       return { error: `${member.name} heeft nog geen pincode.`, reason: 'no-pin' };
     }
     const now = this.opts.now();
-    const fails = member.pinFails ?? 0;
-    const wait = fails >= PIN_FREE_TRIES ? (member.pinLastFail ?? 0) + PIN_RETRY_MS - now : 0;
+    const wait = pinWait(member, now);
     if (wait > 0) return { error: 'Te vaak een verkeerde pincode. Even wachten.', reason: 'locked', retryIn: wait };
     if (!verifyPin(pin, member.pin)) {
-      member.pinFails = fails + 1;
-      member.pinLastFail = now;
+      pinFailed(member, now);
       this.persist(room);
-      const left = Math.max(0, PIN_FREE_TRIES - member.pinFails);
+      const left = Math.max(0, PIN_FREE_TRIES - (member.pinFails ?? 0));
       return { error: 'Die pincode klopt niet.', reason: 'wrong', left, ...(left === 0 ? { retryIn: PIN_RETRY_MS } : {}) };
     }
-    member.pinFails = 0;
-    member.pinLastFail = undefined;
+    pinPassed(member);
     room.lastActivity = now;
     this.persist(room);
     this.opts.log(`kamer ${room.code}: plek teruggenomen met pincode`);
     return { token: member.token };
+  }
+
+  /**
+   * Al je lopende spellen (wachtkamer of bezig) met deze naam en pincode, bijvoorbeeld op een nieuw
+   * apparaat of vanaf het icoon op je beginscherm. Dezelfde bescherming als bij `claim`: een plek
+   * die op slot zit, wordt niet geprobeerd. Vindt de pincode niets, dan telt dat als foute poging
+   * voor elke plek met die naam; vindt hij wel iets, dan niet (misschien heb je ergens anders een
+   * andere pincode). Het antwoord zegt niet of de naam bestaat.
+   */
+  findGames(rawName: unknown, pin: string): MyGamesResult {
+    const name = cleanName(rawName)?.toLowerCase();
+    if (!name) return { error: 'Vul je naam en een pincode van 4 cijfers in.', reason: 'invalid' };
+    const now = this.opts.now();
+    const seats: { room: Room; member: Member }[] = [];
+    for (const room of this.rooms.values()) {
+      if (room.status === 'finished') continue;
+      for (const member of room.members) {
+        if (!member.bot && member.pin && member.name.toLowerCase() === name) seats.push({ room, member });
+      }
+    }
+    const open = seats.filter((s) => pinWait(s.member, now) <= 0);
+    const locked = seats.length - open.length;
+    const found = open.filter((s) => verifyPin(pin, s.member.pin));
+    if (found.length === 0) {
+      for (const { room, member } of open) {
+        pinFailed(member, now);
+        this.persist(room);
+      }
+      if (open.length === 0 && locked > 0) {
+        const retryIn = Math.min(...seats.map((s) => pinWait(s.member, now)));
+        return { error: 'Te vaak een verkeerde pincode. Even wachten.', reason: 'locked', retryIn };
+      }
+      return { error: 'Geen spellen gevonden met die naam en pincode.', reason: 'wrong' };
+    }
+    for (const { room, member } of found) {
+      if (member.pinFails) {
+        pinPassed(member);
+        this.persist(room);
+      }
+    }
+    this.opts.log(`${found.length} spel(len) opgehaald met naam en pincode`);
+    const games = found
+      .map(({ room, member }) => myGame(room, member))
+      .sort((a, b) => b.at - a.at);
+    return locked > 0 ? { games, locked } : { games };
   }
 
   /** Je eigen pincode instellen of wijzigen. */

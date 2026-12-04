@@ -478,6 +478,11 @@ function Leave() {
           plek.
         </li>
         <li>
+          Alles in één keer terug: vul op het beginscherm je naam en pincode in en tik op <strong>Mijn spellen ophalen</strong>.
+          Al je lopende spellen staan dan bij <strong>Verder spelen</strong>, met wie er meedoen en of jij aan zet bent. Handig
+          op een nieuw apparaat, en voor Eiland als icoon op je beginscherm: dat onthoudt niets van Safari of Chrome.
+        </li>
+        <li>
           Wijzigen of (in een spel van vóór de pincode) er een instellen: <strong>🔑 Pincode</strong> onder Spelers, gesprek en
           log, of in de wachtkamer.
         </li>

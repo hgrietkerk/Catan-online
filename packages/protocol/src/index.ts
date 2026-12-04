@@ -58,6 +58,41 @@ export type ClaimResult =
   | { token: string }
   | { error: string; reason: 'wrong' | 'locked' | 'no-pin' | 'unknown' | 'not-found' | 'invalid'; left?: number; retryIn?: number };
 
+/**
+ * Pad om met naam en pincode al je lopende spellen op te halen (`POST`, body `{ name, pin }`): voor
+ * een nieuw apparaat, een andere browser of het icoon op je beginscherm (dat heeft eigen opslag).
+ * Een foute poging telt mee voor elke plek met die naam, net als bij het terugnemen van één plek.
+ */
+export const MY_GAMES_PATH = '/api/mijn-spellen';
+
+/** Een lopend spel waarin je meespeelt (antwoord op `MY_GAMES_PATH`). */
+export interface MyGame {
+  code: string;
+  /** Daarmee hervat je je plek (`resume`). */
+  token: string;
+  status: Exclude<RoomStatus, 'finished'>;
+  /** Je naam in deze kamer. */
+  name: string;
+  /** De anderen aan tafel, in volgorde. */
+  others: string[];
+  /** Er wordt op jou gewacht (jouw beurt, afleggen, een ruilvoorstel). */
+  yourTurn: boolean;
+  /** Beurtnummer (0 = opbouwronde); `null` in de wachtkamer. */
+  turn: number | null;
+  /** Laatst iets gebeurd (ms sinds 1970). */
+  at: number;
+}
+
+/**
+ * Antwoord op `MY_GAMES_PATH`. `games` (de laatst actieve eerst), met `locked` als er nog spellen
+ * met die naam zijn die even op slot zitten door te veel foute pogingen. Anders `error` met `reason`:
+ * `wrong` (geen spel met die naam en pincode; zegt niet of de naam bestaat), `locked` (wacht
+ * `retryIn` ms) of `invalid`.
+ */
+export type MyGamesResult =
+  | { games: MyGame[]; locked?: number }
+  | { error: string; reason: 'wrong' | 'locked' | 'invalid'; retryIn?: number };
+
 // ---------------------------------------------------------------------------
 // Client → server
 // ---------------------------------------------------------------------------

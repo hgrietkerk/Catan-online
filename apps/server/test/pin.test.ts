@@ -175,3 +175,92 @@ describe('pincode: instellen en een nieuwe maken', () => {
     if (issued.pin !== '0042') expect(manager.claim(code, 'Bram', '0042')).toMatchObject({ reason: 'wrong' });
   });
 });
+
+describe('pincode: al je spellen ophalen met naam en pincode', () => {
+  /** Twee kamers met Bram (pincode 0042), plus een kamer met een andere Bram. */
+  function twoRooms(now: () => number = () => 1_000_000) {
+    const store = new MemoryStore();
+    const first = setup({ now, store });
+    const { manager, send } = first;
+    const cem = new FakeConn();
+    send(cem, { type: 'create', name: 'Cem', pin: '5555' });
+    const second = cem.last('welcome')!.code;
+    const bram2 = new FakeConn();
+    send(bram2, { type: 'join', code: second, name: 'BRAM', pin: '0042' });
+    const ander = new FakeConn();
+    send(ander, { type: 'create', name: 'Bram', pin: '7777' });
+    return { ...first, second, third: ander.last('welcome')!.code, cem, bram2, store };
+  }
+
+  it('vindt elke kamer waar je met die naam en pincode zit (hoofdletters maken niet uit), met je token', () => {
+    const { manager, bram, bram2, code, second, send, anna } = twoRooms();
+    send(anna, { type: 'start' });
+    const result = manager.findGames(' bram ', '0042');
+    if (!('games' in result)) throw new Error(result.error);
+    expect(result.locked).toBeUndefined();
+    const byCode = Object.fromEntries(result.games.map((g) => [g.code, g]));
+    expect(Object.keys(byCode).sort()).toEqual([code, second].sort());
+    expect(byCode[code]).toMatchObject({ token: bram.last('welcome')!.token, status: 'playing', name: 'Bram', others: ['Anna'], turn: 0 });
+    expect(byCode[second]).toMatchObject({ token: bram2.last('welcome')!.token, status: 'lobby', name: 'BRAM', others: ['Cem'], turn: null, yourTurn: false });
+    // De andere Bram (pincode 7777) staat er niet bij, en omgekeerd.
+    const other = manager.findGames('Bram', '7777');
+    expect('games' in other && other.games.map((g) => g.name)).toEqual(['Bram']);
+    expect('games' in other && other.games[0]!.code).not.toBe(code);
+  });
+
+  it('zegt of jij aan zet bent', () => {
+    const { manager, send, anna, code, room } = twoRooms();
+    send(anna, { type: 'start' });
+    const game = room().game!;
+    const bramId = room().members.find((m) => m.name === 'Bram')!.id;
+    const result = manager.findGames('Bram', '0042');
+    if (!('games' in result)) throw new Error(result.error);
+    expect(result.games.find((g) => g.code === code)!.yourTurn).toBe(game.currentPlayer === bramId);
+  });
+
+  it('niets gevonden: één antwoord, of de naam nu bestaat of niet; bots en afgelopen spellen tellen niet mee', () => {
+    const { manager, send, anna } = twoRooms();
+    expect(manager.findGames('Bram', '1111')).toEqual({ error: 'Geen spellen gevonden met die naam en pincode.', reason: 'wrong' });
+    expect(manager.findGames('Niemand', '0042')).toEqual({ error: 'Geen spellen gevonden met die naam en pincode.', reason: 'wrong' });
+    expect(manager.findGames('', '0042')).toMatchObject({ reason: 'invalid' });
+    send(anna, { type: 'addBot' });
+    expect(manager.findGames('Bot Ada', '0042')).toMatchObject({ reason: 'wrong' });
+    // Een spel zonder pincode vind je zo niet terug.
+    const zonder = new FakeConn();
+    send(zonder, { type: 'create', name: 'Dewi' });
+    expect(manager.findGames('Dewi', '0000')).toMatchObject({ reason: 'wrong' });
+  });
+
+  it('zonder treffer telt het als foute poging voor elke plek met die naam; na 10 zit alles op slot', () => {
+    let now = 1_000_000;
+    const { manager, code, second, third } = twoRooms(() => now);
+    for (let i = 0; i < PIN_FREE_TRIES; i++) expect(manager.findGames('Bram', '9999')).toMatchObject({ reason: 'wrong' });
+    expect(manager.findGames('Bram', '0042')).toMatchObject({ reason: 'locked', retryIn: PIN_RETRY_MS });
+    // Ook het terugnemen van één plek zit op slot: dezelfde teller.
+    for (const c of [code, second, third]) expect(manager.claim(c, 'Bram', '0042')).toMatchObject({ reason: 'locked' });
+    now += PIN_RETRY_MS;
+    const result = manager.findGames('Bram', '0042');
+    expect('games' in result && result.games.length).toBe(2);
+    // Gelukt: die plekken hebben weer 10 vrije pogingen; de andere Bram nog niet.
+    expect(manager.claim(code, 'Bram', '9999')).toMatchObject({ reason: 'wrong', left: PIN_FREE_TRIES - 1 });
+    expect(manager.claim(third, 'Bram', '9999')).toMatchObject({ reason: 'wrong', left: 0 });
+  });
+
+  it('met een treffer telt het niet als fout voor je andere plekken; een plek op slot wordt niet geprobeerd', () => {
+    let now = 1_000_000;
+    const { manager, third } = twoRooms(() => now);
+    // De andere Bram (7777) haalt zijn spel op: dat telt niet tegen de plekken met 0042.
+    for (let i = 0; i < 20; i++) expect('games' in manager.findGames('Bram', '7777')).toBe(true);
+    const ok = manager.findGames('Bram', '0042');
+    expect('games' in ok && ok.games.length).toBe(2);
+    // De plek met 7777 op slot zetten via die kamer; daarna haalt 0042 nog steeds zijn twee spellen op, met een seintje.
+    for (let i = 0; i < PIN_FREE_TRIES; i++) manager.claim(third, 'Bram', '0000');
+    const result = manager.findGames('Bram', '0042');
+    expect(result).toMatchObject({ locked: 1 });
+    expect('games' in result && result.games.length).toBe(2);
+    // Op slot: ook met de goede pincode niet, tot de wachttijd voorbij is.
+    expect(manager.findGames('Bram', '7777')).toMatchObject({ reason: 'wrong' });
+    now += PIN_RETRY_MS;
+    expect('games' in manager.findGames('Bram', '7777')).toBe(true);
+  });
+});

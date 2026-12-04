@@ -1,0 +1,89 @@
+import type { MyGame } from '@catan-online/protocol';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { findMyGames, myGamesMessage } from '../src/components/Pin';
+import { gameSummary, StartScreen } from '../src/components/StartScreen';
+import { loadSessions, rememberSessions, saveSession } from '../src/online/session';
+
+// Eenvoudige localStorage voor de tests (vitest draait hier zonder browser).
+const store = new Map<string, string>();
+Object.assign(globalThis, {
+  localStorage: {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => store.set(k, v),
+    removeItem: (k: string) => store.delete(k),
+  },
+});
+
+const noop = () => {};
+
+const game = (over: Partial<MyGame> = {}): MyGame => ({
+  code: 'K7M2P',
+  token: 't'.repeat(24),
+  status: 'playing',
+  name: 'Hans',
+  others: ['Anna', 'Bram', 'Bot Bo'],
+  yourTurn: false,
+  turn: 12,
+  at: 0,
+  ...over,
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('mijn spellen ophalen: beginscherm', () => {
+  it('onder het meedoen met een code: "Mijn spellen ophalen", met uitleg', () => {
+    const html = renderToStaticMarkup(
+      <StartScreen savedHotseat={null} savedSessions={[]} initialCode={null} onHotseat={noop} onResumeHotseat={noop} onOnline={noop} onInvite={noop} />,
+    );
+    expect(html).toContain('Mijn spellen ophalen');
+    expect(html).toContain('speel je al mee?');
+    expect(html).toContain('via het icoon op je beginscherm');
+    expect(html.indexOf('Meedoen')).toBeLessThan(html.indexOf('Mijn spellen ophalen'));
+  });
+
+  it('per spel: of je aan zet bent, hoe ver het is en met wie', () => {
+    expect(gameSummary(game({ yourTurn: true }))).toBe('Jij bent aan zet · beurt 12 · met Anna, Bram en Bot Bo');
+    expect(gameSummary(game({ turn: 0, others: ['Anna'] }))).toBe('opbouwronde · met Anna');
+    expect(gameSummary(game({ status: 'lobby', turn: null, others: [] }))).toBe('wachtkamer');
+  });
+
+  it('meldingen in gewone taal', () => {
+    const now = new Date(2026, 11, 4, 12, 30).getTime();
+    expect(myGamesMessage({ error: '', reason: 'wrong' }, now)).toBe(
+      'Geen lopende spellen gevonden met deze naam en pincode. Gebruik precies de naam waarmee je meespeelt.',
+    );
+    expect(myGamesMessage({ error: '', reason: 'locked', retryIn: 5 * 60_000 }, now)).toMatch(/^Te vaak een verkeerde pincode\. Je kunt het om .*12:35 weer proberen\.$/);
+    expect(myGamesMessage({ error: 'Vul je naam in.', reason: 'invalid' }, now)).toBe('Vul je naam in.');
+  });
+});
+
+describe('mijn spellen ophalen: server en opslag', () => {
+  beforeEach(() => store.clear());
+
+  it('vraagt de server met naam en pincode; bij een netwerkfout een nette melding', async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ games: [game()] }), { status: 200 }));
+    vi.stubGlobal('fetch', fetch);
+    expect(await findMyGames('Hans', '1234')).toEqual({ games: [game()] });
+    expect(fetch).toHaveBeenCalledWith('/api/mijn-spellen', expect.objectContaining({ method: 'POST', body: '{"name":"Hans","pin":"1234"}' }));
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'x', reason: 'wrong' }), { status: 403 })));
+    expect(await findMyGames('Hans', '9999')).toEqual({ error: 'x', reason: 'wrong' });
+
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new Error('offline'))));
+    expect(await findMyGames('Hans', '1234')).toMatchObject({ reason: 'invalid', error: expect.stringContaining('Geen verbinding') });
+  });
+
+  it('opgehaalde spellen komen bovenaan je bewaarde kamers, met het nieuwe token; de rest blijft', () => {
+    saveSession({ code: 'AAAAA', token: 'a'.repeat(20) });
+    saveSession({ code: 'BBBBB', token: 'oud'.repeat(7) });
+    rememberSessions([game({ code: 'BBBBB', token: 'nieuw'.repeat(4) }), game({ code: 'CCCCC', token: 'c'.repeat(20) })]);
+    expect(loadSessions().map((s) => [s.code, s.token])).toEqual([
+      ['BBBBB', 'nieuw'.repeat(4)],
+      ['CCCCC', 'c'.repeat(20)],
+      ['AAAAA', 'a'.repeat(20)],
+    ]);
+  });
+});

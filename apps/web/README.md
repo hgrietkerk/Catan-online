@@ -90,6 +90,7 @@ Voor spellen die over dagen lopen, zoals een potje met familie of vrienden die n
   - In een privé- of incognitovenster kan het niet.
 - **Seintje via WhatsApp**: wacht het spel op iemand die niet online is, dan staat er een knop "📲 Seintje aan {naam} via WhatsApp". Die opent WhatsApp met een kant-en-klaar bericht en de link naar de kamer; jij kiest zelf naar wie. De link krijgt `&beurt=<plek>` (`turnLink` in `src/online/session.ts`), zodat WhatsApp er "Hermen, je bent aan zet in Eiland" bij zet in plaats van de uitnodiging. Na het openen werkt hij als de gewone kamerlink en verdwijnt `&beurt` uit de adresbalk. In de lobby staat "📲 Uitnodigen via WhatsApp".
 - **Meerdere spellen tegelijk**: de browser onthoudt per kamer je plek (de laatste 8). Op het beginscherm staat dan "Verder spelen" met een knop per kamer.
+- **Mijn spellen ophalen** (beginscherm): met je naam en pincode haalt de knop al je lopende spellen op bij de server (`POST /api/mijn-spellen`). Ze komen bovenaan bij "Verder spelen", per spel met "Jij bent aan zet · beurt 12 · met Anna en Bram". Nodig op een nieuw apparaat, en voor Eiland als icoon op het beginscherm van een iPhone: die app heeft eigen opslag en weet niets van de kamers in Safari.
 - **Bewaard**: een kamer op je gemak blijft 21 dagen bewaard nadat de laatste speler wegging (met Postgres ook na een herstart van de server, inclusief de deadline van de lopende beurt).
 
 ## Structuur
