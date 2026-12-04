@@ -1,5 +1,6 @@
 import { createGame, STANDARD_GRAPH, type PlayerId } from '@catan-online/engine';
 import { useMemo } from 'react';
+import { useMood } from '../game/dayPart';
 import { Board, type Highlights } from './Board';
 
 const NONE: Highlights = { vertices: new Set(), edges: new Set(), hexes: new Set() };
@@ -17,6 +18,8 @@ const DECOR: { edge: number; owner: PlayerId; city?: boolean; roads?: number }[]
 
 /** Achtergrond van het begin-, uitnodigings- en wachtkamerscherm: het eiland rechts op tafel, half buiten beeld. */
 export function StartBackdrop() {
+  // Ook het eiland op het beginscherm volgt de klok (of de vaste keuze uit het menu).
+  const { part } = useMood();
   const state = useMemo(() => {
     const game = createGame({ playerCount: 4, seed: 'supermannen' });
     for (const d of DECOR) {
@@ -38,7 +41,7 @@ export function StartBackdrop() {
   return (
     <div className="backdrop" aria-hidden>
       <div className="backdrop-island">
-        <Board state={state} highlights={NONE} onVertex={noop} onEdge={noop} onHex={noop} />
+        <Board state={state} highlights={NONE} mood={part} onVertex={noop} onEdge={noop} onHex={noop} />
       </div>
     </div>
   );
