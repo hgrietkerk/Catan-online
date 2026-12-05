@@ -17,7 +17,7 @@ import { ResourceIcon, TerrainIcon } from './BoardIcons';
 import { patternId, TERRAIN_BASE, TerrainDefs } from './TerrainPatterns';
 import { RESOURCE_FX_COLOR } from '../game/fx';
 import { IslandLife, sailSpots } from './IslandLife';
-import { BoatArt, castPoints, PIECE_SCALE, StandingPiece } from './TiltPieces';
+import { BoatArt, castPoints, PIECE_SCALE, RobberArt, StandingPiece } from './TiltPieces';
 
 /** Pixels per bordeenheid (straal van een zeshoek). */
 const S = 60;
@@ -148,6 +148,8 @@ function portLabel(type: PortType) {
 /** Het getalfiche: zijn midden (onder het tegelmidden) en straal, in bordeenheden. */
 export const TOKEN_Y = 0.14;
 export const TOKEN_R = 0.33;
+/** Waar de rover staat (zijn voeten), in tegelstralen vanaf het midden: rechtsonder naast het fiche. */
+export const ROBBER_AT = { x: 0.52, y: 0.38 } as const;
 
 /** Hoe lang een net gebouwd stuk zijn animatie houdt (ms). */
 const FRESH_MS = 1400;
@@ -452,17 +454,15 @@ export const Board = memo(function Board({
 
       {/* Rover: één element dat naar de nieuwe tegel schuift (gekanteld: staand, met alleen zijn schaduw hier) */}
       {tilted ? (
-        <g className="robber-cast" style={{ transform: `translate(${robber.x * S + S * 0.42}px, ${robber.y * S + S * 0.36}px)` }} aria-hidden>
+        <g className="robber-cast" style={{ transform: `translate(${(robber.x + ROBBER_AT.x) * S}px, ${(robber.y + ROBBER_AT.y) * S}px)` }} aria-hidden>
           <polygon points={castPoints('robber', 0, 0)} className="piece-cast" />
         </g>
       ) : (
         <g className="robber" aria-label="Rover" style={{ transform: `translate(${robber.x * S}px, ${robber.y * S}px)` }}>
-          <ellipse cx={S * 0.42} cy={S * 0.36} rx={S * 0.16} ry={S * 0.05} className="robber-shadow" />
-          <path
-            d={`M ${S * 0.3} ${S * 0.36} Q ${S * 0.3} ${-S * 0.02} ${S * 0.42} ${-S * 0.02} Q ${S * 0.54} ${-S * 0.02} ${S * 0.54} ${S * 0.36} Z`}
-            className="robber-body"
-          />
-          <circle cx={S * 0.42} cy={-S * 0.08} r={S * 0.1} className="robber-body" />
+          <ellipse cx={S * (ROBBER_AT.x + 0.04)} cy={S * ROBBER_AT.y} rx={S * 0.2} ry={S * 0.055} className="robber-shadow" />
+          <g transform={`translate(${S * ROBBER_AT.x} ${S * ROBBER_AT.y}) scale(${PIECE_SCALE})`}>
+            <RobberArt />
+          </g>
         </g>
       )}
 
@@ -669,7 +669,7 @@ export const Board = memo(function Board({
           {tilted && (
             <>
               {standing.map((s) => s.el)}
-              <StandingPiece kind="robber" x={robber.x * S + S * 0.42} y={robber.y * S + S * 0.36} bounds={bounds} className="robber-stand" />
+              <StandingPiece kind="robber" x={(robber.x + ROBBER_AT.x) * S} y={(robber.y + ROBBER_AT.y) * S} bounds={bounds} className="robber-stand" />
             </>
           )}
         </div>

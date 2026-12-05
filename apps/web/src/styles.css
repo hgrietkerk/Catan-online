@@ -850,12 +850,6 @@ details.group summary h3 {
   fill: var(--token-text);
 }
 
-.robber-body {
-  fill: #2a2a30;
-  stroke: #f5f5f5;
-  stroke-width: 1.5;
-}
-
 .robber-shadow {
   fill: #00000044;
 }
