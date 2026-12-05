@@ -238,7 +238,7 @@ function Rules({ context }: { context: GuideContext }) {
       <ul>
         <li>Wie meer dan {limit} kaarten heeft, legt de helft af (naar beneden afgerond).</li>
         <li>
-          Wie gooide, zet de <strong>rover</strong> op een ander land en steelt een willekeurige kaart van iemand met een dorp of
+          Wie gooide, zet de <strong>rover</strong> (de struikrover met de steek en de staf) op een ander land en steelt een willekeurige kaart van iemand met een dorp of
           stad aan dat land. Zolang de rover er staat, levert dat land niets op.
         </li>
         {context.friendlyRobber && <li>Vriendelijke rover: de rover mag niet bij iemand met minder dan 3 punten.</li>}
