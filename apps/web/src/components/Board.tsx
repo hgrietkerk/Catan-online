@@ -148,8 +148,11 @@ function portLabel(type: PortType) {
 /** Het getalfiche: zijn midden (onder het tegelmidden) en straal, in bordeenheden. */
 export const TOKEN_Y = 0.14;
 export const TOKEN_R = 0.33;
-/** Waar de rover staat (zijn voeten), in tegelstralen vanaf het midden: rechtsonder naast het fiche. */
-export const ROBBER_AT = { x: 0.52, y: 0.38 } as const;
+/**
+ * Waar de rover staat (zijn voeten), in tegelstralen vanaf het midden: op het getalfiche, iets naar
+ * rechts, zoals je de pion in het echt op het nummer zet. Hij bedekt een stukje van het cijfer.
+ */
+export const ROBBER_AT = { x: 0.29, y: 0.42 } as const;
 
 /** Hoe lang een net gebouwd stuk zijn animatie houdt (ms). */
 const FRESH_MS = 1400;

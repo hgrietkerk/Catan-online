@@ -54,15 +54,18 @@ describe('de rover als struikrover', () => {
     expect(bottom).toBeLessThan(1);
   });
 
-  it('plat: dezelfde tekening, op zijn plek naast het getalfiche (niet erop)', () => {
+  it('plat: dezelfde tekening, op het getalfiche en iets naar rechts (zoals de pion in het echt)', () => {
     const html = board('flat');
     expect(html).toContain('aria-label="Rover"');
     expect(html).toContain(`transform="translate(${S * ROBBER_AT.x} ${S * ROBBER_AT.y}) scale(${PIECE_SCALE})"`);
     expect(html.split('class="robber-art"').length - 1).toBe(1);
-    // De jas en de staf blijven buiten het fiche.
-    const { left } = extents(art);
-    const coatLeft = ROBBER_AT.x + (left * PIECE_SCALE) / S;
-    expect(Math.hypot(coatLeft, ROBBER_AT.y - TOKEN_Y)).toBeGreaterThan(TOKEN_R);
+    // Hij staat over het fiche heen: zijn voeten bij de onderrand, zijn lijf ter hoogte van het cijfer op het fiche …
+    expect(ROBBER_AT.y).toBeGreaterThan(TOKEN_Y);
+    expect(ROBBER_AT.y).toBeLessThan(TOKEN_Y + TOKEN_R);
+    expect(ROBBER_AT.x).toBeLessThan(TOKEN_R);
+    // … rechts van het midden, zodat het cijfer leesbaar blijft: de jas begint pas rechts van het midden.
+    const { left } = extents(art.slice(art.indexOf('fill="#1d1d23"')));
+    expect(ROBBER_AT.x + (left * PIECE_SCALE) / S).toBeGreaterThan(0);
   });
 
   it('gekanteld: staat rechtop met dezelfde tekening en een schaduw die bij het silhouet past', () => {
