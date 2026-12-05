@@ -1,5 +1,18 @@
+import type { GameEvent } from '@catan-online/engine';
 import { useEffect, useRef, useState } from 'react';
 import { DieFace } from './BoardIcons';
+
+/**
+ * De laatste worp in het spel. Aan het eind van een beurt wist de spelregel de worp (de volgende moet
+ * nog gooien); de stenen blijven dan op de vorige uitkomst liggen in plaats van op een vaste stand.
+ */
+export function lastRoll(events: GameEvent[]): [number, number] | null {
+  for (let i = events.length - 1; i >= 0; i--) {
+    const e = events[i]!;
+    if (e.type === 'diceRolled') return e.dice;
+  }
+  return null;
+}
 
 interface Props {
   dice: [number, number] | null;
@@ -46,7 +59,7 @@ export function DiceTray({ dice, rollId, canRoll, onRoll, stale }: Props) {
     };
   }, [rollId]);
 
-  // Nog niet gegooid: twee stenen ter versiering.
+  // Nog helemaal niet gegooid in dit spel: twee stenen ter versiering.
   const faces = rolling ?? dice ?? [3, 5];
   const total = dice ? dice[0] + dice[1] : null;
   const classes = ['dice-tray', canRoll && 'can-roll', stale && !canRoll && !rolling && 'stale', rolling && 'rolling']

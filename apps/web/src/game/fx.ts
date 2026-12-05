@@ -7,6 +7,7 @@
  * Effecten van jezelf zijn vol, die van anderen kleiner (geen vuurwerk bij een dorp, minder schudden).
  */
 import type { Resource } from '@catan-online/engine';
+import { buildShots, FX_TIMING as T, pointsShots } from './fxTiming';
 
 export interface Pt {
   x: number;
@@ -253,11 +254,11 @@ export class FxWorld {
 
   /** Vuurpijl: stijgt op van `from` en spat uiteen op `to`. */
   firework(from: Pt, to: Pt, color: string, delay = 0, power = 1) {
-    this.rockets.push({ from, to, start: this.t + delay, dur: 0.45, color, power });
+    this.rockets.push({ from, to, start: this.t + delay, dur: T.rocketFlight, color, power });
   }
 
   /** Een kaart die in een boog van `from` naar `to` vliegt. */
-  flight(from: Pt, to: Pt, resource: Resource, delay = 0, dur = 0.95) {
+  flight(from: Pt, to: Pt, resource: Resource, delay = 0, dur: number = T.cardFlight) {
     const lift = this.rnd(120, 220) * this.sc;
     this.flights.push({
       from,
@@ -279,7 +280,7 @@ export class FxWorld {
     const u = this.unit;
     this.ring(at, u * 1.1, 8, 0.3, GOLD, 4);
     // Het stuk valt in ±0,27 s op zijn plek (zie eil-drop): dan de klap.
-    this.after(0.27, () => {
+    this.after(T.impact, () => {
       this.shake = Math.max(this.shake, (city ? 9 : 6) * (mine ? 1 : 0.35) * Math.min(1.2, this.sc));
       if (mine) this.flash = Math.max(this.flash, city ? 0.3 : 0.18);
       this.ring(at, 8, u * (city ? 2.4 : 1.6), 0.7, CREAM, 6);
@@ -288,10 +289,10 @@ export class FxWorld {
       this.confetti(at, (city ? 70 : 40) * k, [color, GOLD, CREAM, color]);
       this.beam(at);
       this.label({ x: at.x, y: at.y - u * 0.5 }, '+1 punt', GOLD, mine ? 22 : 17, 0.1);
-      const shots = city ? (mine ? 3 : 1) : mine ? 2 : 0;
+      const shots = buildShots(city, mine);
       for (let i = 0; i < shots; i++) {
         const to = { x: at.x + this.rnd(-u * 1.6, u * 1.6), y: at.y - this.rnd(u * 1.2, u * 2.6) };
-        this.firework(at, to, i % 2 ? GOLD : color, 0.15 + i * 0.22);
+        this.firework(at, to, i % 2 ? GOLD : color, T.buildShotDelay + i * T.buildShotGap);
       }
     });
   }
@@ -299,16 +300,16 @@ export class FxWorld {
   /** Een weg: stof en vonken langs de weg terwijl hij zich tekent, dan een klap in het midden. */
   road(a: Pt, b: Pt, color: string, { mine }: FxOptions) {
     const k = mine ? 1 : 0.5;
-    for (let i = 0; i <= 8; i++) {
-      const f = 0.17 + (0.66 * i) / 8;
+    for (let i = 0; i < T.roadSteps; i++) {
+      const f = 0.17 + (0.66 * i) / (T.roadSteps - 1);
       const at = { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
-      this.after(i * 0.05, () => {
+      this.after(i * T.roadStep, () => {
         this.spark(at, 3 * k, ['#c9a877', '#e8d6b0'], 90, { kind: 'dust', g: -20, size: this.rnd(4, 8) * this.sc, max: 0.7 });
         this.spark(at, 2 * k, [color, GOLD], 170);
       });
     }
     const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-    this.after(0.5, () => {
+    this.after(T.roadBang, () => {
       this.shake = Math.max(this.shake, 3 * (mine ? 1 : 0.4) * Math.min(1.2, this.sc));
       this.ring(mid, 6, this.unit * 0.8, 0.5, CREAM, 4);
       this.spark(mid, 18 * k, [color, CREAM, GOLD], 260, { kind: 'confetti', size: this.rnd(3, 5), max: 1.2, g: 420 * this.sc });
@@ -329,7 +330,7 @@ export class FxWorld {
       });
     }
     cards.forEach((c, i) => {
-      this.flight({ x: c.from.x, y: c.from.y - u * 0.3 }, c.to, c.resource, delay + 0.35 + i * 0.13);
+      this.flight({ x: c.from.x, y: c.from.y - u * 0.3 }, c.to, c.resource, delay + T.cardStart + i * T.cardGap);
     });
   }
 
@@ -339,9 +340,9 @@ export class FxWorld {
     this.ring(at, 8, u * 2, 0.8, GOLD, 5);
     this.beam(at);
     this.label({ x: at.x, y: at.y - u * 0.4 }, text, GOLD, mine ? 24 : 19);
-    for (let i = 0; i < (mine ? 4 : 2); i++) {
+    for (let i = 0; i < pointsShots(mine); i++) {
       const to = { x: at.x + this.rnd(-u * 2, u * 2), y: at.y - this.rnd(u * 1.4, u * 3) };
-      this.firework(at, to, i % 2 ? GOLD : color, 0.1 + i * 0.25);
+      this.firework(at, to, i % 2 ? GOLD : color, T.pointsShotDelay + i * T.pointsShotGap);
     }
   }
 
@@ -349,10 +350,10 @@ export class FxWorld {
   celebrate(at: Pt, colors: string[]) {
     const u = this.unit;
     this.flash = Math.max(this.flash, 0.25);
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < T.winShots; i++) {
       const from = { x: at.x + this.rnd(-u * 2.5, u * 2.5), y: at.y + u * 2 };
       const to = { x: from.x + this.rnd(-u, u), y: at.y - this.rnd(u * 0.5, u * 2.8) };
-      this.firework(from, to, colors[i % colors.length] ?? GOLD, i * 0.22, 1.3);
+      this.firework(from, to, colors[i % colors.length] ?? GOLD, i * T.winShotGap, 1.3);
     }
   }
 
