@@ -1,7 +1,7 @@
 import { createGame, legalActions, viewFor, type GameState } from '@catan-online/engine';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { DiceTray } from '../src/components/DiceTray';
+import { DiceTray, lastRoll } from '../src/components/DiceTray';
 import { PlayerDock } from '../src/components/PlayerDock';
 import { turnStatus } from '../src/game/turnStatus';
 
@@ -116,5 +116,22 @@ describe('DiceTray', () => {
     expect(ready).not.toContain('disabled=""');
     expect(ready).toContain('Gooi!');
     expect(ready).not.toContain('dice-total');
+  });
+
+  it('wacht de volgende op zijn worp, dan blijven de stenen op de vorige uitkomst liggen', () => {
+    expect(lastRoll([])).toBeNull();
+    expect(
+      lastRoll([
+        { type: 'diceRolled', player: 0, dice: [2, 6] },
+        { type: 'turnEnded', player: 0, next: 1 },
+        { type: 'diceRolled', player: 1, dice: [4, 1] },
+        { type: 'turnEnded', player: 1, next: 2 },
+      ]),
+    ).toEqual([4, 1]);
+    // Dezelfde stand als na de worp, gedimd: 4 en 1 (samen 5), niet de versiering 3 en 5.
+    const waiting = renderToStaticMarkup(<DiceTray dice={[4, 1]} rollId={2} canRoll={false} onRoll={() => {}} stale />);
+    expect(waiting).toContain('aria-label="Laatste worp: 4 en 1 (5)"');
+    expect(waiting.match(/class="die-pip"/g)).toHaveLength(5);
+    expect(waiting).toContain('dice-total');
   });
 });

@@ -25,7 +25,7 @@ import { AdvicePanel, adviceTip, loadAdviceHidden, saveAdviceHidden } from './Ad
 import { Avatar } from './Avatar';
 import { Board, type Highlights, type RollFlash } from './Board';
 import { DiceStats } from './DiceStats';
-import { DiceTray } from './DiceTray';
+import { DiceTray, lastRoll } from './DiceTray';
 import { FxLayer } from './FxLayer';
 import { GameMenu } from './GameMenu';
 import { GuideButton } from './Guide';
@@ -191,6 +191,8 @@ export function GameTable(props: GameTableProps) {
   }, [legal, mode, view.phase, cover]);
 
   const stats = useMemo(() => computeStats(props.events, view.players.length), [props.events, view.players.length]);
+  // Wat de stenen tonen: deze worp, of als de volgende nog moet gooien de vorige uitkomst.
+  const shownDice = useMemo(() => view.dice ?? lastRoll(props.events), [view.dice, props.events]);
   const log = useMemo<LogEntry[]>(() => {
     const entries: LogEntry[] = [{ id: 0, turn: 0, text: props.intro }];
     props.events.forEach((e, i) => {
@@ -539,9 +541,9 @@ export function GameTable(props: GameTableProps) {
               <MomentBanner moment={moment} />
               {!mode && <RecapTicker recap={ongoingOther} names={names} />}
               {social && <SocialLayer {...social} me={me} names={names} />}
-              {(view.dice || view.phase === 'roll') && (
+              {(shownDice || view.phase === 'roll') && (
                 <DiceTray
-                  dice={view.dice}
+                  dice={shownDice}
                   rollId={stats.rolls.length}
                   canRoll={canRoll}
                   onRoll={() => me !== null && dispatchAndReset(me, { type: 'rollDice' })}
