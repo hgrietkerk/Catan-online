@@ -89,6 +89,10 @@ describe('uitleg', () => {
     expect(online).toContain('Ben je 30 seconden de verbinding kwijt');
     expect(online).toContain('Wacht je op anderen, dan staat jouw klok stil');
     expect(online).toContain('Laat je twee beurten achter elkaar de tijd verlopen');
+    // Leven op zee: wat er gebeurt en hoe je het uitzet.
+    expect(online).toContain('Ook op zee gebeurt af en toe iets: een vliegtuigje met een spandoek');
+    expect(online).toContain('springende dolfijnen en flessenpost');
+    expect(online).toContain('zet het dan uit onder Menu → Zeeleven');
     const leave = text(renderToStaticMarkup(<GuideDialog topic="leave" onClose={noop} />));
     expect(leave).toContain('Even weg — plek bewaren');
     expect(leave).toContain('Alleen de host kan dat.');
