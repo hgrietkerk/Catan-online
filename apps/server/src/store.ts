@@ -44,7 +44,14 @@ export interface Appended {
   /** Volgnummer van het eerste nieuwe event (= aantal events vóór deze). */
   fromSeq: number;
   events: GameEvent[];
-  action?: { seq: number; player: PlayerId; action: Action };
+  action?: StoredAction;
+}
+
+/** Eén zet uit het actielog: `seq` is de spelversie na de zet. */
+export interface StoredAction {
+  seq: number;
+  player: PlayerId;
+  action: Action;
 }
 
 export interface LoadedRoom {
@@ -61,6 +68,8 @@ export interface RoomStore {
   readonly kind: 'memory' | 'postgres';
   load(): Promise<LoadedRoom[]>;
   save(room: StoredRoom, appended?: Appended): void;
+  /** Het actielog van het huidige spel in een kamer, op volgorde (voor de terugblik en replays). */
+  actions(code: string): Promise<StoredAction[]>;
   remove(code: string): void;
   flush(): Promise<void>;
   check(): Promise<boolean>;
@@ -73,7 +82,7 @@ export interface RoomStore {
 /** In het geheugen: standaard zonder database, en handig in tests (overleeft een nieuwe RoomManager). */
 export class MemoryStore implements RoomStore {
   readonly kind = 'memory' as const;
-  private readonly rooms = new Map<string, { room: StoredRoom; events: GameEvent[]; actions: Appended['action'][] }>();
+  private readonly rooms = new Map<string, { room: StoredRoom; events: GameEvent[]; actions: StoredAction[] }>();
 
   async load(): Promise<LoadedRoom[]> {
     return [...this.rooms.values()].map(({ room, events }) => structuredClone({ room, events }));
@@ -84,6 +93,8 @@ export class MemoryStore implements RoomStore {
     entry.room = structuredClone(room);
     if (appended) {
       entry.events.splice(appended.fromSeq, entry.events.length, ...structuredClone(appended.events));
+      // Een nieuw spel (of terug naar de lobby): het oude actielog hoort er niet meer bij.
+      if (appended.fromSeq === 0 && !appended.action) entry.actions = [];
       if (appended.action) entry.actions.push(structuredClone(appended.action));
     }
     this.rooms.set(room.code, entry);
@@ -93,9 +104,8 @@ export class MemoryStore implements RoomStore {
     this.rooms.delete(code);
   }
 
-  /** Alleen voor tests: het actielog van een kamer. */
-  actions(code: string) {
-    return this.rooms.get(code)?.actions ?? [];
+  async actions(code: string): Promise<StoredAction[]> {
+    return structuredClone(this.rooms.get(code)?.actions ?? []);
   }
 
   async flush() {}
@@ -206,6 +216,8 @@ export class PostgresStore implements RoomStore {
       );
       if (!extra) return;
       if (extra.fromSeq === 0) await client.query('DELETE FROM room_events WHERE code = $1', [code]);
+      // Een nieuw spel (of terug naar de lobby): het oude actielog hoort er niet meer bij.
+      if (extra.fromSeq === 0 && !extra.action) await client.query('DELETE FROM room_actions WHERE code = $1', [code]);
       if (extra.events.length > 0) {
         const values: string[] = [];
         const params: unknown[] = [code];
@@ -231,9 +243,9 @@ export class PostgresStore implements RoomStore {
     this.enqueue((client) => client.query('DELETE FROM rooms WHERE code = $1', [code]).then(() => undefined));
   }
 
-  async actions(code: string) {
+  async actions(code: string): Promise<StoredAction[]> {
     const { rows } = await this.pool.query('SELECT seq, player, action FROM room_actions WHERE code = $1 ORDER BY seq', [code]);
-    return rows as { seq: number; player: number; action: Action }[];
+    return rows as StoredAction[];
   }
 
   flush(): Promise<void> {

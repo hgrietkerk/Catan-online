@@ -1,7 +1,7 @@
 import { applyAction, chooseBotAction, createRandom, type GameState } from '@catan-online/engine';
 import type { ClientMessage, ServerMessage } from '@catan-online/protocol';
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { RoomManager, waitingFor, type Connection } from '../src/rooms.js';
 import { MemoryStore, PostgresStore, type StoredRoom } from '../src/store.js';
 
@@ -91,6 +91,11 @@ describe.skipIf(!DATABASE_URL)('PostgresStore (echte database)', () => {
     expect(loaded.events.map((e) => e.type)).toEqual(['settlementPlaced', 'roadPlaced', 'diceRolled']);
     expect((await store.actions('BBBBB')).map((a) => a.action.type)).toEqual(['placeSettlement', 'rollDice']);
 
+    // Een nieuw spel in dezelfde kamer ("nog een potje"): het oude actielog verdwijnt.
+    store.save(room('BBBBB', { status: 'playing', updatedAt: Date.now() }), { fromSeq: 0, events: [] });
+    await store.flush();
+    expect(await store.actions('BBBBB')).toEqual([]);
+
     store.remove('BBBBB');
     await store.flush();
     expect((await store.load()).some((l) => l.room.code === 'BBBBB')).toBe(false);
@@ -155,5 +160,12 @@ describe.skipIf(!DATABASE_URL)('PostgresStore (echte database)', () => {
     }
     expect(replay).toEqual(final.game);
     expect(loaded.events).toEqual(final.events);
+
+    // De terugblik na afloop komt (ook na de herstart) uit het actielog in de database.
+    restarted.handle(human, { type: 'review' });
+    await vi.waitFor(() => expect(human.messages.some((m) => m.type === 'review')).toBe(true));
+    const answer = human.messages.filter((m): m is Extract<ServerMessage, { type: 'review' }> => m.type === 'review').at(-1)!;
+    expect(answer.review?.player).toBe(me);
+    expect(answer.luck).toHaveLength(3);
   });
 });

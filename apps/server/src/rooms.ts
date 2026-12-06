@@ -7,9 +7,11 @@ import {
   createRandom,
   eventsFor,
   legalActions,
+  reviewGame,
   viewFor,
   type Action,
   type GameEvent,
+  type GameReview,
   type GameState,
   type PlayerId,
   type TradeOffer,
@@ -127,6 +129,9 @@ export class Room {
   botChatBusy = false;
   /** Wanneer de bots in dit uur iets zeiden (limiet per kamer). */
   botChatTimes: number[] = [];
+
+  /** Terugblik op het afgelopen spel (één keer uitgerekend, voor alle spelers). */
+  review: { game: GameState; result: Promise<GameReview | null> } | null = null;
 
   constructor(
     readonly code: string,
@@ -403,6 +408,8 @@ export class RoomManager {
         return this.setPin(conn, msg.pin);
       case 'resetPin':
         return this.resetPin(conn, msg.player);
+      case 'review':
+        return void this.sendReview(conn);
     }
   }
 
@@ -767,6 +774,7 @@ export class RoomManager {
       ...(isAsyncGame(room.settings) ? { buildPhase: false } : {}),
     });
     room.initialGame = structuredClone(room.game);
+    room.review = null;
     room.status = 'playing';
     room.events = [];
     room.lastChange = now;
@@ -849,6 +857,41 @@ export class RoomManager {
     this.notifyWaiting(room);
     this.persist(room, { fromSeq, events: result.events, action: { seq: room.game.version, player: member.id, action } });
     return true;
+  }
+
+  /**
+   * Na afloop: de terugblik van de ultra-bot voor deze speler. De server speelt het spel na vanaf de
+   * beginstand met het actielog uit de opslag; dat gebeurt één keer per spel.
+   */
+  private async sendReview(conn: Connection) {
+    const session = this.sessions.get(conn);
+    const member = session?.member;
+    if (!session || !member) return this.error(conn, 'SPECTATOR', 'Alleen spelers krijgen een terugblik.');
+    const { room } = session;
+    const game = room.game;
+    if (room.status !== 'finished' || !game || game.phase !== 'gameOver') {
+      return this.error(conn, 'GAME_NOT_STARTED', 'De terugblik komt als het spel afgelopen is.');
+    }
+    if (room.review?.game !== game) room.review = { game, result: this.computeReview(room, game) };
+    const review = await room.review.result;
+    if (this.sessions.get(conn)?.room !== room) return;
+    conn.send({ type: 'review', review: review?.players[member.id] ?? null, luck: review?.players.map((p) => p.luck) ?? [] });
+  }
+
+  private async computeReview(room: Room, game: GameState): Promise<GameReview | null> {
+    const initial = room.initialGame;
+    if (!initial) return null;
+    try {
+      await this.opts.store.flush();
+      const log = (await this.opts.store.actions(room.code)).filter((a) => a.seq > initial.version && a.seq <= game.version);
+      // Alleen een volledig logboek (oudere spellen of een gat in de opslag: geen terugblik).
+      if (log.length !== game.version - initial.version || log.some((a, i) => a.seq !== initial.version + i + 1)) return null;
+      const names = room.members.slice().sort((a, b) => a.id - b.id).map((m) => m.name);
+      return reviewGame(initial, log, names);
+    } catch (err) {
+      this.opts.log(`kamer ${room.code}: terugblik mislukt (${err instanceof Error ? err.message : String(err)})`);
+      return null;
+    }
   }
 
   private botStep(room: Room, now: number): boolean {
@@ -1250,6 +1293,7 @@ export class RoomManager {
     room.status = 'lobby';
     room.game = null;
     room.initialGame = null;
+    room.review = null;
     room.events = [];
     room.clock = null;
     room.paused = false;

@@ -1,4 +1,4 @@
-import { applyAction, createGame, type Action, type GameEvent, type GameState, type PlayerId } from '@catan-online/engine';
+import { applyAction, createGame, type Action, type GameEvent, type GameState, type LoggedAction, type PlayerId } from '@catan-online/engine';
 import { useCallback, useEffect, useState } from 'react';
 
 export interface LogEntry {
@@ -14,6 +14,9 @@ export interface HotseatGame {
   events: GameEvent[];
   /** Trainingsmodus: de ultra-bot geeft wie aan zet is advies. */
   training?: boolean;
+  /** Beginstand en alle zetten: om het spel na afloop na te spelen (terugblik). Ontbreekt in oudere opgeslagen spellen. */
+  initial?: GameState;
+  log?: LoggedAction[];
 }
 
 const STORAGE_KEY = 'eiland.hotseat.v1';
@@ -29,6 +32,7 @@ export function loadSavedGame(): HotseatGame | null {
       state: saved.state,
       events: Array.isArray(saved.events) ? saved.events : [],
       ...(saved.training === true ? { training: true } : {}),
+      ...(saved.initial?.players && Array.isArray(saved.log) ? { initial: saved.initial, log: saved.log } : {}),
     };
   } catch {
     return null;
@@ -60,11 +64,14 @@ export interface HouseRules {
 
 export function newHotseatGame(names: string[], seed: string = randomSeed(), rules: HouseRules = {}): HotseatGame {
   const { training, ...config } = rules;
+  const state = createGame({ playerCount: names.length, seed, ...config });
   return {
     names,
-    state: createGame({ playerCount: names.length, seed, ...config }),
+    state,
     events: [],
     ...(training ? { training: true } : {}),
+    initial: state,
+    log: [],
   };
 }
 
@@ -82,7 +89,12 @@ export function useHotseatGame(initial: HotseatGame) {
         return false;
       }
       setError(null);
-      setGame({ ...game, state: result.state, events: [...game.events, ...result.events] });
+      setGame({
+        ...game,
+        state: result.state,
+        events: [...game.events, ...result.events],
+        ...(game.log ? { log: [...game.log, { player, action }] } : {}),
+      });
       return true;
     },
     [game],

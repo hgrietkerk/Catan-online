@@ -274,7 +274,7 @@ describe('opslag en herstel', () => {
 
     // "Herstart": nieuwe manager met dezelfde opslag.
     const second = new RoomManager({ now: () => time.now, store, botDelayMs: 0 });
-    return store.load().then((loaded) => {
+    return store.load().then(async (loaded) => {
       expect(second.restore(loaded)).toBe(1);
       const room = second.rooms.get(first.code)!;
       expect(room.game).toEqual(before);
@@ -289,7 +289,7 @@ describe('opslag en herstel', () => {
       expect(conn.last('game')!.view.vertices.filter(Boolean)).toHaveLength(1);
 
       // Het actielog bevat de actie, zodat het spel opnieuw af te spelen is.
-      expect(store.actions(first.code)).toEqual([{ seq: 1, player: g.currentPlayer, action }]);
+      expect(await store.actions(first.code)).toEqual([{ seq: 1, player: g.currentPlayer, action }]);
     });
   });
 

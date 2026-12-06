@@ -1,5 +1,6 @@
-import { adviseAction, legalActions, viewFor, type PlayerId } from '@catan-online/engine';
+import { adviseAction, legalActions, reviewGame, viewFor, type PlayerId } from '@catan-online/engine';
 import { useMemo, useState } from 'react';
+import type { ReviewState } from '../game/review';
 import { useHotseatGame, type HotseatGame } from '../game/useHotseatGame';
 import type { Responder } from './ActionPanel';
 import { GameTable } from './GameTable';
@@ -45,6 +46,14 @@ export function HotseatScreen({ initial, onExit }: Props) {
     () => (game.training && !hidden && state.phase !== 'gameOver' ? adviseAction(state, actor, names) : null),
     [game.training, hidden, state, actor, names],
   );
+
+  // Na afloop: de terugblik voor iedereen aan tafel, pas uitgerekend als iemand erom vraagt.
+  const [reviewWanted, setReviewWanted] = useState(false);
+  const review = useMemo<ReviewState | null>(() => {
+    if (!reviewWanted) return null;
+    const result = game.initial && game.log ? reviewGame(game.initial, game.log, names) : null;
+    return result ? { status: 'ready', players: result.players, luck: result.players.map((p) => p.luck) } : { status: 'unavailable' };
+  }, [reviewWanted, game.initial, game.log, names]);
 
   return (
     <GameTable
@@ -93,6 +102,7 @@ export function HotseatScreen({ initial, onExit }: Props) {
           </section>
         )
       }
+      review={state.phase === 'gameOver' && game.log ? { state: review, request: () => setReviewWanted(true) } : undefined}
       gameOverActions={
         <div className="rematch">
           <div className="button-row">

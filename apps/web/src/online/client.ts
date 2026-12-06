@@ -13,6 +13,7 @@ import {
   type TurnTimer,
 } from '@catan-online/protocol';
 import type { PlayerId } from '@catan-online/engine';
+import type { ReviewState } from '../game/review';
 import { forgetSession, saveSession } from './session';
 
 /** Hoe deze client de kamer binnenkomt. */
@@ -65,6 +66,8 @@ export interface OnlineSnapshot {
   pinSaved: number;
   /** Host: de nieuwe pincode die je net voor een andere speler maakte (om door te geven). */
   issuedPin: { player: PlayerId; pin: string } | null;
+  /** Na afloop: de terugblik van de ultra-bot op jouw spel (`null` = nog niet opgevraagd). */
+  review: ReviewState | null;
 }
 
 const INITIAL: OnlineSnapshot = {
@@ -87,6 +90,7 @@ const INITIAL: OnlineSnapshot = {
   token: null,
   pinSaved: 0,
   issuedPin: null,
+  review: null,
 };
 
 export function socketUrl(): string {
@@ -169,6 +173,13 @@ export class OnlineClient {
 
   rematch(ready: boolean) {
     this.send({ type: 'rematch', ready });
+  }
+
+  /** Na afloop: de terugblik van de ultra-bot opvragen (één keer; daarna staat hij klaar). */
+  requestReview() {
+    if (this.snapshot.review?.status === 'ready') return;
+    this.update({ review: { status: 'loading' } });
+    this.send({ type: 'review' });
   }
 
   /** Spraak/video: meedoen of ophangen, en de stand van microfoon en camera doorgeven. */
@@ -291,7 +302,13 @@ export class OnlineClient {
         this.update({ issuedPin: { player: msg.player, pin: msg.pin } });
         return;
       case 'room':
-        this.update({ room: msg.room });
+        // Een nieuw spel (of terug naar de wachtkamer): de oude terugblik hoort er niet meer bij.
+        this.update({ room: msg.room, ...(msg.room.status !== 'finished' && this.snapshot.review ? { review: null } : {}) });
+        return;
+      case 'review':
+        this.update({
+          review: msg.review ? { status: 'ready', players: [msg.review], luck: msg.luck } : { status: 'unavailable' },
+        });
         return;
       case 'game': {
         const timer: LocalTimer | null = msg.timer
@@ -332,6 +349,8 @@ export class OnlineClient {
         } else if (msg.code === 'SESSION_REPLACED') {
           this.update({ fatal: msg.message, replaced: true });
           this.dispose();
+        } else if (this.snapshot.review?.status === 'loading' && (msg.code === 'GAME_NOT_STARTED' || msg.code === 'SPECTATOR')) {
+          this.update({ review: { status: 'unavailable' } });
         } else {
           this.update({ notice: msg.message });
         }
