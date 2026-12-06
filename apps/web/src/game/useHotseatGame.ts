@@ -54,7 +54,6 @@ export function randomSeed(): string {
 export interface HouseRules {
   victoryPointsToWin?: number;
   discardLimit?: number;
-  friendlyRobber?: boolean;
   /** Geen spelregel: de ultra-bot geeft advies (trainingsmodus). */
   training?: boolean;
 }

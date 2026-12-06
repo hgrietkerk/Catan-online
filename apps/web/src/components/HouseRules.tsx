@@ -4,10 +4,9 @@ import { DISCARD_LIMIT_OPTIONS, VICTORY_POINT_OPTIONS } from '@catan-online/prot
 export interface HouseRulesValue {
   victoryPoints: number;
   discardLimit: number;
-  friendlyRobber: boolean;
 }
 
-export const DEFAULT_RULES: HouseRulesValue = { victoryPoints: 10, discardLimit: 7, friendlyRobber: false };
+export const DEFAULT_RULES: HouseRulesValue = { victoryPoints: 10, discardLimit: 7 };
 
 /** Invoervelden voor de huisregels (lobby en hot seat). Zonder `onChange`: alleen tonen. */
 export function HouseRules({ value, onChange }: { value: HouseRulesValue; onChange?: (next: Partial<HouseRulesValue>) => void }) {
@@ -16,7 +15,6 @@ export function HouseRules({ value, onChange }: { value: HouseRulesValue; onChan
       <ul className="rules-list">
         <li>Spel tot {value.victoryPoints} punten</li>
         <li>Afleggen bij een 7 vanaf {value.discardLimit + 1} kaarten</li>
-        <li>Vriendelijke rover: {value.friendlyRobber ? 'aan' : 'uit'}</li>
       </ul>
     );
   }
@@ -42,11 +40,6 @@ export function HouseRules({ value, onChange }: { value: HouseRulesValue; onChan
           ))}
         </select>
       </label>
-      <label className="checkbox">
-        <input type="checkbox" checked={value.friendlyRobber} onChange={(e) => onChange({ friendlyRobber: e.target.checked })} />
-        Vriendelijke rover
-        <span className="muted small"> — niet naast spelers met minder dan 3 punten</span>
-      </label>
     </div>
   );
 }
@@ -56,6 +49,5 @@ export function describeRules(config: GameConfig): string | null {
   const parts: string[] = [];
   if (config.victoryPointsToWin !== 10) parts.push(`tot ${config.victoryPointsToWin} punten`);
   if (config.discardLimit !== 7) parts.push(`afleggen vanaf ${config.discardLimit + 1} kaarten`);
-  if (config.friendlyRobber) parts.push('vriendelijke rover');
   return parts.length ? parts.join(' · ') : null;
 }

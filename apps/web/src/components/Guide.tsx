@@ -26,7 +26,6 @@ export interface GuideContext {
   turnSeconds?: number | null;
   victoryPoints?: number;
   discardLimit?: number;
-  friendlyRobber?: boolean;
 }
 
 /** "🌲 1 hout + 🧱 1 baksteen" — direct uit de bouwkosten van de engine. */
@@ -241,7 +240,6 @@ function Rules({ context }: { context: GuideContext }) {
           Wie gooide, zet de <strong>rover</strong> (de struikrover met de steek en de staf) op een ander land en steelt een willekeurige kaart van iemand met een dorp of
           stad aan dat land. Zolang de rover er staat, levert dat land niets op.
         </li>
-        {context.friendlyRobber && <li>Vriendelijke rover: de rover mag niet bij iemand met minder dan 3 punten.</li>}
       </ul>
 
       <h3>Ontwikkelingskaarten</h3>
@@ -289,7 +287,7 @@ function Rules({ context }: { context: GuideContext }) {
 
       <p className="muted small">
         De host kiest in de wachtkamer de tijd per beurt en het aantal punten, en onder Meer instellingen de grens voor
-        afleggen, de vriendelijke rover en training.
+        afleggen en training.
       </p>
     </>
   );

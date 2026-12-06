@@ -11,7 +11,7 @@ const room = (code: string, extra: Partial<StoredRoom> = {}): StoredRoom => ({
   code,
   status: 'lobby',
   hostToken: 'host-token',
-  settings: { turnSeconds: 90, playerCount: null, victoryPoints: 10, discardLimit: 7, friendlyRobber: false, botLevel: 'normal', botSpeed: 'normal', chatFilter: true, training: false },
+  settings: { turnSeconds: 90, playerCount: null, victoryPoints: 10, discardLimit: 7, botLevel: 'normal', botSpeed: 'normal', chatFilter: true, training: false },
   members: [{ token: 'host-token', name: 'Anna', id: 0, bot: false, away: false }],
   chat: [{ from: 'Anna', player: 0, text: 'hoi', at: 1 }],
   game: null,
@@ -86,7 +86,7 @@ describe.skipIf(!DATABASE_URL)('PostgresStore (echte database)', () => {
     await store.flush();
 
     const loaded = (await store.load()).find((l) => l.room.code === 'BBBBB')!;
-    expect(loaded.room).toMatchObject({ status: 'playing', settings: { turnSeconds: 90, friendlyRobber: false }, hostToken: 'host-token' });
+    expect(loaded.room).toMatchObject({ status: 'playing', settings: { turnSeconds: 90, discardLimit: 7 }, hostToken: 'host-token' });
     expect(loaded.room.chat).toEqual([{ from: 'Anna', player: 0, text: 'hoi', at: 1 }]);
     expect(loaded.events.map((e) => e.type)).toEqual(['settlementPlaced', 'roadPlaced', 'diceRolled']);
     expect((await store.actions('BBBBB')).map((a) => a.action.type)).toEqual(['placeSettlement', 'rollDice']);

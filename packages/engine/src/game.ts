@@ -85,7 +85,6 @@ export interface CreateGameOptions {
   seed: number | string;
   victoryPointsToWin?: number;
   discardLimit?: number;
-  friendlyRobber?: boolean;
   /** Vast bord in plaats van een gegenereerd bord (bijv. voor tests of scenario's). */
   board?: BoardLayout;
   /** Bouwronde na elke beurt; standaard aan bij 5–6 spelers. */
@@ -104,7 +103,6 @@ export function createGame(options: CreateGameOptions): GameState {
     playerCount,
     victoryPointsToWin: options.victoryPointsToWin ?? 10,
     discardLimit: options.discardLimit ?? 7,
-    friendlyRobber: options.friendlyRobber ?? false,
     buildPhase: options.buildPhase ?? large,
     cardsPerResource,
   };
@@ -344,12 +342,7 @@ const HANDLERS: Handlers = {
     requireTurn(s, p);
     requirePhase(s, 'moveRobber');
     check(isHexId(s, hex), 'INVALID_ROBBER_MOVE', 'Onbekende tegel.');
-    check(hex !== s.robber, 'INVALID_ROBBER_MOVE', 'De rover moet naar een andere tegel.');
-    check(
-      canMoveRobberTo(s, hex, p),
-      'INVALID_ROBBER_MOVE',
-      'Vriendelijke rover: niet naast spelers met minder dan 3 punten.',
-    );
+    check(canMoveRobberTo(s, hex), 'INVALID_ROBBER_MOVE', 'De rover moet naar een andere tegel.');
     s.robber = hex;
     events.push({ type: 'robberMoved', player: p, hex });
 

@@ -179,7 +179,6 @@ export interface RoomSettings {
   /** Huisregels */
   victoryPoints: number;
   discardLimit: number;
-  friendlyRobber: boolean;
   /** Speelsterkte van de bots in deze kamer. */
   botLevel: BotLevelSetting;
   /** Hoe snel de bots spelen. */
@@ -195,7 +194,6 @@ export const DEFAULT_SETTINGS: RoomSettings = {
   playerCount: null,
   victoryPoints: 10,
   discardLimit: 7,
-  friendlyRobber: false,
   botLevel: 'normal',
   botSpeed: 'normal',
   chatFilter: true,
@@ -227,10 +225,6 @@ export function cleanSettings(value: unknown): Partial<RoomSettings> | null {
       case 'discardLimit':
         if (!DISCARD_LIMIT_OPTIONS.includes(v as number)) return null;
         result.discardLimit = v as number;
-        break;
-      case 'friendlyRobber':
-        if (typeof v !== 'boolean') return null;
-        result.friendlyRobber = v;
         break;
       case 'botSpeed':
         if (!BOT_SPEED_OPTIONS.includes(v as BotSpeedSetting)) return null;

@@ -132,28 +132,9 @@ export function setupResourcesFor(s: GameState, v: VertexId): ResourceCount {
 // Rover
 // ---------------------------------------------------------------------------
 
-/** Onder deze grens (zichtbare punten) is een speler beschermd bij de vriendelijke rover. */
-export const FRIENDLY_ROBBER_POINTS = 3;
-
-/**
- * Mag speler `p` de rover naar `hex` zetten? Altijd een andere tegel dan nu.
- * Met de huisregel "vriendelijke rover" niet naast een tegenstander met
- * minder dan 3 zichtbare punten; de woestijn mag altijd, en als er geen
- * enkele toegestane tegel is, mag alles.
- */
-export function canMoveRobberTo(s: GameState, hex: HexId, p: PlayerId): boolean {
-  if (hex === s.robber) return false;
-  if (!s.config.friendlyRobber) return true;
-  const allowed = (h: HexId) => h !== s.robber && (s.board.hexes[h]!.terrain === 'desert' || !protectsSomeone(s, h, p));
-  if (allowed(hex)) return true;
-  return !s.board.hexes.some((_, h) => allowed(h));
-}
-
-function protectsSomeone(s: GameState, hex: HexId, p: PlayerId): boolean {
-  return getGraph(s).hexes[hex]!.vertices.some((v) => {
-    const b = s.vertices[v];
-    return b !== null && b.owner !== p && publicPoints(s, b.owner) < FRIENDLY_ROBBER_POINTS;
-  });
+/** Mag de rover naar `hex`? Naar elke andere tegel dan waar hij nu staat. */
+export function canMoveRobberTo(s: GameState, hex: HexId): boolean {
+  return hex !== s.robber;
 }
 
 /** Tegenstanders met een gebouw aan `hex` die minstens één kaart hebben. */
