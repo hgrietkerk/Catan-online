@@ -119,7 +119,16 @@ export class OnlineClient {
       this.token = intent.token;
       this.code = intent.code;
     }
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.onVisibility);
     this.connect();
+  }
+
+  /** Of Eiland in beeld is: zo niet, dan stuurt de server toch een seintje als je iets moet doen. */
+  private readonly onVisibility = () => this.sendPresence();
+
+  private sendPresence() {
+    if (typeof document === 'undefined') return;
+    this.send({ type: 'presence', visible: document.visibilityState !== 'hidden' }, true);
   }
 
   get state(): OnlineSnapshot {
@@ -217,6 +226,7 @@ export class OnlineClient {
 
   dispose() {
     this.disposed = true;
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.onVisibility);
     clearTimeout(this.retryTimer);
     this.ws?.close();
   }
@@ -268,6 +278,8 @@ export class OnlineClient {
           pushKey: msg.pushKey ?? null,
           botChat: msg.botChat === true,
         });
+        // De server neemt aan dat je kijkt; (her)verbonden op de achtergrond: zeg dat het niet zo is.
+        if (msg.token && typeof document !== 'undefined' && document.visibilityState === 'hidden') this.sendPresence();
         return;
       case 'signal':
         this.signalHandler?.(msg.from, msg.data);

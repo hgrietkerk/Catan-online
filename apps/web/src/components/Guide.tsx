@@ -436,7 +436,9 @@ function Async({ context }: { context: GuideContext }) {
       <h3>Waar let je op?</h3>
       <ol className="guide-tips">
         <li>
-          <strong>Zet seintjes aan.</strong> Dan krijg je een melding als je aan de beurt bent, ook als Eiland dicht is. Op een
+          <strong>Zet seintjes aan.</strong> Dan krijg je een melding zodra jij iets moet doen: je beurt, afleggen bij een 7, de
+          rover na het afleggen, een ruilvoorstel aan jou en de reacties op het jouwe. Ook als Eiland dicht is of niet in beeld
+          (andere tab, telefoon op slot). Op een
           iPhone of iPad zet je Eiland eerst op je beginscherm (Deel → Zet op beginscherm) en open je het via dat icoon. Zonder
           seintjes hoor je alleen iets als iemand je via WhatsApp port.
         </li>

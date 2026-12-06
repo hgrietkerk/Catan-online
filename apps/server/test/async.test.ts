@@ -1,4 +1,4 @@
-import { chooseBotAction, createRandom, legalActions, mustDiscard, type TradeOffer } from '@catan-online/engine';
+import { chooseBotAction, createRandom, legalActions, mustDiscard, rollDie, seedRng, type TradeOffer } from '@catan-online/engine';
 import type { ClientMessage, PushPayload, PushSubscriptionData, ServerMessage } from '@catan-online/protocol';
 import { describe, expect, it } from 'vitest';
 import { formatDuration, RoomManager, tradeReplies, waitingFor, type Connection, type PushResult } from '../src/rooms.js';
@@ -311,6 +311,128 @@ describe('seintjes (pushmeldingen)', () => {
     send(back, { type: 'resume', code: room().code, token });
     expect(back.last('error')).toBeUndefined();
     act(first, { type: 'respondTrade', offerId, accept: false });
+    expect(sent).toEqual([]);
+  });
+
+  it('bij elke zet die je moet doen een seintje: opbouw, dobbelen, afleggen bij een 7, de rover, een ruilvoorstel en de reacties', () => {
+    const { conns, send, room, connFor, nameOf, sent } = setup({ humans: 3 });
+    for (const c of conns) send(c, { type: 'push', subscription: sub(nameOf(c)) });
+    send(conns[0]!, { type: 'start' });
+    // Iedereen heeft Eiland open, maar niet in beeld (andere tab, telefoon op slot): dat telt als weg.
+    const hide = (p: number, hidden = true) => send(connFor(p), { type: 'presence', visible: !hidden });
+    for (const p of [0, 1, 2]) hide(p);
+    const random = createRandom(9);
+    // Wie een zet doet, kijkt op dat moment wel.
+    const act = (p: number, action = chooseBotAction(room().game!, p, random)!) => {
+      hide(p, false);
+      send(connFor(p), { type: 'action', seq: room().game!.version, action });
+      hide(p);
+    };
+    const name = (p: number) => room().members.find((m) => m.id === p)!.name;
+    const to = (p: number) => sent.filter((x) => x.to === name(p)).map((x) => x.payload.body);
+    const latest = (p: number) => to(p).at(-1) ?? '';
+
+    // Opbouw: wie daarna mag plaatsen, krijgt het te horen.
+    const setupTurns: number[] = [];
+    while (room().game!.phase.startsWith('setup')) {
+      const p = room().game!.currentPlayer;
+      if (setupTurns.at(-1) !== p) setupTurns.push(p);
+      act(p);
+    }
+    for (const p of [0, 1, 2]) expect(to(p).filter((b) => b.startsWith('Jij mag je dorp en weg plaatsen.')).length).toBeGreaterThan(0);
+
+    // De eerste speler plaatst als laatste en gooit meteen daarna: dat ziet hij zelf, geen seintje.
+    const me = room().game!.currentPlayer;
+    expect(setupTurns.at(-1)).toBe(me);
+    expect(to(me).some((b) => b.includes('gooi de dobbelstenen'))).toBe(false);
+
+    // Een 7, en twee anderen met te veel kaarten.
+    const [a, b] = [0, 1, 2].filter((p) => p !== me) as [number, number];
+    for (const p of [a, b]) room().game!.players[p]!.hand = { wood: 9, brick: 0, wool: 0, grain: 0, ore: 0 };
+    for (let i = 0; ; i++) {
+      const rng = seedRng(`zeven-${i}`);
+      const probe = structuredClone(rng);
+      if (rollDie(probe) + rollDie(probe) === 7) {
+        room().game!.rng = rng;
+        break;
+      }
+    }
+    act(me, { type: 'rollDice' });
+    expect(room().game!.phase).toBe('discard');
+    expect(latest(a)).toMatch(/^Er is een 7 gegooid: leg 4 kaarten af\. Je hebt nog /);
+    expect(latest(b)).toMatch(/^Er is een 7 gegooid: leg 4 kaarten af\. /);
+
+    // Als iedereen heeft afgelegd: jij weer, met de rover.
+    act(a);
+    expect(latest(me)).not.toContain('rover');
+    act(b);
+    expect(room().game!.phase).toBe('moveRobber');
+    expect(latest(me)).toMatch(/^Jij mag de rover verzetten\. Je hebt nog /);
+    while (room().game!.phase !== 'main') act(me);
+
+    // Een ruilvoorstel aan de anderen, en de reacties terug.
+    room().game!.players[me]!.hand.ore += 1;
+    for (const p of [a, b]) room().game!.players[p]!.hand.grain += 1;
+    act(me, { type: 'offerTrade', give: { ore: 1 }, receive: { grain: 1 } });
+    for (const p of [a, b]) expect(latest(p)).toBe(`${name(me)} doet je een ruilvoorstel. Je hebt nog 24 uur.`);
+    act(a, { type: 'respondTrade', offerId: room().game!.tradeOffer!.id, accept: true });
+    expect(latest(me)).toMatch(new RegExp(`^Je ruilvoorstel: ${name(a)} wil ruilen\\. Ruil je met ${name(a)}\\? Nog 1 antwoord open\\.`));
+    act(me, { type: 'cancelTrade' });
+
+    // Beurt voorbij: de volgende moet dobbelen.
+    act(me, { type: 'endTurn' });
+    const next = room().game!.currentPlayer;
+    expect(latest(next)).toMatch(/^Jij bent aan de beurt: gooi de dobbelstenen\./);
+  });
+
+  it('wie Eiland in beeld heeft, krijgt geen seintje; dat telt als gezien, ook als hij daarna weggaat', () => {
+    const { manager, conns, send, room, connFor, nameOf, sent } = setup();
+    for (const c of conns) send(c, { type: 'push', subscription: sub(nameOf(c)) });
+    send(conns[0]!, { type: 'start' });
+    const first = room().game!.currentPlayer;
+    const second = 1 - first;
+    const play = () => send(connFor(first), { type: 'action', seq: 1, action: legalActions(room().game!, first)[0]! });
+    play();
+    play(); // de ander is aan de beurt en kijkt
+    expect(sent).toEqual([]);
+    // Hij legt zijn telefoon weg en sluit Eiland: geen seintje meer voor deze beurt.
+    send(connFor(second), { type: 'presence', visible: false });
+    manager.disconnect(connFor(second));
+    manager.tick();
+    expect(sent).toEqual([]);
+  });
+
+  it('tijd om: de bot maakt je beurt af zonder dat jij nog "aan zet" krijgt; de volgende wel', () => {
+    const { manager, conns, send, room, connFor, nameOf, sent, time } = setup();
+    for (const c of conns) send(c, { type: 'push', subscription: sub(nameOf(c)) });
+    send(conns[0]!, { type: 'start' });
+    const first = room().game!.currentPlayer;
+    const second = 1 - first;
+    // De eerste ziet zijn beurt, maar gaat weg zonder te spelen; de ander is ook weg.
+    for (const p of [first, second]) manager.disconnect(connFor(p));
+    time.now += DAY * 1000 + 1;
+    manager.tick();
+    expect(room().game!.currentPlayer).toBe(second);
+    const name = (p: number) => room().members.find((m) => m.id === p)!.name;
+    expect(sent.filter((x) => x.to === name(first))).toEqual([]);
+    expect(sent.filter((x) => x.to === name(second)).map((x) => x.payload.body)).toEqual([expect.stringMatching(/^Jij mag je dorp en weg plaatsen\./)]);
+  });
+
+  it('een ruilvoorstel van een bot geeft geen seintje (hij trekt het na een paar seconden in)', () => {
+    const { manager, conns, send, room, connFor, nameOf, sent } = setup({ humans: 1 });
+    send(conns[0]!, { type: 'addBot' });
+    send(conns[0]!, { type: 'push', subscription: sub(nameOf(conns[0]!)) });
+    send(conns[0]!, { type: 'start' });
+    const me = conns[0]!.last('room')!.room.you!;
+    const bot = 1 - me;
+    send(connFor(me), { type: 'presence', visible: false });
+    sent.length = 0;
+    const g = room().game!;
+    g.phase = 'main';
+    g.currentPlayer = bot;
+    const none = { wood: 0, brick: 0, wool: 0, grain: 0, ore: 0 };
+    g.tradeOffer = { id: 1, from: bot, give: { ...none, wood: 1 }, receive: { ...none, ore: 1 }, responses: bot === 0 ? [null, 'pending'] : ['pending', null] };
+    (manager as unknown as { notifyWaiting(room: unknown): void }).notifyWaiting(room());
     expect(sent).toEqual([]);
   });
 
