@@ -261,7 +261,6 @@ function HotseatStart({ onHotseat }: Props) {
         onHotseat(chosen, seed.trim() || undefined, {
           victoryPointsToWin: rules.victoryPoints,
           discardLimit: rules.discardLimit,
-          friendlyRobber: rules.friendlyRobber,
           training,
         });
       }}

@@ -433,7 +433,6 @@ export function GameTable(props: GameTableProps) {
               turnSeconds: props.online ? (props.turnSeconds ?? null) : undefined,
               victoryPoints: view.config.victoryPointsToWin,
               discardLimit: view.config.discardLimit,
-              friendlyRobber: view.config.friendlyRobber,
             }}
           >
             <span aria-hidden>?</span>

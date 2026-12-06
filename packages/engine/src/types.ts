@@ -120,11 +120,6 @@ export interface GameConfig {
   victoryPointsToWin: number;
   /** Wie bij een 7 méér dan dit aantal kaarten heeft, legt de helft af. */
   discardLimit: number;
-  /**
-   * Huisregel "vriendelijke rover": de rover mag niet naast een tegenstander
-   * met minder dan 3 zichtbare punten (de woestijn mag altijd).
-   */
-  friendlyRobber?: boolean;
   /** Bouwronde na elke beurt (standaard aan bij 5–6 spelers). */
   buildPhase?: boolean;
   /** Kaarten per grondstof in de bank (19; 24 bij 5–6 spelers). */

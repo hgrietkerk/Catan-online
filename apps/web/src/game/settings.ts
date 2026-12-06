@@ -25,7 +25,6 @@ export function settingPills(settings: RoomSettings): string[] {
   ];
   if (isAsyncGame(settings)) pills.splice(2, 0, 'Op je gemak');
   if (settings.discardLimit !== DEFAULT_SETTINGS.discardLimit) pills.push(`Afleggen vanaf ${settings.discardLimit + 1} kaarten`);
-  if (settings.friendlyRobber) pills.push('Vriendelijke rover');
   if (settings.training) pills.push('Training: advies van de ultra-bot');
   return pills;
 }

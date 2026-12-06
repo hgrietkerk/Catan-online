@@ -103,7 +103,7 @@ toevalsbron per stand, zodat het advies niet verspringt.
 - Bankhandel 4:1, havens 3:1 en 2:1; spelershandel met aanbod → reacties → bevestiging (twee-fasen, voorkomt dubbele acceptatie). Een ontvanger kan ook een **tegenbod** doen (`counterTrade`: wat hij/zij geeft en wil); de aanbieder bevestigt dat met `confirmTrade` op dezelfde manier. Moeilijke bots beoordelen tegenbiedingen op hun eigen aanbod.
 - Winst zodra de actieve speler in de eigen beurt het puntendoel haalt (ook bij het begin van de beurt).
 
-**Huisregels** (via `createGame`): `victoryPointsToWin`, `discardLimit` en `friendlyRobber` (de rover mag niet naast een tegenstander met minder dan 3 zichtbare punten; de woestijn mag altijd).
+**Huisregels** (via `createGame`): `victoryPointsToWin` en `discardLimit`. De rover mag naar elke andere tegel.
 
 **Vereenvoudigingen:** er staat maximaal één ruilaanbod tegelijk open (een nieuw aanbod vervangt het oude), en alleen de actieve speler doet aanbiedingen; de anderen kunnen daarop een tegenbod doen. Handel en bouwen mogen door elkaar (zoals in de officiële regels).
 

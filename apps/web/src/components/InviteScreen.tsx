@@ -192,7 +192,6 @@ export function InviteScreen({ code, player = null, onJoin, onResume, onHome, in
                   turnSeconds: preview.settings.turnSeconds,
                   victoryPoints: preview.settings.victoryPoints,
                   discardLimit: preview.settings.discardLimit,
-                  friendlyRobber: preview.settings.friendlyRobber,
                 }
               : undefined
           }

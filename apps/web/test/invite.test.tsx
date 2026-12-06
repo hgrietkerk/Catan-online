@@ -21,13 +21,12 @@ describe('welkomstscherm van een uitnodiging', () => {
       'Tot 10 punten',
       'Chat zonder filter (18+)',
     ]);
-    expect(settingPills(preview({ turnSeconds: 120, victoryPoints: 12, discardLimit: 9, friendlyRobber: true }).settings)).toEqual([
+    expect(settingPills(preview({ turnSeconds: 120, victoryPoints: 12, discardLimit: 9 }).settings)).toEqual([
       '2 tot 6 spelers',
       '2 minuten per beurt',
       'Tot 12 punten',
       'Nette chat',
       'Afleggen vanaf 10 kaarten',
-      'Vriendelijke rover',
     ]);
     expect(settingPills(preview({ turnSeconds: null }).settings)[1]).toBe('Geen tijdslimiet');
   });

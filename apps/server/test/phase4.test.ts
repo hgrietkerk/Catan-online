@@ -1,7 +1,7 @@
 import { chooseBotAction, createRandom, mustDiscard, type GameState } from '@catan-online/engine';
-import type { ClientMessage, ServerMessage } from '@catan-online/protocol';
+import { DEFAULT_SETTINGS, type ClientMessage, type RoomSettings, type ServerMessage } from '@catan-online/protocol';
 import { describe, expect, it } from 'vitest';
-import { RoomManager, waitingFor, type Connection } from '../src/rooms.js';
+import { restoredSettings, RoomManager, waitingFor, type Connection } from '../src/rooms.js';
 import { MemoryStore } from '../src/store.js';
 
 type Msg<T extends ServerMessage['type']> = Extract<ServerMessage, { type: T }>;
@@ -46,7 +46,7 @@ describe('lobby: instellingen en bots', () => {
   it('de host stelt de beurttijd in en voegt bots toe of verwijdert ze', () => {
     const { conns, send } = setup({ humans: 2, bots: 2, turnSeconds: 90 });
     const room = conns[1]!.last('room')!.room;
-    expect(room.settings).toEqual({ turnSeconds: 90, playerCount: null, victoryPoints: 10, discardLimit: 7, friendlyRobber: false, botLevel: 'normal', botSpeed: 'normal', chatFilter: true, training: false });
+    expect(room.settings).toEqual({ turnSeconds: 90, playerCount: null, victoryPoints: 10, discardLimit: 7, botLevel: 'normal', botSpeed: 'normal', chatFilter: true, training: false });
     expect(room.players.map((p) => [p.name, p.bot])).toEqual([
       ['Anna', false],
       ['Bram', false],
@@ -66,11 +66,12 @@ describe('lobby: instellingen en bots', () => {
 
   it('huisregels gaan mee in het spel', () => {
     const { conns, send, room } = setup({ humans: 2 });
-    send(conns[0]!, { type: 'settings', settings: { victoryPoints: 12, discardLimit: 9, friendlyRobber: true } });
-    expect(conns[1]!.last('room')!.room.settings).toEqual({ turnSeconds: 60, playerCount: null, victoryPoints: 12, discardLimit: 9, friendlyRobber: true, botLevel: 'normal', botSpeed: 'normal', chatFilter: true, training: false });
+    send(conns[0]!, { type: 'settings', settings: { victoryPoints: 12, discardLimit: 9 } });
+    expect(conns[1]!.last('room')!.room.settings).toEqual({ turnSeconds: 60, playerCount: null, victoryPoints: 12, discardLimit: 9, botLevel: 'normal', botSpeed: 'normal', chatFilter: true, training: false });
     send(conns[0]!, { type: 'start' });
-    expect(room().game!.config).toMatchObject({ victoryPointsToWin: 12, discardLimit: 9, friendlyRobber: true });
-    expect(conns[1]!.last('game')!.view.config).toMatchObject({ victoryPointsToWin: 12, friendlyRobber: true });
+    expect(room().game!.config).toMatchObject({ victoryPointsToWin: 12, discardLimit: 9 });
+    expect(room().game!.config).not.toHaveProperty('friendlyRobber');
+    expect(conns[1]!.last('game')!.view.config).toMatchObject({ victoryPointsToWin: 12 });
   });
 
   it('alleen de host, en alleen in de lobby', () => {
@@ -290,6 +291,18 @@ describe('opslag en herstel', () => {
       // Het actielog bevat de actie, zodat het spel opnieuw af te spelen is.
       expect(store.actions(first.code)).toEqual([{ seq: 1, player: g.currentPlayer, action }]);
     });
+  });
+
+  it('een opgeslagen kamer met de vroegere vriendelijke rover: die instelling valt weg, de rest blijft', async () => {
+    const store = new MemoryStore();
+    const { code } = setup({ humans: 2, store });
+    const [loaded] = await store.load();
+    const old = { ...loaded!.room.settings, victoryPoints: 12, friendlyRobber: true } as RoomSettings;
+    const second = new RoomManager({ now: () => 0, store, botDelayMs: 0 });
+    second.restore([{ ...loaded!, room: { ...loaded!.room, settings: old } }]);
+    expect(second.rooms.get(code)!.settings).toEqual({ ...DEFAULT_SETTINGS, turnSeconds: 60, victoryPoints: 12 });
+    // Instellingen die er nog niet waren, krijgen de standaardwaarde.
+    expect(restoredSettings({ turnSeconds: 90 })).toEqual({ ...DEFAULT_SETTINGS, turnSeconds: 90 });
   });
 
   it('verwijderde kamers verdwijnen ook uit de opslag', async () => {

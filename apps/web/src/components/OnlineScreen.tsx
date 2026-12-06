@@ -451,16 +451,6 @@ function Lobby({ snapshot, room, client, call, push, onLeave, onSwitch }: Screen
                         onChange={(discardLimit) => update({ discardLimit })}
                       />
                       <SettingRow
-                        label="Vriendelijke rover"
-                        options={[
-                          { value: 'uit', label: 'Uit' },
-                          { value: 'aan', label: 'Aan' },
-                        ]}
-                        value={settings.friendlyRobber ? 'aan' : 'uit'}
-                        onChange={(v) => update({ friendlyRobber: v === 'aan' })}
-                      />
-                      <p className="muted small setting-note">Vriendelijk: de rover mag niet naast spelers met minder dan 3 punten.</p>
-                      <SettingRow
                         label="Niveau van de bots"
                         options={BOT_LEVEL_OPTIONS.map((l) => ({ value: l, label: BOT_LEVEL_LABEL[l] }))}
                         value={settings.botLevel}
@@ -525,7 +515,6 @@ function Lobby({ snapshot, room, client, call, push, onLeave, onSwitch }: Screen
               turnSeconds: settings.turnSeconds,
               victoryPoints: settings.victoryPoints,
               discardLimit: settings.discardLimit,
-              friendlyRobber: settings.friendlyRobber,
             }}
           >
             Uitleg

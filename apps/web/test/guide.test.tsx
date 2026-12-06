@@ -23,14 +23,11 @@ describe('uitleg', () => {
     expect(standard).toContain('Wie als eerste 10 punten heeft, wint.');
     expect(standard).toContain('Wie meer dan 7 kaarten heeft, legt de helft af');
     expect(standard).not.toContain('Vriendelijke rover');
-    const house = text(
-      renderToStaticMarkup(
-        <GuideDialog topic="rules" context={{ victoryPoints: 12, discardLimit: 9, friendlyRobber: true }} onClose={noop} />,
-      ),
-    );
+    const house = text(renderToStaticMarkup(<GuideDialog topic="rules" context={{ victoryPoints: 12, discardLimit: 9 }} onClose={noop} />));
     expect(house).toContain('Wie als eerste 12 punten heeft, wint.');
     expect(house).toContain('Wie meer dan 9 kaarten heeft');
-    expect(house).toContain('Vriendelijke rover');
+    expect(house).not.toContain('Vriendelijke rover');
+    expect(house).not.toContain('vriendelijke rover');
   });
 
   it('spelregels: wat de icoontjes bij de spelers betekenen', () => {

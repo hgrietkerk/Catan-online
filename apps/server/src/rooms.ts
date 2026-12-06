@@ -487,7 +487,7 @@ export class RoomManager {
       const room = new Room(stored.code, now, stored.createdAt);
       room.status = stored.status;
       room.hostToken = stored.hostToken;
-      room.settings = { ...DEFAULT_SETTINGS, ...stored.settings };
+      room.settings = restoredSettings(stored.settings);
       room.members = stored.members.map((m) => ({ ...m, key: newKey(), conn: null, lastSeen: now, timeouts: 0 }));
       room.chat = stored.chat;
       room.game = stored.game;
@@ -763,7 +763,6 @@ export class RoomManager {
       seed: randomBytes(16).toString('hex'),
       victoryPointsToWin: room.settings.victoryPoints,
       discardLimit: room.settings.discardLimit,
-      friendlyRobber: room.settings.friendlyRobber,
       // Op je gemak geen bouwronde: anders wacht iedere beurt op iedereen.
       ...(isAsyncGame(room.settings) ? { buildPhase: false } : {}),
     });
@@ -1504,6 +1503,15 @@ function legacySegmentKey(game: GameState): string {
  * geeft geen extra tijd), ook voor spellen van vóór de klok per beurt. Samen online
  * begint de beurt opnieuw: het spel staat dan toch stil tot iemand terugkomt.
  */
+/**
+ * Instellingen uit de opslag: ontbrekende (nieuwere) instellingen krijgen de standaardwaarde, en
+ * instellingen die niet meer bestaan (zoals de vroegere vriendelijke rover) vallen weg.
+ */
+export function restoredSettings(stored: Partial<RoomSettings>): RoomSettings {
+  const known = Object.entries(stored).filter(([key, value]) => key in DEFAULT_SETTINGS && value !== undefined);
+  return { ...DEFAULT_SETTINGS, ...Object.fromEntries(known) };
+}
+
 function restoredClock(room: Room, stored: StoredRoom, now: number): TurnClock | null {
   const game = room.game!;
   const fresh = advanceClock(null, game, room.settings.turnSeconds, now);
