@@ -18,6 +18,8 @@ export interface StoredRoom {
     /** Pushabonnement (op je gemak spelen) en de laatste melding die al verstuurd is. */
     push?: PushSubscriptionData | null;
     notified?: string;
+    /** De laatste melding over reacties op een eigen ruilvoorstel. */
+    replied?: string;
     /** Hash van de pincode (nooit de pincode zelf) en de foute pogingen sinds de laatste goede. */
     pin?: string;
     pinFails?: number;

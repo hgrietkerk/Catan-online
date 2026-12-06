@@ -451,8 +451,8 @@ function Async({ context }: { context: GuideContext }) {
         </li>
         <li>
           <strong>Ruilen met spelers gaat trager.</strong> De anderen krijgen een seintje over je voorstel en jouw klok staat
-          stil tot ze antwoorden; wie niet op tijd antwoordt, zegt nee. Jij krijgt geen seintje als ze antwoorden: kijk zelf
-          even terug. Ruilen met de bank of een haven gaat altijd meteen.
+          stil tot ze antwoorden; wie niet op tijd antwoordt, zegt nee. Ben je weg, dan krijg je een seintje bij elke reactie
+          (ja, nee of een tegenbod), met wat je nu kunt doen. Ruilen met de bank of een haven gaat altijd meteen.
         </li>
         <li>
           <strong>Bij een 7</strong> wacht het spel tot iedereen met te veel kaarten heeft afgelegd. Wie moet afleggen, krijgt een

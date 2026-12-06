@@ -76,7 +76,7 @@ describe('uitleg', () => {
     expect(html).toContain('De tijd geldt voor je hele beurt.');
     expect(html).toContain('jouw klok staat stil tot ze antwoorden');
     expect(html).toContain('Vergeet Beurt beëindigen niet.');
-    expect(html).toContain('Jij krijgt geen seintje als ze antwoorden');
+    expect(html).toContain('dan krijg je een seintje bij elke reactie');
     expect(html).toContain('Seintje aan … via WhatsApp');
   });
 

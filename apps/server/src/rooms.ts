@@ -12,6 +12,7 @@ import {
   type GameEvent,
   type GameState,
   type PlayerId,
+  type TradeOffer,
 } from '@catan-online/engine';
 import {
   cleanName,
@@ -81,6 +82,8 @@ interface Member {
   push?: PushSubscriptionData | null;
   /** Sleutel van de laatste pushmelding, zodat niemand twee keer hetzelfde seintje krijgt. */
   notified?: string;
+  /** Idem voor de reacties op je eigen ruilvoorstel (los, zodat "jij bent aan zet" niet nog eens komt). */
+  replied?: string;
   /** Hash van de pincode (terugkomen op een ander apparaat), en de foute pogingen sinds de laatste goede. */
   pin?: string;
   pinFails?: number;
@@ -199,6 +202,34 @@ export function waitingFor(game: GameState): PlayerId[] {
   return [game.currentPlayer, ...pending];
 }
 
+/**
+ * Wat de anderen tot nu toe op een ruilvoorstel zeiden, voor het seintje aan wie het voorstel deed:
+ * "Je ruilvoorstel: Bram wil ruilen, Cem zegt nee. Ruil je met Bram?" `null` zolang niemand reageerde.
+ * `sig` verandert bij elke nieuwe reactie, zodat elke reactie één seintje geeft.
+ */
+export function tradeReplies(offer: TradeOffer, names: string[]): { sig: string; body: string } | null {
+  const who = (r: string) => offer.responses.flatMap((x, p) => (x === r ? [names[p] ?? `Speler ${p + 1}`] : []));
+  const yes = who('accepted');
+  const counter = who('countered');
+  const no = who('rejected');
+  const open = who('pending').length;
+  if (yes.length + counter.length + no.length === 0) return null;
+  const list = (n: string[]) => (n.length === 1 ? n[0]! : `${n.slice(0, -1).join(', ')} en ${n.at(-1)}`);
+  const parts = [
+    yes.length > 0 && `${list(yes)} ${yes.length === 1 ? 'wil' : 'willen'} ruilen`,
+    counter.length > 0 && `${list(counter)} ${counter.length === 1 ? 'doet' : 'doen'} een tegenbod`,
+    no.length > 0 && `${list(no)} ${no.length === 1 ? 'zegt' : 'zeggen'} nee`,
+  ].filter(Boolean);
+  const partners = [...yes, ...counter];
+  const choose =
+    partners.length === 1 ? `Ruil je met ${partners[0]}?` : partners.length > 1 ? 'Kies met wie je ruilt.' : open === 0 ? 'Niemand wil ruilen.' : '';
+  const waiting = open > 0 ? `Nog ${open} ${open === 1 ? 'antwoord' : 'antwoorden'} open.` : '';
+  return {
+    sig: offer.responses.map((r) => (r === null ? '-' : r[0])).join(''),
+    body: [`Je ruilvoorstel: ${parts.join(', ')}.`, choose, waiting].filter(Boolean).join(' '),
+  };
+}
+
 /** Hoe lang deze plek nog op slot zit na te veel foute pincodes (ms; 0 of minder = niet). */
 function pinWait(member: Member, now: number): number {
   return (member.pinFails ?? 0) >= PIN_FREE_TRIES ? (member.pinLastFail ?? 0) + PIN_RETRY_MS - now : 0;
@@ -242,6 +273,8 @@ export class RoomManager {
   private readonly sessions = new Map<Connection, { room: Room; member: Member | null }>();
   private readonly opts: Required<RoomManagerOptions>;
   private readonly random = createRandom(randomInt(2 ** 31));
+  /** Even geen seintjes voor deze kamer (meerdere zetten tegelijk; daarna één keer kijken). */
+  private quiet: Room | null = null;
   /** Berichten van pratende bots vandaag (over alle kamers), en welke dag dat is. */
   private botChatDay = '';
   private botChatToday = 0;
@@ -882,12 +915,16 @@ export class RoomManager {
         // Geen antwoord is "nee" (geen strafpunt: antwoorden is niet verplicht).
         const offer = game.tradeOffer;
         if (!offer) break;
+        // Alle "nee"s tegelijk: wie het voorstel deed, krijgt daarover één seintje, niet één per speler.
+        this.quiet = room;
         offer.responses.forEach((r, p) => {
           const member = room.member(p);
           if (r === 'pending' && member && room.game?.tradeOffer?.id === offer.id) {
             this.apply(room, member, { type: 'respondTrade', offerId: offer.id, accept: false }, 'timeout');
           }
         });
+        this.quiet = null;
+        this.notifyWaiting(room);
         break;
       }
       case 'turn': {
@@ -1120,15 +1157,16 @@ export class RoomManager {
   private notifyWaiting(room: Room) {
     const notify = this.opts.notify;
     const game = room.game;
-    if (!notify || !game || !isAsyncGame(room.settings)) return;
+    if (!notify || !game || !isAsyncGame(room.settings) || this.quiet === room) return;
     const now = this.opts.now();
     const names = room.members.map((m) => m.name);
     const url = `/?kamer=${room.code}`;
     const left = room.deadline !== null ? ` Je hebt ${formatDuration(room.deadline - now)}.` : '';
 
-    // Eén seintje per beurt (in de opbouwronde per dorp-en-weg), per 7 en per ruilvoorstel.
+    // Eén seintje per beurt (in de opbouwronde per dorp-en-weg), per 7 en per ruilvoorstel,
+    // en voor wie het voorstel deed één per reactie.
     const turnKey = `${game.turn}|${game.setupIndex}|${game.currentPlayer}`;
-    const messages = new Map<Member, { key: string; body: string }>();
+    const messages = new Map<Member, { key: string; body: string; reply?: boolean }>();
     if (game.phase === 'gameOver') {
       const winner = game.winner;
       for (const m of room.members) {
@@ -1140,6 +1178,7 @@ export class RoomManager {
         const m = room.member(p);
         if (!m) continue;
         const offer = game.tradeOffer;
+        const reply = offer && offer.from === p ? tradeReplies(offer, names) : null;
         if (game.phase === 'discard') {
           const n = game.pendingDiscards[p] ?? 0;
           messages.set(m, { key: `${turnKey}|afleggen`, body: `Er is een 7 gegooid: leg ${n} kaarten af.${left}` });
@@ -1148,6 +1187,10 @@ export class RoomManager {
             key: `${turnKey}|ruil|${offer.id}`,
             body: `${names[offer.from] ?? 'Iemand'} doet je een ruilvoorstel.${left}`,
           });
+        } else if (offer && reply) {
+          // Er is gereageerd op jouw ruilvoorstel. Loopt je klok weer, dan staat erbij hoeveel tijd je nog hebt.
+          const clockRuns = room.clock?.kind === 'turn' ? left : '';
+          messages.set(m, { key: `${turnKey}|reactie|${offer.id}|${reply.sig}`, body: `${reply.body}${clockRuns}`, reply: true });
         } else if (p === game.currentPlayer) {
           const what =
             game.phase === 'setupSettlement' || game.phase === 'setupRoad'
@@ -1160,10 +1203,14 @@ export class RoomManager {
       }
     }
 
-    for (const [m, { key, body }] of messages) {
+    for (const [m, { key, body, reply }] of messages) {
       const subscription = m.push;
-      if (m.bot || !subscription || m.conn || m.notified === key || this.isAutopilot(room, m, now)) continue;
-      m.notified = key;
+      if (m.bot || !subscription || m.conn || (reply ? m.replied : m.notified) === key || this.isAutopilot(room, m, now)) continue;
+      if (reply) {
+        m.replied = key;
+        // Wie dit krijgt, weet ook dat hij aan zet is: daarover geen apart seintje meer deze beurt.
+        m.notified = `${turnKey}|beurt`;
+      } else m.notified = key;
       const payload: PushPayload = { title: `Eiland · kamer ${room.code}`, body, url, tag: `eiland-${room.code}` };
       void notify(subscription, payload).then((result) => {
         if (result === 'gone' && m.push === subscription) {
@@ -1376,7 +1423,7 @@ export class RoomManager {
       status: room.status,
       hostToken: room.hostToken,
       settings: room.settings,
-      members: room.members.map(({ token, name, id, bot, away, push, notified, pin, pinFails, pinLastFail }) => ({
+      members: room.members.map(({ token, name, id, bot, away, push, notified, replied, pin, pinFails, pinLastFail }) => ({
         token,
         name,
         id,
@@ -1384,6 +1431,7 @@ export class RoomManager {
         away,
         ...(push ? { push } : {}),
         ...(notified ? { notified } : {}),
+        ...(replied ? { replied } : {}),
         ...(pin ? { pin } : {}),
         ...(pinFails ? { pinFails, ...(pinLastFail ? { pinLastFail } : {}) } : {}),
       })),
