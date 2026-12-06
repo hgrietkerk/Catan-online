@@ -375,6 +375,13 @@ function Online({ context }: { context: GuideContext }) {
           het strand en in open zee varen twee zeilbootjes. Alles is versiering; met <em>minder beweging</em> staat het stil.
         </li>
         <li>
+          Ook op zee gebeurt af en toe iets: een <strong>vliegtuigje met een spandoek</strong> (soms met een aanmoediging
+          voor een van jullie), meeuwen, een duikboot die boven komt en weer duikt, een haai die rondjes zwemt, een
+          schipbreukeling op een vlot, een schip dat zinkt (de bemanning roeit weg), een walvis die blaast, springende
+          dolfijnen en flessenpost. Het blijft in open water, nooit over het bord of je kaarten; vind je het afleiden, zet
+          het dan uit onder <strong>Menu → Zeeleven</strong>.
+        </li>
+        <li>
           Bouwen is een feestje: bij een dorp of stad schudt het bord even, met confetti, een lichtbundel,{' '}
           <strong>+1 punt</strong> en vuurwerk. Na een worp vliegen de kaarten <strong>in een boog</strong> van de tegel naar
           wie ze krijgt. Staat op je apparaat <em>minder beweging</em> aan, dan blijft het rustig.

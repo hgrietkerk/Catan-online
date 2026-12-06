@@ -28,6 +28,7 @@ import { DiceStats } from './DiceStats';
 import { DiceTray, lastRoll } from './DiceTray';
 import { FxLayer } from './FxLayer';
 import { GameMenu } from './GameMenu';
+import { SeaLife, SeaLifeToggle } from './SeaLife';
 import { GuideButton } from './Guide';
 import { describeRules } from './HouseRules';
 import { InfoTabs } from './InfoTabs';
@@ -460,6 +461,7 @@ export function GameTable(props: GameTableProps) {
               <>
                 {menuTilt}
                 <MoodPicker choice={mood.choice} part={mood.part} onChange={mood.setChoice} />
+                <SeaLifeToggle />
                 {props.menuExtra}
               </>
             }
@@ -581,6 +583,7 @@ export function GameTable(props: GameTableProps) {
         </main>
 
         <FxLayer events={props.events} board={view} me={me} stage={stageRef} paused={!!cover} />
+        <SeaLife names={names} />
 
         {drawer.open && (
           <aside className="drawer" id="zijlade" aria-label="Spelers, gesprek en logboek">

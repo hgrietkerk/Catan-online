@@ -2232,6 +2232,8 @@ details.group summary h3 {
 
 /* Beurtbalk: één pil in de kleur van wie aan zet is. */
 .turn-row {
+  /* Boven de lucht (leven op zee): een vliegtuigje vliegt eronderdoor. */
+  z-index: 4;
   flex: none;
   display: flex;
   flex-wrap: wrap;
@@ -2533,6 +2535,8 @@ video.mirror {
 
 .seat {
   position: relative;
+  /* Boven de lucht (leven op zee). */
+  z-index: 4;
   place-self: center;
   width: 100%;
   max-width: 190px;
@@ -2868,6 +2872,8 @@ button.quiet {
 
 /* Dock: kartonnen paneel onderaan met jij, je kaarten en je knoppen. */
 .dock {
+  /* Boven de lucht (leven op zee). */
+  z-index: 4;
   flex: none;
   margin: 0 12px 12px;
   padding: 10px 12px;
@@ -6272,4 +6278,1080 @@ button.advice-link[aria-expanded='true'] {
   .board-stage:has(> .board-scene.tilted) {
     aspect-ratio: 1 / 0.76;
   }
+}
+
+/* ——— Leven op zee (SeaLife.tsx): af en toe een tafereel in open water of in de lucht ——— */
+.sea-life,
+.sky-life {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Op het water: onder het bord (de zee is de achtergrond van de pagina). */
+.sea-life {
+  z-index: -1;
+}
+
+/* In de lucht: boven het bord, onder de chat, de panelen en de kopbalk. */
+.sky-life {
+  z-index: 3;
+}
+
+.sea-scene {
+  position: absolute;
+  transform-origin: 0 0;
+  animation: sea-fade var(--ms) linear both;
+}
+
+.sea-stage {
+  position: absolute;
+  inset: 0;
+}
+
+.sea-flip {
+  transform: scaleX(-1);
+}
+
+.sea-scene .part {
+  position: absolute;
+}
+
+.sea-scene svg,
+.sky-scene svg {
+  display: block;
+  overflow: visible;
+}
+
+@keyframes sea-fade {
+  0% {
+    opacity: 0;
+  }
+  4%,
+  95% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* De waterlijn: erboven in kleur, eronder een donkere, wazige schim. */
+.dive-above,
+.dive-below {
+  position: absolute;
+  left: 0;
+  overflow: hidden;
+}
+
+.dive-above {
+  top: 0;
+}
+
+.dive-shade {
+  position: absolute;
+  left: 0;
+  filter: brightness(0) blur(0.6px);
+  opacity: 0.2;
+}
+
+/* Dagdelen: de taferelen kleuren mee met de zee. */
+:root[data-mood='schemer'] :is(.sea-scene, .sky-scene) {
+  filter: sepia(0.25) saturate(1.1) brightness(0.92);
+}
+
+:root[data-mood='nacht'] :is(.sea-scene, .sky-scene) {
+  filter: brightness(0.68) saturate(0.65);
+}
+
+.bubble {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bubble-pop 1.1s ease-out calc(var(--i) * -0.37s) infinite;
+}
+
+@keyframes bubble-pop {
+  0% {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.3);
+    opacity: 0;
+  }
+}
+
+.ripple-pulse {
+  transform-origin: center;
+  animation: ripple-pulse 2.6s ease-in-out infinite alternate;
+}
+
+@keyframes ripple-pulse {
+  from {
+    transform: scaleX(0.85);
+    opacity: 0.55;
+  }
+  to {
+    transform: scaleX(1.05);
+    opacity: 0.95;
+  }
+}
+
+@keyframes prop-spin {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.25);
+  }
+}
+
+/* In de lucht: dwars over het scherm. */
+.sky-scene {
+  position: absolute;
+  left: 0;
+  top: 0;
+  animation: sky-fly var(--ms) linear both;
+}
+
+@keyframes sky-fly {
+  from {
+    transform: translate(var(--fx), var(--fy));
+  }
+  to {
+    transform: translate(var(--tx), var(--ty));
+  }
+}
+
+/* Vliegtuigje met een spandoek */
+.plane-tow {
+  position: relative;
+}
+
+.plane-bob {
+  display: flex;
+  align-items: center;
+  animation: plane-bob 2.6s ease-in-out infinite alternate;
+}
+
+.plane-tow.back .plane-bob {
+  flex-direction: row-reverse;
+}
+
+.plane-tow.back .plane-art,
+.plane-tow.back .tow-rope {
+  transform: scaleX(-1);
+}
+
+@keyframes plane-bob {
+  from {
+    transform: translateY(-3px);
+  }
+  to {
+    transform: translateY(3px);
+  }
+}
+
+.tow-banner {
+  font: 700 12px/1 var(--sans);
+  letter-spacing: 0.02em;
+  color: #7a2a1e;
+  background: #fbf3dc;
+  border: 1px solid #b9a77f;
+  border-left: 3px solid #d94b3c;
+  border-right: 3px solid #d94b3c;
+  padding: 5px 10px 4px;
+  white-space: nowrap;
+  box-shadow: 0 2px 5px rgb(0 0 0 / 0.18);
+  transform-origin: 100% 50%;
+  animation: banner-wave 0.8s ease-in-out infinite alternate;
+}
+
+.plane-tow.back .tow-banner {
+  transform-origin: 0 50%;
+}
+
+@keyframes banner-wave {
+  from {
+    transform: skewY(-2deg) scaleY(0.96);
+  }
+  to {
+    transform: skewY(2deg) scaleY(1.02);
+  }
+}
+
+.tow-shadow {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 74px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgb(4 24 44 / 0.16);
+  filter: blur(2px);
+}
+
+.plane-prop {
+  fill: rgb(50 50 50 / 0.45);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: prop-spin 0.14s linear infinite;
+}
+
+.plane-light {
+  fill: #ff4a3d;
+  animation: plane-blink 1.4s linear infinite;
+}
+
+@keyframes plane-blink {
+  0%,
+  70% {
+    opacity: 0.3;
+  }
+  72%,
+  100% {
+    opacity: 1;
+  }
+}
+
+.plane-scarf {
+  transform-box: fill-box;
+  transform-origin: 100% 50%;
+  animation: scarf-flap 0.35s ease-in-out infinite alternate;
+}
+
+@keyframes scarf-flap {
+  from {
+    transform: scaleY(0.7) rotate(-4deg);
+  }
+  to {
+    transform: scaleY(1.1) rotate(4deg);
+  }
+}
+
+/* Meeuwen in een V */
+.gulls {
+  position: relative;
+  width: 90px;
+  height: 54px;
+}
+
+.gulls.back {
+  transform: scaleX(-1);
+}
+
+.gull-fly {
+  position: absolute;
+  animation: gull-glide 2.2s ease-in-out calc(var(--i) * -0.4s) infinite alternate;
+}
+
+.gull {
+  transform-origin: 50% 60%;
+  animation: gull-flap 0.5s ease-in-out calc(var(--i) * -0.13s) infinite alternate;
+}
+
+@keyframes gull-flap {
+  from {
+    transform: scaleY(1);
+  }
+  to {
+    transform: scaleY(0.3);
+  }
+}
+
+@keyframes gull-glide {
+  from {
+    transform: translateY(-2px);
+  }
+  to {
+    transform: translateY(3px);
+  }
+}
+
+/* Duikboot: periscoop, boven komen, matroos kijkt even, duiken */
+.sub-body {
+  transform-origin: 50% 70%;
+  animation: sub-move var(--ms) ease-in-out both;
+}
+
+@keyframes sub-move {
+  0% {
+    transform: translate(-36px, 40px) rotate(0deg);
+  }
+  8% {
+    transform: translate(-31px, 26px) rotate(0deg);
+  }
+  30% {
+    transform: translate(-12px, 26px) rotate(0deg);
+  }
+  42% {
+    transform: translate(-2px, 0) rotate(0deg);
+  }
+  66% {
+    transform: translate(8px, 0) rotate(0deg);
+  }
+  72% {
+    transform: translate(11px, 3px) rotate(3deg);
+  }
+  86% {
+    transform: translate(22px, 46px) rotate(9deg);
+  }
+  100% {
+    transform: translate(28px, 50px) rotate(9deg);
+  }
+}
+
+.sub-wake {
+  animation: sub-wake var(--ms) linear both;
+}
+
+@keyframes sub-wake {
+  0%,
+  7% {
+    opacity: 0;
+  }
+  10%,
+  28% {
+    opacity: 1;
+  }
+  34%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.sub-scope {
+  transform-box: fill-box;
+  transform-origin: 20% 50%;
+  animation: sub-look var(--ms) linear both;
+}
+
+@keyframes sub-look {
+  0%,
+  14% {
+    transform: scaleX(1);
+  }
+  15%,
+  21% {
+    transform: scaleX(-1);
+  }
+  22%,
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.sub-sailor {
+  animation: sub-sailor var(--ms) ease-in-out both;
+}
+
+@keyframes sub-sailor {
+  0%,
+  46% {
+    transform: translateY(8px);
+  }
+  50%,
+  58% {
+    transform: translateY(0);
+  }
+  62%,
+  100% {
+    transform: translateY(8px);
+  }
+}
+
+.sub-prop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: prop-spin 0.3s linear infinite;
+}
+
+.sub-foam {
+  animation: sub-foam var(--ms) ease-out both;
+}
+
+@keyframes sub-foam {
+  0%,
+  34% {
+    opacity: 0;
+    transform: translateX(-2px) scaleX(0.6);
+  }
+  40% {
+    opacity: 1;
+    transform: translateX(-2px) scaleX(1);
+  }
+  52% {
+    opacity: 0;
+    transform: translateX(4px) scaleX(1.15);
+  }
+  70% {
+    opacity: 0;
+    transform: translateX(10px) scaleX(0.8);
+  }
+  76% {
+    opacity: 1;
+    transform: translateX(14px) scaleX(1);
+  }
+  92%,
+  100% {
+    opacity: 0;
+    transform: translateX(22px) scaleX(1.2);
+  }
+}
+
+.sub-bubbles {
+  animation: sub-bubbles var(--ms) linear both;
+}
+
+@keyframes sub-bubbles {
+  0%,
+  82% {
+    opacity: 0;
+  }
+  86%,
+  96% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Haai: een vin die rondjes zwemt, met zijn schim eronder */
+.shark-orbit {
+  position: absolute;
+  width: 0;
+  height: 0;
+  transform: scaleY(0.42);
+}
+
+.shark-orbit div {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.shark-arm {
+  animation: shark-turn var(--ms) linear both;
+}
+
+.shark-orbit .shark-at {
+  transform: translateX(38px);
+}
+
+.shark-orbit .shark-shadow {
+  left: -9px;
+  top: -24px;
+}
+
+.shark-upright {
+  animation: shark-unturn var(--ms) linear both;
+}
+
+.shark-orbit .shark-unsquash {
+  transform: scaleY(2.381);
+}
+
+.shark-face {
+  animation: shark-face var(--ms) linear both;
+}
+
+.shark-orbit .shark-window {
+  left: -11px;
+  top: -14px;
+  width: 22px;
+  height: 14px;
+  overflow: hidden;
+}
+
+.shark-fin {
+  animation: shark-fin var(--ms) ease-in-out both;
+}
+
+@keyframes shark-turn {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(720deg);
+  }
+}
+
+@keyframes shark-unturn {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-720deg);
+  }
+}
+
+/* Vooraan zwemt hij naar links, achteraan naar rechts: de vin draait mee. */
+@keyframes shark-face {
+  0%,
+  24.9% {
+    transform: scaleX(-1);
+  }
+  25%,
+  49.9% {
+    transform: scaleX(1);
+  }
+  50%,
+  74.9% {
+    transform: scaleX(-1);
+  }
+  75%,
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes shark-fin {
+  0% {
+    transform: translateY(14px);
+  }
+  8%,
+  90% {
+    transform: translateY(0);
+  }
+  98%,
+  100% {
+    transform: translateY(14px);
+  }
+}
+
+/* Vlot met een schipbreukeling die zwaait en iets roept */
+.raft-drift {
+  animation: raft-drift var(--ms) linear both;
+}
+
+@keyframes raft-drift {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(92px);
+  }
+}
+
+.raft-bob {
+  transform-origin: 50% 90%;
+  animation: raft-bob 3.2s ease-in-out infinite alternate;
+}
+
+@keyframes raft-bob {
+  from {
+    transform: rotate(-3deg) translateY(1px);
+  }
+  to {
+    transform: rotate(3deg) translateY(-1px);
+  }
+}
+
+.raft-arm {
+  transform-box: view-box;
+  transform-origin: 20.4px 22px;
+  animation: raft-wave 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes raft-wave {
+  from {
+    transform: rotate(-22deg);
+  }
+  to {
+    transform: rotate(24deg);
+  }
+}
+
+.raft-sail {
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+  animation: sail-billow 2.4s ease-in-out infinite alternate;
+}
+
+@keyframes sail-billow {
+  from {
+    transform: scaleX(0.9);
+  }
+  to {
+    transform: scaleX(1.05);
+  }
+}
+
+.say-flip {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+}
+
+.sea-flip .say-flip {
+  transform: scaleX(-1);
+}
+
+.raft-say {
+  position: relative;
+  font: 700 11px/1 var(--sans);
+  color: var(--text);
+  background: #ffffff;
+  border-radius: 8px;
+  padding: 4px 7px;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  transform-origin: 8px 100%;
+  animation: raft-say var(--ms) ease-out both;
+}
+
+.raft-say::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  bottom: -4px;
+  border: 4px solid transparent;
+  border-top-color: #ffffff;
+  border-bottom: 0;
+}
+
+@keyframes raft-say {
+  0%,
+  26% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  30%,
+  62% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  66%,
+  100% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+/* Schip: vaart binnen, stoot ergens op, zinkt met de neus omlaag; de bemanning roeit weg */
+.ship-body {
+  transform-origin: 60% 85%;
+  animation: ship-sink var(--ms) both;
+}
+
+@keyframes ship-sink {
+  0% {
+    transform: translate(-70px, 0) rotate(0deg);
+    animation-timing-function: ease-out;
+  }
+  34% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  37% {
+    transform: translate(2px, 0) rotate(-3deg);
+  }
+  40% {
+    transform: translate(0, 1px) rotate(2deg);
+    animation-timing-function: ease-in;
+  }
+  48% {
+    transform: translate(2px, 6px) rotate(9deg);
+  }
+  60% {
+    transform: translate(4px, 18px) rotate(20deg);
+  }
+  74% {
+    transform: translate(6px, 44px) rotate(28deg);
+  }
+  84%,
+  100% {
+    transform: translate(7px, 76px) rotate(30deg);
+  }
+}
+
+.ship-bob {
+  transform-origin: 50% 90%;
+  animation: ship-bob 2.8s ease-in-out infinite alternate;
+}
+
+@keyframes ship-bob {
+  from {
+    transform: rotate(-1.5deg);
+  }
+  to {
+    transform: rotate(1.5deg);
+  }
+}
+
+.ship-flag {
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+  animation: flag-flutter 0.5s ease-in-out infinite alternate;
+}
+
+@keyframes flag-flutter {
+  from {
+    transform: scaleX(1) skewY(-6deg);
+  }
+  to {
+    transform: scaleX(0.8) skewY(6deg);
+  }
+}
+
+.ship-splash {
+  transform-origin: 50% 100%;
+  animation: ship-splash var(--ms) ease-out both;
+}
+
+@keyframes ship-splash {
+  0%,
+  35% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  38% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  46%,
+  100% {
+    opacity: 0;
+    transform: scale(1.4) translateY(-2px);
+  }
+}
+
+.ship-foam {
+  animation: ship-foam var(--ms) ease-out both;
+}
+
+@keyframes ship-foam {
+  0%,
+  44% {
+    opacity: 0;
+    transform: scaleX(0.5);
+  }
+  52% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+  84% {
+    opacity: 0.8;
+    transform: scaleX(0.7);
+  }
+  94%,
+  100% {
+    opacity: 0;
+    transform: scaleX(1.2);
+  }
+}
+
+.ship-bubbles {
+  animation: ship-bubbles var(--ms) linear both;
+}
+
+@keyframes ship-bubbles {
+  0%,
+  74% {
+    opacity: 0;
+  }
+  78%,
+  96% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.ship-dinghy {
+  animation: ship-dinghy var(--ms) ease-in-out both;
+}
+
+@keyframes ship-dinghy {
+  0%,
+  50% {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  56% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(56px);
+  }
+}
+
+.oar {
+  transform-box: view-box;
+  transform-origin: 14px 9px;
+  animation: oar-row 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes oar-row {
+  from {
+    transform: rotate(-25deg);
+  }
+  to {
+    transform: rotate(20deg);
+  }
+}
+
+/* Walvis: komt boven, blaast twee keer, duikt en zwaait met zijn staart */
+.whale-body {
+  transform-origin: 50% 70%;
+  animation: whale-body var(--ms) ease-in-out both;
+}
+
+@keyframes whale-body {
+  0% {
+    transform: translate(-12px, 24px) rotate(0deg);
+  }
+  14% {
+    transform: translate(-8px, 0) rotate(0deg);
+  }
+  46% {
+    transform: translate(6px, 0) rotate(0deg);
+  }
+  54% {
+    transform: translate(10px, 8px) rotate(8deg);
+  }
+  64%,
+  100% {
+    transform: translate(14px, 32px) rotate(14deg);
+  }
+}
+
+.whale-spout {
+  position: absolute;
+  left: 42px;
+  top: -21px;
+  transform-origin: 50% 100%;
+  animation: whale-spout var(--ms) ease-out both;
+}
+
+@keyframes whale-spout {
+  0%,
+  17% {
+    opacity: 0;
+    transform: scale(0.4, 0);
+  }
+  20% {
+    opacity: 1;
+    transform: scale(1, 1);
+  }
+  28% {
+    opacity: 0;
+    transform: scale(1.3, 1.1) translateY(-3px);
+  }
+  31% {
+    opacity: 0;
+    transform: scale(0.4, 0);
+  }
+  34% {
+    opacity: 1;
+    transform: scale(1, 1);
+  }
+  42%,
+  100% {
+    opacity: 0;
+    transform: scale(1.3, 1.1) translateY(-3px);
+  }
+}
+
+.whale-tail {
+  transform-origin: 50% 100%;
+  animation: whale-tail var(--ms) ease-in-out both;
+}
+
+@keyframes whale-tail {
+  0%,
+  56% {
+    transform: translateY(26px) rotate(0deg);
+  }
+  64% {
+    transform: translateY(0) rotate(-8deg);
+  }
+  72% {
+    transform: translateY(-2px) rotate(5deg);
+  }
+  82%,
+  100% {
+    transform: translateY(28px) rotate(10deg);
+  }
+}
+
+.whale-foam {
+  animation: whale-foam var(--ms) ease-out both;
+}
+
+@keyframes whale-foam {
+  0%,
+  6% {
+    opacity: 0;
+    transform: scaleX(0.6);
+  }
+  14% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+  26%,
+  50% {
+    opacity: 0;
+    transform: scaleX(1.2);
+  }
+  58% {
+    opacity: 0.9;
+    transform: scaleX(0.9);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scaleX(1.2);
+  }
+}
+
+.whale-splash {
+  transform-origin: 50% 100%;
+  animation: whale-splash var(--ms) ease-out both;
+}
+
+@keyframes whale-splash {
+  0%,
+  79% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  83% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  92%,
+  100% {
+    opacity: 0;
+    transform: scale(1.4) translateY(-3px);
+  }
+}
+
+/* Dolfijnen: elk om een draaipunt onder water, na elkaar, twee keer */
+.dolphin-arm {
+  position: absolute;
+  width: 0;
+  height: 0;
+  animation: dolphin-jump 2.4s ease-in-out calc(0.4s + var(--i) * 0.5s) 2 both;
+}
+
+.dolphin {
+  position: absolute;
+  left: -18px;
+  top: -42px;
+}
+
+/* Tussen twee sprongen wacht hij onzichtbaar onder water. */
+@keyframes dolphin-jump {
+  0% {
+    transform: rotate(-100deg);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  48% {
+    opacity: 1;
+  }
+  55%,
+  100% {
+    transform: rotate(100deg);
+    opacity: 0;
+  }
+}
+
+.dolphin-splash {
+  transform-origin: 50% 100%;
+  opacity: 0;
+  animation: 2.4s ease-out calc(0.4s + var(--i) * 0.5s) 2 both;
+}
+
+.dolphin-splash.out {
+  animation-name: splash-out;
+}
+
+.dolphin-splash.in {
+  animation-name: splash-in;
+}
+
+@keyframes splash-out {
+  0%,
+  13% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  17% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  26%,
+  100% {
+    opacity: 0;
+    transform: scale(1.3) translateY(-2px);
+  }
+}
+
+@keyframes splash-in {
+  0%,
+  36% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50%,
+  100% {
+    opacity: 0;
+    transform: scale(1.3) translateY(-2px);
+  }
+}
+
+/* Flessenpost */
+.bottle-drift {
+  animation: bottle-drift var(--ms) linear both;
+}
+
+@keyframes bottle-drift {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(66px);
+  }
+}
+
+.bottle-bob {
+  transform-origin: 50% 60%;
+  animation: bottle-bob 2.8s ease-in-out infinite alternate;
+}
+
+@keyframes bottle-bob {
+  from {
+    transform: rotate(-12deg) translateY(1px);
+  }
+  to {
+    transform: rotate(9deg) translateY(-1px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sea-life,
+  .sky-life {
+    display: none;
+  }
+}
+
+.sky-size {
+  transform-origin: 0 0;
 }
