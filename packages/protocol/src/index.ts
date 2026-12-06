@@ -285,6 +285,11 @@ export type ClientMessage =
   | { type: 'signal'; to: string; data: SignalData }
   /** Pushmeldingen voor deze kamer aan (met het abonnement van de browser) of uit (`null`). */
   | { type: 'push'; subscription: PushSubscriptionData | null }
+  /**
+   * Of Eiland in beeld is (tab op de voorgrond, telefoon niet op slot). Verbonden maar niet in beeld
+   * telt voor seintjes als weg: dan krijg je toch een melding als je iets moet doen.
+   */
+  | { type: 'presence'; visible: boolean }
   /** Je eigen pincode instellen of wijzigen. */
   | { type: 'setPin'; pin: string }
   /** Host: een nieuwe pincode maken voor een speler die de zijne kwijt is (alleen de host krijgt hem te zien). */
@@ -648,6 +653,8 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return REACTIONS.includes(data.emoji as Reaction) ? { type: 'react', emoji: data.emoji as Reaction } : null;
     case 'rematch':
       return typeof data.ready === 'boolean' ? { type: 'rematch', ready: data.ready } : null;
+    case 'presence':
+      return typeof data.visible === 'boolean' ? { type: 'presence', visible: data.visible } : null;
     case 'call':
       return typeof data.joined === 'boolean' && typeof data.mic === 'boolean' && typeof data.cam === 'boolean'
         ? { type: 'call', joined: data.joined, mic: data.mic, cam: data.cam }

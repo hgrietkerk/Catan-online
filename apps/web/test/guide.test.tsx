@@ -72,6 +72,8 @@ describe('uitleg', () => {
     expect(html).toContain('Dit spel: 24 uur per beurt, dus je speelt op je gemak.');
     expect(html).toContain('Wat is er anders?');
     expect(html).toContain('Zet seintjes aan.');
+    expect(html).toContain('afleggen bij een 7, de rover na het afleggen');
+    expect(html).toContain('niet in beeld');
     expect(html).toContain('Zet op beginscherm');
     expect(html).toContain('De tijd geldt voor je hele beurt.');
     expect(html).toContain('jouw klok staat stil tot ze antwoorden');

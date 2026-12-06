@@ -84,6 +84,8 @@ interface Member {
   notified?: string;
   /** Idem voor de reacties op je eigen ruilvoorstel (los, zodat "jij bent aan zet" niet nog eens komt). */
   replied?: string;
+  /** Verbonden én in beeld (zie `presence`); verbonden maar verborgen telt voor seintjes als weg. */
+  visible?: boolean;
   /** Hash van de pincode (terugkomen op een ander apparaat), en de foute pogingen sinds de laatste goede. */
   pin?: string;
   pinFails?: number;
@@ -394,6 +396,9 @@ export class RoomManager {
         return this.signal(conn, msg.to, msg.data);
       case 'push':
         return this.setPush(conn, msg.subscription);
+      case 'presence':
+        if (session?.member && session.member.conn === conn) session.member.visible = msg.visible;
+        return;
       case 'setPin':
         return this.setPin(conn, msg.pin);
       case 'resetPin':
@@ -882,6 +887,17 @@ export class RoomManager {
    * bouwer klaar.
    */
   private timeout(room: Room) {
+    // Wat de bot hier allemaal doet, geeft samen hooguit één seintje per speler (aan het eind).
+    this.quiet = room;
+    try {
+      this.timeoutSteps(room);
+    } finally {
+      this.quiet = null;
+    }
+    this.notifyWaiting(room);
+  }
+
+  private timeoutSteps(room: Room) {
     const game = room.game!;
     const clock = room.clock!;
     const term = `${clock.turnKey}|${clock.kind}|${clock.waitKey}`;
@@ -917,16 +933,13 @@ export class RoomManager {
         // Geen antwoord is "nee" (geen strafpunt: antwoorden is niet verplicht).
         const offer = game.tradeOffer;
         if (!offer) break;
-        // Alle "nee"s tegelijk: wie het voorstel deed, krijgt daarover één seintje, niet één per speler.
-        this.quiet = room;
+        // Alle "nee"s tegelijk: wie het voorstel deed, krijgt daarover één seintje (zie `timeout`).
         offer.responses.forEach((r, p) => {
           const member = room.member(p);
           if (r === 'pending' && member && room.game?.tradeOffer?.id === offer.id) {
             this.apply(room, member, { type: 'respondTrade', offerId: offer.id, accept: false }, 'timeout');
           }
         });
-        this.quiet = null;
-        this.notifyWaiting(room);
         break;
       }
       case 'turn': {
@@ -1185,6 +1198,9 @@ export class RoomManager {
           const n = game.pendingDiscards[p] ?? 0;
           messages.set(m, { key: `${turnKey}|afleggen`, body: `Er is een 7 gegooid: leg ${n} kaarten af.${left}` });
         } else if (p !== game.currentPlayer && offer) {
+          // Een bot trekt zijn voorstel na een paar seconden in: daar is een seintje te laat voor.
+          const from = room.member(offer.from);
+          if (!from || this.isAutopilot(room, from, now)) continue;
           messages.set(m, {
             key: `${turnKey}|ruil|${offer.id}`,
             body: `${names[offer.from] ?? 'Iemand'} doet je een ruilvoorstel.${left}`,
@@ -1193,6 +1209,9 @@ export class RoomManager {
           // Er is gereageerd op jouw ruilvoorstel. Loopt je klok weer, dan staat erbij hoeveel tijd je nog hebt.
           const clockRuns = room.clock?.kind === 'turn' ? left : '';
           messages.set(m, { key: `${turnKey}|reactie|${offer.id}|${reply.sig}`, body: `${reply.body}${clockRuns}`, reply: true });
+        } else if (p === game.currentPlayer && game.phase === 'moveRobber') {
+          // Na een 7 wacht je op wie moet afleggen; daarna ben jij weer aan zet, met de rover.
+          messages.set(m, { key: `${turnKey}|rover`, body: `Jij mag de rover verzetten.${left}` });
         } else if (p === game.currentPlayer) {
           const what =
             game.phase === 'setupSettlement' || game.phase === 'setupRoad'
@@ -1207,12 +1226,16 @@ export class RoomManager {
 
     for (const [m, { key, body, reply }] of messages) {
       const subscription = m.push;
-      if (m.bot || !subscription || m.conn || (reply ? m.replied : m.notified) === key || this.isAutopilot(room, m, now)) continue;
+      if (m.bot || (reply ? m.replied : m.notified) === key || this.isAutopilot(room, m, now)) continue;
+      // Wie het nu in beeld heeft, ziet het zelf: dat telt als gezien (ook als hij straks weggaat).
+      const looking = m.conn !== null && m.visible !== false;
+      if (!looking && !subscription) continue;
       if (reply) {
         m.replied = key;
         // Wie dit krijgt, weet ook dat hij aan zet is: daarover geen apart seintje meer deze beurt.
         m.notified = `${turnKey}|beurt`;
       } else m.notified = key;
+      if (looking || !subscription) continue;
       const payload: PushPayload = { title: `Eiland · kamer ${room.code}`, body, url, tag: `eiland-${room.code}` };
       void notify(subscription, payload).then((result) => {
         if (result === 'gone' && m.push === subscription) {
@@ -1250,6 +1273,7 @@ export class RoomManager {
     if (member) {
       member.conn = conn;
       member.lastSeen = this.opts.now();
+      member.visible = true; // tot de browser zegt dat Eiland niet in beeld is
     }
     this.sessions.set(conn, { room, member });
     room.lastActivity = this.opts.now();

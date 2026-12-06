@@ -79,6 +79,9 @@ describe('nieuwe berichten', () => {
     expect(parseClientMessage(JSON.stringify({ type: 'poke', player: 9 }))).toBeNull();
     expect(parseClientMessage(JSON.stringify({ type: 'rematch', ready: true }))).toEqual({ type: 'rematch', ready: true });
     expect(parseClientMessage(JSON.stringify({ type: 'rematch' }))).toBeNull();
+    // In beeld of niet (voor seintjes als Eiland op de achtergrond staat).
+    expect(parseClientMessage(JSON.stringify({ type: 'presence', visible: false }))).toEqual({ type: 'presence', visible: false });
+    expect(parseClientMessage(JSON.stringify({ type: 'presence', visible: 'nee' }))).toBeNull();
     expect(cleanSettings({ chatFilter: false })).toEqual({ chatFilter: false });
   });
 
