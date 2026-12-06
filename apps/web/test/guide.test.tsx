@@ -91,6 +91,8 @@ describe('uitleg', () => {
     expect(leave).toContain('Even weg — plek bewaren');
     expect(leave).toContain('Alleen de host kan dat.');
     expect(leave).toContain('21 dagen bij een spel op je gemak');
+    expect(leave).toContain('24 uur in de wachtkamer');
+    expect(leave).toContain('houdt zijn plek, ook met het scherm dicht');
   });
 
   it('zegt alleen iets over "dit spel" als er een online spel is', () => {

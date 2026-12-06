@@ -149,11 +149,15 @@ export class Room {
 export interface RoomManagerOptions {
   /** Maximaal aantal gelijktijdige kamers. */
   maxRooms?: number;
-  /** Kamers zonder verbonden spelers worden na deze tijd opgeruimd (ms). */
+  /**
+   * Kamers zonder verbonden spelers worden na deze tijd opgeruimd (ms), geteld vanaf het laatste
+   * dat er gebeurde. Een wachtkamer blijft minstens een dag staan: uitnodigingen moeten blijven werken,
+   * ook als niemand hem open heeft of zich al heeft ingeschreven.
+   */
   idleLobbyMs?: number;
   idleGameMs?: number;
-  /** Lobbyspelers die zo lang weg zijn, verliezen hun plek (ms). */
-  lobbySeatGraceMs?: number;
+  /** Een afgelopen spel (uitslag bekijken, nog een potje). */
+  idleFinishedMs?: number;
   /** Na zoveel ms zonder verbinding neemt de bot het over tijdens een spel. */
   autopilotGraceMs?: number;
   /** Basis-bedenktijd van bots, zodat mensen kunnen volgen wat er gebeurt (ms). Wordt per soort zet en tempo geschaald. */
@@ -283,9 +287,9 @@ export class RoomManager {
   constructor(options: RoomManagerOptions = {}) {
     this.opts = {
       maxRooms: 2000,
-      idleLobbyMs: 30 * 60_000,
+      idleLobbyMs: 24 * 60 * 60_000,
       idleGameMs: 3 * 24 * 60 * 60_000,
-      lobbySeatGraceMs: 2 * 60_000,
+      idleFinishedMs: 30 * 60_000,
       autopilotGraceMs: 30_000,
       botDelayMs: 1000,
       offerPatienceMs: 15_000,
@@ -447,23 +451,21 @@ export class RoomManager {
     }
   }
 
-  /** Ruimt verlaten kamers en vertrokken lobbyspelers op. Geeft het aantal verwijderde kamers. */
+  /**
+   * Ruimt verlaten kamers op. Geeft het aantal verwijderde kamers. Wie zich in de wachtkamer heeft
+   * ingeschreven, houdt zijn plek, ook met het scherm dicht (de host ziet "offline" en kan hem verwijderen).
+   */
   sweep(): number {
     const now = this.opts.now();
     let removed = 0;
     for (const room of this.rooms.values()) {
-      const async = isAsyncGame(room.settings);
-      // Op je gemak komen spelers later binnen en sluiten ze de app: hun plek blijft.
-      if (room.status === 'lobby' && !async) {
-        const stale = room.members.filter((m) => !m.bot && !m.conn && now - m.lastSeen > this.opts.lobbySeatGraceMs);
-        const humans = room.members.filter((m) => !m.bot).length;
-        if (stale.length > 0 && stale.length < humans) {
-          for (const m of stale) this.removeLobbyMember(room, m);
-          this.broadcastRoom(room);
-          this.persist(room);
-        }
-      }
-      const ttl = async ? this.opts.idleAsyncMs : room.status === 'playing' ? this.opts.idleGameMs : this.opts.idleLobbyMs;
+      const ttl = isAsyncGame(room.settings)
+        ? this.opts.idleAsyncMs
+        : room.status === 'playing'
+          ? this.opts.idleGameMs
+          : room.status === 'lobby'
+            ? this.opts.idleLobbyMs
+            : this.opts.idleFinishedMs;
       if (room.connectedCount === 0 && now - room.lastActivity > ttl) {
         this.deleteRoom(room);
         removed++;

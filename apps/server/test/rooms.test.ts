@@ -227,20 +227,57 @@ describe('spel', () => {
 });
 
 describe('opruimen', () => {
-  it('verwijdert verlaten kamers na de wachttijd en lobbyspelers die weg bleven', () => {
-    let now = 0;
-    const { manager, conns, code } = setup(2, { now: () => now, idleLobbyMs: 1000, lobbySeatGraceMs: 100 });
-    manager.disconnect(conns[1]!);
-    now = 200;
-    manager.sweep();
-    expect(conns[0]!.last('room')!.room.players.map((p) => p.name)).toEqual(['Anna']);
+  const HOUR = 60 * 60_000;
 
+  it('een wachtkamer blijft minstens 24 uur staan, ook als niemand hem open heeft', () => {
+    let now = 0;
+    const { manager, conns, code } = setup(1, { now: () => now });
     manager.disconnect(conns[0]!);
-    now = 900;
+    now = 23 * HOUR;
     expect(manager.sweep()).toBe(0);
-    now = 2000;
+    now = 24 * HOUR - 1;
+    expect(manager.sweep()).toBe(0);
+    now = 24 * HOUR + 60_000;
     expect(manager.sweep()).toBe(1);
     expect(manager.rooms.has(code)).toBe(false);
+  });
+
+  it('elke activiteit zet de klok opnieuw: een inschrijving na 20 uur geeft weer 24 uur', () => {
+    let now = 0;
+    const { manager, conns, code, send } = setup(1, { now: () => now });
+    manager.disconnect(conns[0]!);
+    now = 20 * HOUR;
+    const late = new FakeConn();
+    send(late, { type: 'join', code, name: 'Bram' });
+    manager.disconnect(late);
+    now = 40 * HOUR;
+    expect(manager.sweep()).toBe(0);
+    now = 44 * HOUR + 60_000;
+    expect(manager.sweep()).toBe(1);
+  });
+
+  it('wie zich heeft ingeschreven, houdt zijn plek, ook met het scherm dicht (de host ziet "offline")', () => {
+    let now = 0;
+    const { manager, conns } = setup(3, { now: () => now });
+    manager.disconnect(conns[1]!);
+    manager.disconnect(conns[2]!);
+    now = 5 * HOUR;
+    manager.sweep();
+    // De host komt terug (of had het scherm nog open): iedereen staat er nog.
+    const players = conns[0]!.last('room')!.room.players;
+    expect(players.map((p) => p.name)).toEqual(['Anna', 'Bram', 'Cem']);
+    expect(players.map((p) => p.connected)).toEqual([true, false, false]);
+  });
+
+  it('een afgelopen spel zonder iemand online verdwijnt na 30 minuten', () => {
+    let now = 0;
+    const { manager, conns, room } = setup(1, { now: () => now });
+    room().status = 'finished';
+    manager.disconnect(conns[0]!);
+    now = 29 * 60_000;
+    expect(manager.sweep()).toBe(0);
+    now = 31 * 60_000;
+    expect(manager.sweep()).toBe(1);
   });
 });
 
