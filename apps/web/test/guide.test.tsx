@@ -76,7 +76,7 @@ describe('uitleg', () => {
     expect(html).toContain('De tijd geldt voor je hele beurt.');
     expect(html).toContain('jouw klok staat stil tot ze antwoorden');
     expect(html).toContain('Vergeet Beurt beëindigen niet.');
-    expect(html).toContain('Jij krijgt geen seintje als ze antwoorden');
+    expect(html).toContain('dan krijg je een seintje bij elke reactie');
     expect(html).toContain('Seintje aan … via WhatsApp');
   });
 
@@ -91,6 +91,8 @@ describe('uitleg', () => {
     expect(leave).toContain('Even weg — plek bewaren');
     expect(leave).toContain('Alleen de host kan dat.');
     expect(leave).toContain('21 dagen bij een spel op je gemak');
+    expect(leave).toContain('24 uur in de wachtkamer');
+    expect(leave).toContain('houdt zijn plek, ook met het scherm dicht');
   });
 
   it('zegt alleen iets over "dit spel" als er een online spel is', () => {

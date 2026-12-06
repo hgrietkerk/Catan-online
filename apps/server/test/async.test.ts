@@ -1,7 +1,7 @@
-import { legalActions } from '@catan-online/engine';
+import { chooseBotAction, createRandom, legalActions, mustDiscard, type TradeOffer } from '@catan-online/engine';
 import type { ClientMessage, PushPayload, PushSubscriptionData, ServerMessage } from '@catan-online/protocol';
 import { describe, expect, it } from 'vitest';
-import { formatDuration, RoomManager, waitingFor, type Connection, type PushResult } from '../src/rooms.js';
+import { formatDuration, RoomManager, tradeReplies, waitingFor, type Connection, type PushResult } from '../src/rooms.js';
 import { MemoryStore } from '../src/store.js';
 
 type Msg<T extends ServerMessage['type']> = Extract<ServerMessage, { type: T }>;
@@ -214,6 +214,103 @@ describe('seintjes (pushmeldingen)', () => {
     manager.disconnect(connFor(1 - first));
     for (let i = 0; i < 2; i++) send(connFor(first), { type: 'action', seq: i, action: legalActions(room().game!, first)[0]! });
     expect(waitingFor(room().game!)).toEqual([1 - first]);
+    expect(sent).toEqual([]);
+  });
+
+  it('reacties op je ruilvoorstel: wie ja of nee zegt of een tegenbod doet, en wat je nu kunt', () => {
+    const none = { wood: 0, brick: 0, wool: 0, grain: 0, ore: 0 };
+    const offer = (responses: TradeOffer['responses']): TradeOffer => ({ id: 3, from: 0, give: { ...none, wood: 1 }, receive: { ...none, brick: 1 }, responses });
+    const names = ['Anna', 'Bram', 'Cem', 'Dewi'];
+    expect(tradeReplies(offer([null, 'pending', 'pending', 'pending']), names)).toBeNull();
+    expect(tradeReplies(offer([null, 'rejected', 'pending', 'pending']), names)!.body).toBe('Je ruilvoorstel: Bram zegt nee. Nog 2 antwoorden open.');
+    expect(tradeReplies(offer([null, 'rejected', 'accepted', 'pending']), names)!.body).toBe(
+      'Je ruilvoorstel: Cem wil ruilen, Bram zegt nee. Ruil je met Cem? Nog 1 antwoord open.',
+    );
+    expect(tradeReplies(offer([null, 'countered', 'accepted', 'accepted']), names)!.body).toBe(
+      'Je ruilvoorstel: Cem en Dewi willen ruilen, Bram doet een tegenbod. Kies met wie je ruilt.',
+    );
+    expect(tradeReplies(offer([null, 'rejected', 'rejected', 'rejected']), names)!.body).toBe(
+      'Je ruilvoorstel: Bram, Cem en Dewi zeggen nee. Niemand wil ruilen.',
+    );
+    // Elke nieuwe reactie geeft een ander kenmerk (en dus een nieuw seintje).
+    const sigs = [
+      offer([null, 'rejected', 'pending', 'pending']),
+      offer([null, 'rejected', 'accepted', 'pending']),
+      offer([null, 'rejected', 'accepted', 'countered']),
+    ].map((o) => tradeReplies(o, names)!.sig);
+    expect(new Set(sigs).size).toBe(3);
+  });
+
+  /** Drie spelers op je gemak met seintjes aan, in de hoofdfase; de speler aan de beurt doet een ruilvoorstel en gaat weg. */
+  function offerAndLeave() {
+    const t = setup({ humans: 3 });
+    const { manager, conns, send, room, connFor, nameOf, sent } = t;
+    for (const c of conns) send(c, { type: 'push', subscription: sub(nameOf(c)) });
+    send(conns[0]!, { type: 'start' });
+    const random = createRandom(5);
+    const act = (p: number, action = chooseBotAction(room().game!, p, random)!) =>
+      send(connFor(p), { type: 'action', seq: room().game!.version, action });
+    while (room().game!.phase.startsWith('setup')) act(room().game!.currentPlayer);
+    act(room().game!.currentPlayer, { type: 'rollDice' });
+    while (room().game!.phase !== 'main') {
+      const g = room().game!;
+      act(g.players.find((pl) => mustDiscard(g, pl.id) > 0)?.id ?? g.currentPlayer);
+    }
+    const me = room().game!.currentPlayer;
+    const [first, second] = [0, 1, 2].filter((p) => p !== me) as [number, number];
+    room().game!.players[me]!.hand.wood += 1;
+    for (const p of [first, second]) room().game!.players[p]!.hand.brick += 1;
+    act(me, { type: 'offerTrade', give: { wood: 1 }, receive: { brick: 1 } });
+    manager.disconnect(connFor(me));
+    sent.length = 0;
+    const name = (p: number) => room().members.find((m) => m.id === p)!.name;
+    const offerId = room().game!.tradeOffer!.id;
+    return { ...t, act, me, first, second, name, offerId };
+  }
+
+  it('wie een ruilvoorstel deed en weg is, krijgt bij elke reactie een seintje', () => {
+    const { act, me, first, second, name, offerId, sent, code } = offerAndLeave();
+    act(first, { type: 'respondTrade', offerId, accept: false });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.to).toBe(name(me));
+    // Nog wachten op de ander: jouw klok staat stil, dus geen "je hebt nog …".
+    expect(sent[0]!.payload).toEqual({
+      title: `Eiland · kamer ${code}`,
+      body: `Je ruilvoorstel: ${name(first)} zegt nee. Nog 1 antwoord open.`,
+      url: `/?kamer=${code}`,
+      tag: `eiland-${code}`,
+    });
+    act(second, { type: 'respondTrade', offerId, accept: true });
+    expect(sent).toHaveLength(2);
+    // Nu loopt je klok weer: erbij hoeveel tijd je nog hebt.
+    expect(sent[1]!.payload.body).toBe(`Je ruilvoorstel: ${name(second)} wil ruilen, ${name(first)} zegt nee. Ruil je met ${name(second)}? Je hebt nog 24 uur.`);
+    expect(sent.every((s) => s.to === name(me))).toBe(true);
+  });
+
+  it('geen antwoord op tijd: één seintje voor alle "nee"s samen, en daarna geen "jij bent aan zet" meer', () => {
+    const { manager, me, first, second, name, sent, time, room } = offerAndLeave();
+    time.now += DAY * 1000 + 1;
+    manager.tick();
+    expect(room().game!.tradeOffer!.responses.filter((r) => r === 'rejected')).toHaveLength(2);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.to).toBe(name(me));
+    const both = [name(first), name(second)];
+    expect(sent[0]!.payload.body).toMatch(new RegExp(`^Je ruilvoorstel: (${both[0]} en ${both[1]}|${both[1]} en ${both[0]}) zeggen nee\\. Niemand wil ruilen\\. Je hebt nog `));
+    // Ook als de bot daarna je beurt afmaakt (voorstel intrekken, beëindigen): geen tweede seintje aan jou.
+    time.now += DAY * 1000 + 1;
+    manager.tick();
+    expect(room().game!.currentPlayer).not.toBe(me);
+    expect(sent.filter((s) => s.to === name(me))).toHaveLength(1);
+  });
+
+  it('wie online is, krijgt geen seintje over reacties', () => {
+    const { act, first, offerId, sent, send, room, me } = offerAndLeave();
+    // Terug in de kamer (opnieuw verbinden met het eigen token).
+    const back = new FakeConn();
+    const token = room().members.find((m) => m.id === me)!.token;
+    send(back, { type: 'resume', code: room().code, token });
+    expect(back.last('error')).toBeUndefined();
+    act(first, { type: 'respondTrade', offerId, accept: false });
     expect(sent).toEqual([]);
   });
 
