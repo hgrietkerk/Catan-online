@@ -12,8 +12,10 @@ import {
   flightPath,
   forcedScene,
   emptyGrid,
+  hasFreshMessage,
   measureCells,
   nextGap,
+  pickMessage,
   RAFT_CALLS,
   SCENES,
   sizeFor,
@@ -21,6 +23,7 @@ import {
   type Flight,
   type Rng,
   type SceneKind,
+  type SkyMessage,
 } from '../game/seaLife';
 import { useMediaQuery } from '../game/useMediaQuery';
 
@@ -38,6 +41,8 @@ export interface Shown {
   flight?: Flight;
   /** Spandoek of wat de schipbreukeling roept. */
   text?: string;
+  /** Een bericht van een speler: wie het spandoek liet vliegen. */
+  from?: string;
 }
 
 const LINE = { strokeLinejoin: 'round', strokeLinecap: 'round' } as const;
@@ -149,11 +154,34 @@ function Plane({ s }: { s: Shown }) {
     <div className={`plane-tow${s.flight!.dir === -1 ? ' back' : ''}`}>
       <div className="tow-shadow" />
       <div className="plane-bob">
-        <span className="tow-banner">{s.text}</span>
+        <span className="tow-banner">
+          {s.text}
+          {s.from && <span className="tow-from">{s.from}</span>}
+        </span>
         <svg className="tow-rope" viewBox="0 0 26 10" width={26} height={10}>
           <path d="M0 5 Q13 8.5 26 3" fill="none" stroke="#5a4a3a" strokeWidth={0.9} />
         </svg>
         <PlaneArt />
+      </div>
+    </div>
+  );
+}
+
+/** Het vliegtuigje met een spandoek, stil op zijn plek: het voorbeeld in het venster "Spandoek". */
+export function TowPreview({ text, from }: { text: string; from?: string }) {
+  return (
+    <div className="tow-preview" aria-hidden>
+      <div className="plane-tow">
+        <div className="plane-bob">
+          <span className="tow-banner">
+            {text}
+            {from && <span className="tow-from">{from}</span>}
+          </span>
+          <svg className="tow-rope" viewBox="0 0 26 10" width={26} height={10}>
+            <path d="M0 5 Q13 8.5 26 3" fill="none" stroke="#5a4a3a" strokeWidth={0.9} />
+          </svg>
+          <PlaneArt />
+        </div>
       </div>
     </div>
   );
@@ -636,15 +664,23 @@ const SLICE_MS = 5;
  * Kies een plek en de details voor een tafereel; `null` als er nu geen open zee voor is (of als `alive`
  * intussen nee zegt). Het meten van open zee gaat in stukjes, tussen de beelden door.
  */
-export async function placeScene(kind: SceneKind, id: number, names: string[], rng: Rng, alive: () => boolean = () => true): Promise<Shown | null> {
+export async function placeScene(
+  kind: SceneKind,
+  id: number,
+  names: string[],
+  rng: Rng,
+  alive: () => boolean = () => true,
+  message: SkyMessage | null = null,
+): Promise<Shown | null> {
   const def = SCENES[kind];
   const view = { w: window.innerWidth, h: window.innerHeight };
   const big = sizeFor(view);
   if (def.layer === 'lucht') {
-    const text = kind === 'vliegtuig' ? bannerText(names, rng) : undefined;
-    const length = (kind === 'vliegtuig' ? 130 + text!.length * 8 : 100) * big;
+    const text = kind === 'vliegtuig' ? (message?.text ?? bannerText(names, rng)) : undefined;
+    const from = kind === 'vliegtuig' ? message?.from : undefined;
+    const length = (kind === 'vliegtuig' ? 130 + (text!.length + (from ? from.length * 0.75 + 2 : 0)) * 8 : 100) * big;
     const flight = flightPath(view, length, def.speed! * big, rng);
-    return { id, kind, ms: flight.ms, x: 0, y: 0, scale: big, flip: false, flight, text };
+    return { id, kind, ms: flight.ms, x: 0, y: 0, scale: big, flip: false, flight, text, ...(from ? { from } : {}) };
   }
   const seen = new Map<Element, boolean>();
   const isOpen = (x: number, y: number) => {
@@ -671,15 +707,21 @@ export async function placeScene(kind: SceneKind, id: number, names: string[], r
 interface Props {
   /** Namen van de spelers (voor het spandoek: "Hup Erik!"). */
   names: string[];
+  /** Berichten van spelers op het spandoek (online): die vliegen meteen en daarna geregeld langs. */
+  messages?: SkyMessage[];
 }
 
 /** De twee lagen (water en lucht) en de planning: één tafereel tegelijk, met rust ertussen. */
-export function SeaLife({ names }: Props) {
+export function SeaLife({ names, messages = [] }: Props) {
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
   const { on } = useSeaLife();
   const [shown, setShown] = useState<Shown | null>(null);
   const nameRef = useRef(names);
   nameRef.current = names;
+  const messageRef = useRef(messages);
+  messageRef.current = messages;
+  /** Een nieuw bericht: niet de hele rust afwachten (gezet door de planning hieronder). */
+  const nudgeRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     if (reduced || !on) return;
@@ -690,32 +732,64 @@ export function SeaLife({ names }: Props) {
     let id = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let alive = true;
+    /** Er speelt nu iets (of het wordt geplaatst): dan niet voordringen. */
+    let busy = false;
+    /** Per bericht wanneer het hier voor het laatst vloog, en hoeveel taferelen er sindsdien waren. */
+    const flown = new Map<string, number>();
+    let since = 0;
     const wait = (ms: number) => {
+      clearTimeout(timer);
       timer = setTimeout(() => void tick(), ms);
+    };
+    nudgeRef.current = () => {
+      if (!busy && hasFreshMessage(messageRef.current, flown, Date.now())) wait(1500);
     };
     async function tick() {
       // In een andere tab of met de telefoon op slot: niets afspelen, straks weer kijken.
       if (document.visibilityState === 'hidden') return wait(5000);
-      if (bag.length === 0) bag = fillBag(rng, last);
-      const kind = forced ?? bag.shift()!;
-      const scene = await placeScene(kind, ++id, nameRef.current, rng, () => alive);
+      busy = true;
+      const now = Date.now();
+      let message = forced && forced !== 'vliegtuig' ? null : pickMessage(messageRef.current, flown, forced ? Infinity : since, now);
+      let kind: SceneKind;
+      if (forced) kind = forced;
+      else if (message) kind = 'vliegtuig';
+      else {
+        if (bag.length === 0) bag = fillBag(rng, last);
+        kind = bag.shift()!;
+        // Het vliegtuigje komt toch langs: dan met een bericht, als er een rondvliegt.
+        if (kind === 'vliegtuig') message = pickMessage(messageRef.current, flown, Infinity, now);
+      }
+      const scene = await placeScene(kind, ++id, nameRef.current, rng, () => alive, message);
       if (!alive) return;
       // Geen open zee voor dit tafereel (bijv. een klein scherm): zo meteen het volgende.
-      if (!scene) return wait(forced ? 1500 : 4000);
+      if (!scene) {
+        busy = false;
+        return wait(forced ? 1500 : 4000);
+      }
       last = kind;
+      if (message) {
+        flown.set(message.id, now);
+        since = 0;
+      } else since++;
       setShown(scene);
       timer = setTimeout(() => {
         setShown(null);
+        busy = false;
         wait(forced ? 1200 : nextGap(rng, false));
       }, scene.ms + 200);
     }
     wait(forced ? 600 : nextGap(rng, true));
     return () => {
       alive = false;
+      nudgeRef.current = () => {};
       clearTimeout(timer);
       setShown(null);
     };
   }, [reduced, on]);
+
+  // Een nieuw bericht (ook je eigen, net verstuurd): binnen een paar tellen in de lucht.
+  const messageKey = messages.map((m) => m.id).join(' ');
+  useEffect(() => nudgeRef.current(), [messageKey]);
 
   const layer = shown ? SCENES[shown.kind].layer : null;
   return (

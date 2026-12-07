@@ -389,6 +389,13 @@ function Online({ context }: { context: GuideContext }) {
           het dan uit onder <strong>Menu → Zeeleven</strong>.
         </li>
         <li>
+          Zelf iets op het <strong>spandoek</strong>? Kies <strong>Menu → ✈️ Spandoek</strong> (of ✈️ naast Stuur in de
+          chat), typ een bericht van hooguit 40 tekens en kies hoe lang het rondvliegt: 1, 2, 4 of 8 uur. Het vliegtuigje
+          komt er meteen mee langs en daarna om de paar minuten, bij iedereen die Eiland open heeft; wie later kijkt, ziet
+          het dan als eerste. Het bericht staat ook in de chat. Een nieuw spandoek vervangt het jouwe; weghalen kan in
+          hetzelfde venster.
+        </li>
+        <li>
           Bouwen is een feestje: bij een dorp of stad schudt het bord even, met confetti, een lichtbundel,{' '}
           <strong>+1 punt</strong> en vuurwerk. Na een worp vliegen de kaarten <strong>in een boog</strong> van de tegel naar
           wie ze krijgt. Staat op je apparaat <em>minder beweging</em> aan, dan blijft het rustig.

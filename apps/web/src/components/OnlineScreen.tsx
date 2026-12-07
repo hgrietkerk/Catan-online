@@ -26,6 +26,8 @@ import { LeaveDialog } from './LeaveDialog';
 import { NotifyPanel, whatsappLink } from './NotifyPanel';
 import { OtherDeviceDialog } from './OtherDevice';
 import { PinDialog } from './Pin';
+import { BannerDialog } from './BannerDialog';
+import { skyMessages } from '../game/banners';
 import { CallPanel } from './CallPanel';
 import type { Responder } from './ActionPanel';
 import { Chat } from './Chat';
@@ -570,10 +572,14 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
   const [leaving, setLeaving] = useState(false);
   const [device, setDevice] = useState(false);
   const [pinOpen, setPinOpen] = useState(false);
+  const [bannerOpen, setBannerOpen] = useState(false);
   const myName = room.players.find((p) => p.id === me)?.name ?? '';
   const myPin = room.players.find((p) => p.id === me)?.pin ?? false;
   const canMove = snapshot.token !== null && me !== null;
   const { muted: mutedNames, toggle: toggleMutedName } = useMuted(room.code);
+  // Spandoeken van wie je gedempt hebt, vliegen bij jou niet.
+  const sky = useMemo(() => skyMessages(room.banners, Date.now()).filter((m) => !mutedNames.has(m.from)), [room.banners, mutedNames]);
+  const openBanner = me !== null ? () => setBannerOpen(true) : undefined;
   const names = useMemo(() => {
     const list: string[] = [];
     for (const p of room.players) list[p.id] = p.name;
@@ -709,6 +715,8 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
         onAroundChange={setSeatsAround}
         call={call.state.joined ? { mic: call.state.mic, cam: call.state.cam, toggleMic: call.toggleMic, toggleCam: call.toggleCam } : null}
         chatCount={snapshot.chat.length}
+        skyMessages={sky}
+        onBanner={openBanner}
         leave={{
           label: 'Verlaten',
           onClick: () => {
@@ -743,6 +751,7 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
             muted={mutedNames}
             adult={!room.settings.chatFilter}
             bots={chatBots(snapshot, room)}
+            onBanner={openBanner}
           />
         }
         social={social}
@@ -766,6 +775,16 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
               : undefined
           }
           onClose={() => setLeaving(false)}
+        />
+      )}
+      {bannerOpen && me !== null && (
+        <BannerDialog
+          banners={room.banners ?? []}
+          me={me}
+          myName={myName}
+          onSend={(text, hours) => client.sendBanner(text, hours)}
+          onRemove={() => client.removeBanner()}
+          onClose={() => setBannerOpen(false)}
         />
       )}
       {device && canMove && <OtherDeviceDialog code={room.code} token={snapshot.token!} name={myName} onClose={() => setDevice(false)} />}

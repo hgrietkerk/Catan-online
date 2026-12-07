@@ -1,6 +1,7 @@
 import type { Action, Advice, GameEvent, PlayerView } from '@catan-online/engine';
 import {
   WS_PATH,
+  type BannerHours,
   type ChatMessage,
   type ClientMessage,
   type IceServerConfig,
@@ -145,6 +146,15 @@ export class OnlineClient {
 
   sendChat(text: string) {
     this.send({ type: 'chat', text });
+  }
+
+  /** Een spandoek laten vliegen (vervangt je vorige), of je spandoek weghalen. */
+  sendBanner(text: string, hours: BannerHours) {
+    this.send({ type: 'banner', text, hours });
+  }
+
+  removeBanner() {
+    this.send({ type: 'bannerDown' });
   }
 
   start() {
