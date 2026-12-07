@@ -9,7 +9,7 @@
  *   host   → `start` → iedereen ontvangt `room` + `game`
  *   speler → `action` → iedereen ontvangt `events` + `game`, of de speler krijgt `rejected`
  */
-import type { Action, Advice, GameEvent, PlayerId, PlayerView, RuleError } from '@catan-online/engine';
+import type { Action, Advice, GameEvent, PlayerId, PlayerReview, PlayerView, RuleError } from '@catan-online/engine';
 
 export { filterProfanity } from './profanity.js';
 export * from './labels.js';
@@ -287,7 +287,9 @@ export type ClientMessage =
   /** Je eigen pincode instellen of wijzigen. */
   | { type: 'setPin'; pin: string }
   /** Host: een nieuwe pincode maken voor een speler die de zijne kwijt is (alleen de host krijgt hem te zien). */
-  | { type: 'resetPin'; player: PlayerId };
+  | { type: 'resetPin'; player: PlayerId }
+  /** Na afloop: de terugblik van de ultra-bot op jouw spel (pech of eigen keuzes?). */
+  | { type: 'review' };
 
 // ---------------------------------------------------------------------------
 // Pushmeldingen (Web Push)
@@ -528,6 +530,11 @@ export type ServerMessage =
   | { type: 'pinIssued'; player: PlayerId; pin: string }
   /** Je eigen pincode is opgeslagen. */
   | { type: 'pinSaved' }
+  /**
+   * Antwoord op `review`: jouw terugblik (`null` = niet beschikbaar, bijv. een spel van vóór het actielog),
+   * plus het netto geluk van iedere speler in kaarten (dat is openbaar: dobbelstenen, rover en stelen ziet iedereen).
+   */
+  | { type: 'review'; review: PlayerReview | null; luck: number[] }
   | { type: 'error'; code: ServerErrorCode; message: string };
 
 // ---------------------------------------------------------------------------
@@ -634,6 +641,7 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     case 'start':
     case 'addBot':
     case 'back':
+    case 'review':
       return { type: data.type };
     case 'settings': {
       const settings = cleanSettings(data.settings);

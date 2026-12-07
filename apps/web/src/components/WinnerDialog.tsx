@@ -15,10 +15,12 @@ interface Props {
   actions: ReactNode;
   /** Venster dicht om het eindbord te bekijken. */
   onViewBoard: () => void;
+  /** De terugblik van de ultra-bot openen (pech of eigen keuzes?), als die er kan zijn. */
+  onReview?: () => void;
 }
 
 /** Na afloop: wie er won, de eindstand als balkjes en de prijzen. */
-export function WinnerDialog({ view, names, me, stats, awards, actions, onViewBoard }: Props) {
+export function WinnerDialog({ view, names, me, stats, awards, actions, onViewBoard, onReview }: Props) {
   const winner = view.winner ?? view.currentPlayer;
   const points = (p: (typeof view.players)[number]) => p.finalPoints ?? p.publicPoints;
   const ranked = [...view.players].sort((a, b) => points(b) - points(a));
@@ -72,6 +74,11 @@ export function WinnerDialog({ view, names, me, stats, awards, actions, onViewBo
           onder Statistieken.
         </p>
 
+        {onReview && (
+          <button type="button" className="review-open" onClick={onReview}>
+            <span aria-hidden>🔍</span> Terugblik: pech of eigen keuzes?
+          </button>
+        )}
         {actions}
         <button type="button" className="text-link" onClick={onViewBoard}>
           Eerst het bord bekijken

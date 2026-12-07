@@ -14,6 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { computeAwards } from '../game/awards';
 import { describeEvent, PLAYER_COLORS, PLAYER_INK, RESOURCE_LABEL } from '../game/labels';
 import { buildRecaps, recapsSince } from '../game/recap';
+import type { ReviewSource } from '../game/review';
 import { computeStats } from '../game/stats';
 import { turnStatus, type TurnStatus } from '../game/turnStatus';
 import { useGameFeedback } from '../game/useGameFeedback';
@@ -41,6 +42,7 @@ import { TableChat } from './TableChat';
 import { TradeDialog } from './TradeDialog';
 import { ClockNotes, TurnClock } from './TurnClock';
 import { RecapTicker, TurnRecapPanel } from './TurnRecap';
+import { ReviewDialog } from './ReviewDialog';
 import { WinnerDialog } from './WinnerDialog';
 import { useMediaQuery } from '../game/useMediaQuery';
 import { canTilt, loadTilt, saveTilt } from '../game/boardTilt';
@@ -104,6 +106,8 @@ export interface GameTableProps {
   /** Microfoon en camera in het dock, als je in het gesprek zit. */
   call?: DockCall | null;
   gameOverActions: ReactNode;
+  /** Na afloop: de terugblik van de ultra-bot (pech of eigen keuzes?). Zonder: geen knop. */
+  review?: ReviewSource;
 }
 
 const EMPTY: Highlights = { vertices: new Set(), edges: new Set(), hexes: new Set() };
@@ -160,6 +164,7 @@ export function GameTable(props: GameTableProps) {
   const [devPick, setDevPick] = useState<DevPick>(null);
   const [tradeOpen, setTradeOpen] = useState(false);
   const [showWinner, setShowWinner] = useState(true);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [drawer, setDrawerState] = useState(loadDrawer);
   // Het bord gekanteld (3D) of plat, per apparaat bewaard. Standaard gekanteld (als de browser het kan).
   const [tilt, setTiltState] = useState(loadTilt);
@@ -654,7 +659,7 @@ export function GameTable(props: GameTableProps) {
         />
       )}
 
-      {view.phase === 'gameOver' && view.winner !== null && showWinner && (
+      {view.phase === 'gameOver' && view.winner !== null && showWinner && !reviewOpen && (
         <WinnerDialog
           view={view}
           names={names}
@@ -664,6 +669,22 @@ export function GameTable(props: GameTableProps) {
           awards={awards}
           actions={props.gameOverActions}
           onViewBoard={() => setShowWinner(false)}
+          onReview={
+            props.review
+              ? () => {
+                  props.review!.request();
+                  setReviewOpen(true);
+                }
+              : undefined
+          }
+        />
+      )}
+      {view.phase === 'gameOver' && reviewOpen && props.review && (
+        <ReviewDialog
+          state={props.review.state ?? { status: 'loading' }}
+          names={names}
+          initial={props.online ? me : null}
+          onClose={() => setReviewOpen(false)}
         />
       )}
     </div>

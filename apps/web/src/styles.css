@@ -1782,6 +1782,9 @@ details.group summary h3 {
   height: 100vh;
   height: 100dvh;
   min-height: 560px;
+  /* De voorrand van het gekantelde bord is door het perspectief breder dan het scherm; zonder dit
+     zoomt een telefoon uit en vallen vensters rechts buiten beeld. `clip` maakt geen scrollvak. */
+  overflow-x: clip;
 }
 
 /* De effectenlaag: één canvas over het hele scherm, boven bord en stoelen, onder de kopbalk en vensters. */
@@ -7354,4 +7357,254 @@ button.advice-link[aria-expanded='true'] {
 
 .sky-size {
   transform-origin: 0 0;
+}
+
+/* ---------- Terugblik na afloop: pech of eigen keuzes? ---------- */
+
+.review-open {
+  width: 100%;
+  font-weight: 600;
+}
+
+.review-dialog {
+  width: min(36rem, 100%);
+}
+
+.review-body h3 {
+  margin: 1.3rem 0 0.5rem;
+}
+
+.review-wait {
+  padding: 1.2rem 0;
+  text-align: center;
+  color: var(--text-muted);
+  animation: review-pulse 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes review-pulse {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.review-verdict {
+  margin-top: 0.4rem;
+  padding: 0.8rem 1rem;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  border-left: 6px solid var(--border-deep);
+}
+
+.review-verdict p {
+  margin: 0;
+}
+
+.review-verdict.verdict-pech {
+  border-left-color: var(--red);
+}
+
+.review-verdict.verdict-keuzes {
+  border-left-color: var(--gold-deep);
+}
+
+.review-verdict.verdict-beide {
+  border-left-color: #8a4f9e;
+}
+
+.review-verdict.verdict-geluk,
+.review-verdict.verdict-weinig {
+  border-left-color: var(--green);
+}
+
+.review-headline {
+  font: 400 clamp(24px, 5vw, 30px) / 1.15 var(--serif);
+  margin-bottom: 0.3rem !important;
+}
+
+.review-balance {
+  margin: 0.9rem 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.review-balance > div {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr;
+  align-items: center;
+  gap: 10px;
+}
+
+.review-balance dt {
+  font-weight: 600;
+}
+
+.review-balance dd {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.review-track,
+.review-diverge {
+  position: relative;
+  flex: 1;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--seg);
+  overflow: hidden;
+}
+
+.review-track > span {
+  display: block;
+  height: 100%;
+  min-width: 3px;
+  border-radius: 7px;
+}
+
+.review-amount {
+  flex: none;
+  width: 6.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.fill-luck {
+  background: var(--red);
+}
+
+.fill-good {
+  background: var(--green);
+}
+
+.fill-choice {
+  background: var(--gold-deep);
+}
+
+.review-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 !important;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.review-list li + li {
+  margin-top: 0 !important;
+}
+
+.review-item {
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.review-item p {
+  margin: 0.25rem 0 0 !important;
+  font-size: 0.93rem;
+  color: var(--text-mid);
+}
+
+.review-item-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.review-item-head strong {
+  flex: 1 1 12rem;
+}
+
+.review-turn {
+  flex: none;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.review-cards {
+  flex: none;
+  margin-left: auto;
+  font: 400 1.15rem/1 var(--serif);
+  font-variant-numeric: tabular-nums;
+}
+
+.review-item.minus .review-cards {
+  color: var(--red);
+}
+
+.review-item.plus .review-cards {
+  color: var(--green);
+}
+
+.review-table {
+  list-style: none;
+  margin: 0;
+  padding: 0 !important;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.review-table li {
+  display: grid;
+  grid-template-columns: minmax(0, 8rem) 1fr 2.6rem;
+  align-items: center;
+  gap: 10px;
+  margin-top: 0 !important;
+}
+
+.review-table-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.review-diverge::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--border-deep);
+}
+
+.review-diverge > span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.review-how {
+  margin-top: 1.2rem !important;
+}
+
+@media (max-width: 480px) {
+  .review-balance > div {
+    grid-template-columns: 6.2rem 1fr;
+  }
+
+  .review-amount {
+    width: 5.6rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .review-wait {
+    animation: none;
+  }
 }

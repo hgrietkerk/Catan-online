@@ -672,6 +672,7 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
         events={snapshot.events}
         intro={`Spel gestart met ${names.join(', ')}.`}
         dispatch={dispatch}
+        review={view.phase === 'gameOver' && room.you !== null ? { state: snapshot.review, request: () => client.requestReview() } : undefined}
         responders={responders}
         online
         connected={connected}

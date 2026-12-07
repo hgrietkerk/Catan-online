@@ -37,6 +37,7 @@ legalActions(state, state.currentPlayer); // alle legale acties met eindige para
 | `STANDARD_GRAPH` | Bordgraaf: 19 tegels, 54 hoekpunten, 72 randen, met buren en posities voor de UI. |
 | `chooseBotAction(state, player, random, level)` | Heuristische bot met vier niveaus (`BotLevel`): **easy** maakt bewust foutjes en is mild bij ruilen, **normal** is de standaardbot, **hard** kiest het dichtstbijzijnde doel (rekening houdend met bankruil), houdt zijn hand onder de limiet, jaagt op de koploper en doet zelf één 1-op-1-ruilvoorstel per beurt (wacht op reacties: `null`), **ultra** speelt om te winnen (zie hieronder). Gemeten over 700 spellen tegen drie normale bots: easy wint ±1%, normal 25% (eerlijk), hard ±38%. Algemeen: bouwt op goede plekken, spaart voor steden, handelt met de bank, zet de rover bij de leider, reageert verstandig op ruilaanbiedingen. Gebruikt alleen informatie die een speler ook heeft. Vier bots spelen een spel in ±80 beurten en verslaan willekeurige spelers in vrijwel elk spel. |
 | `adviseAction(state, player, names?)` | Trainingsmodus: wat de ultra-bot nu zou doen (`action`, precies de zet van `chooseBotAction(…, 'ultra')`) met uitleg in gewone taal: `title`, `reasons` en `plan` (waarvoor je spaart). `null` als de speler niets hoeft te doen. Zie hieronder. |
+| `reviewGame(initial, log, names?)` | Terugblik na afloop: speelt het spel na uit de beginstand en alle zetten (`LoggedAction[]`) en zegt per speler wat **pech** was en wat aan **eigen keuzes** lag, in kaarten. `null` als het logboek niet klopt. Zie hieronder. |
 | `chooseRandomAction`, `simulateGame` | Random-bot en simulator (`bots`-optie per speler) voor tests. |
 
 ## 5–6 spelers
@@ -83,6 +84,25 @@ nieuwe grondstoffen en havens bij de opbouw; het doel waarvoor je spaart en wat 
 stelen; handbeheer (niet met te veel kaarten de beurt uit); waarom een ruil wel of niet. Net als de bot gebruikt het
 alleen wat de speler zelf ziet, dus de server kan het veilig per speler meesturen. Bij gelijke keuzes beslist een vaste
 toevalsbron per stand, zodat het advies niet verspringt.
+
+### Terugblik: pech of eigen keuzes?
+
+`reviewGame` (`src/bots/review.ts`) speelt een afgelopen spel zet voor zet na en telt alles in kaarten, zodat pech en
+fouten naast elkaar passen.
+
+- **Pech en geluk** (`luckItems`, `luck`): de dobbelstenen tegenover wat je gebouwen gemiddeld opleveren; de rover op je
+  tegels, wat er van je gestolen werd, monopolies en afleggen bij een 7, elk vergeleken met wat *normaal* is bij jouw
+  opbrengst (wie veel kaarten krijgt, raakt er ook meer kwijt). Afleggen telt alleen als pech als je het niet kon
+  voorkomen. Over de tafel heen is rover/stelen/monopolie ongeveer nul.
+- **Eigen keuzes** (`choiceItems`, `choices`): momenten waarop de ultra-bot het anders had gedaan, met een schatting van
+  de kosten: een zwakke beginplek (veel minder kansstipjes dan de beste plek), een stad of dorp dat je kon bouwen maar
+  liet liggen, met te veel kaarten de beurt uit en daarna moeten afleggen, de rover op je eigen tegel, een ridder die
+  bleef liggen terwijl de rover jou hinderde, ongebruikte ontwikkelingskaarten (niet voor de winnaar).
+- **Oordeel** (`verdict`, `headline`, `summary`): `pech`, `keuzes`, `beide`, `weinig` of `geluk`; het ene telt als
+  "vooral" als het minstens twee keer zo groot is als het andere.
+
+De server bewaart de zetten al (om te hervatten) en rekent de terugblik pas uit als iemand erom vraagt; aan één scherm
+bewaart de app zelf de beginstand en de zetten.
 
 ## Acties
 

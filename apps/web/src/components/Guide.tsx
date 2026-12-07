@@ -281,6 +281,15 @@ function Rules({ context }: { context: GuideContext }) {
         <li>De bot kijkt alleen naar wat jij ook ziet: je eigen kaarten, het bord en hoeveel kaarten de anderen hebben.</li>
       </ul>
 
+      <h3>Terugblik: pech of eigen keuzes?</h3>
+      <p>
+        Na afloop staat in het eindvenster <strong>🔍 Terugblik</strong>, ook zonder training. De ultra-bot speelt dan het hele
+        spel na en laat zien waar je <strong>pech</strong> had (de dobbelstenen, de rover, dieven, afleggen bij een 7) en waar
+        je <strong>eigen keuzes</strong> je iets kostten (een zwakke beginplek, een stad die je kon bouwen maar liet liggen, te
+        veel kaarten bij een 7, een ridder die bleef liggen). Alles in kaarten, zodat je het naast elkaar kunt leggen. Online
+        zie je alleen je eigen terugblik; hoeveel geluk iedereen had, ziet iedereen.
+      </p>
+
       <PlayerIcons />
 
       <TimeRules turnSeconds={context.turnSeconds} />

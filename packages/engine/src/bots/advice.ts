@@ -66,7 +66,7 @@ function cards(count: Partial<ResourceCount>): string {
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** De tegels rond een hoekpunt, de beste eerst: "8 graan, 6 en 4 hout en 5 erts". */
-function spotText(s: GameState, v: VertexId): string {
+export function spotText(s: GameState, v: VertexId): string {
   const byResource = new Map<Resource, number[]>();
   for (const t of tilesAt(s, v).sort((a, b) => pips(b.number) - pips(a.number))) {
     byResource.set(t.resource, [...(byResource.get(t.resource) ?? []), t.number]);
@@ -83,10 +83,11 @@ function tilesAt(s: GameState, v: VertexId): { hex: HexId; resource: Resource; n
   });
 }
 
-const spotPips = (s: GameState, v: VertexId) => tilesAt(s, v).reduce((n, t) => n + pips(t.number), 0);
+/** Kansstipjes van een hoekpunt: hoe vaak de getallen eromheen vallen (van 36 worpen). */
+export const spotPips = (s: GameState, v: VertexId) => tilesAt(s, v).reduce((n, t) => n + pips(t.number), 0);
 
 /** "de graantegel met de 6". */
-function hexText(s: GameState, h: HexId): string {
+export function hexText(s: GameState, h: HexId): string {
   const tile = s.board.hexes[h]!;
   const resource = TERRAIN_RESOURCE[tile.terrain];
   return resource && tile.number !== null ? `de ${NL[resource]}tegel met de ${tile.number}` : 'de woestijn';

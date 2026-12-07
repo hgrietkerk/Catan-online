@@ -41,6 +41,14 @@ describe('uitleg', () => {
     expect(rules).toContain('🔈Dempen: de chat, reacties en spraak van deze speler');
   });
 
+  it('spelregels: training en de terugblik na afloop', () => {
+    const rules = text(renderToStaticMarkup(<GuideDialog topic="rules" onClose={noop} />));
+    expect(rules).toContain('Leren met de ultra-bot (training)');
+    expect(rules).toContain('Terugblik: pech of eigen keuzes?');
+    expect(rules).toContain('ook zonder training');
+    expect(rules).toContain('Online zie je alleen je eigen terugblik');
+  });
+
   it('spelregels: de tijd per beurt, met de tijd van dit spel', () => {
     const live = text(renderToStaticMarkup(<GuideDialog topic="rules" context={{ turnSeconds: 120 }} onClose={noop} />));
     expect(live).toContain('In dit spel heb je 2 minuten per beurt.');
