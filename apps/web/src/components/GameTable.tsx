@@ -30,6 +30,7 @@ import { DiceTray, lastRoll } from './DiceTray';
 import { FxLayer } from './FxLayer';
 import { GameMenu } from './GameMenu';
 import { SeaLife, SeaLifeToggle } from './SeaLife';
+import type { SkyMessage } from '../game/seaLife';
 import { GuideButton } from './Guide';
 import { describeRules } from './HouseRules';
 import { InfoTabs } from './InfoTabs';
@@ -108,6 +109,10 @@ export interface GameTableProps {
   gameOverActions: ReactNode;
   /** Na afloop: de terugblik van de ultra-bot (pech of eigen keuzes?). Zonder: geen knop. */
   review?: ReviewSource;
+  /** Berichten van spelers op het spandoek (online): het vliegtuigje sleept ze geregeld over het eiland. */
+  skyMessages?: SkyMessage[];
+  /** Het venster "Spandoek" openen (alleen spelers, online). */
+  onBanner?: () => void;
 }
 
 const EMPTY: Highlights = { vertices: new Set(), edges: new Set(), hexes: new Set() };
@@ -454,13 +459,16 @@ export function GameTable(props: GameTableProps) {
             <span aria-hidden>{soundOn ? '🔊' : '🔇'}</span>
           </button>
           <GameMenu
-            items={tabs.map(([id, label]) => ({
-              label,
-              icon: TAB_ICON[id],
-              open: drawer.open && tab === id,
-              // Nog een keer kiezen klapt de zijlade weer dicht.
-              onSelect: () => setDrawer({ open: !(drawer.open && tab === id), tab: id }),
-            }))}
+            items={[
+              ...tabs.map(([id, label]) => ({
+                label,
+                icon: TAB_ICON[id],
+                open: drawer.open && tab === id,
+                // Nog een keer kiezen klapt de zijlade weer dicht.
+                onSelect: () => setDrawer({ open: !(drawer.open && tab === id), tab: id }),
+              })),
+              ...(props.onBanner ? [{ label: 'Spandoek', icon: '✈️', open: false, onSelect: props.onBanner }] : []),
+            ]}
             extra={
               <>
                 {menuTilt}
@@ -587,7 +595,7 @@ export function GameTable(props: GameTableProps) {
         </main>
 
         <FxLayer events={props.events} board={view} me={me} stage={stageRef} paused={!!cover} />
-        <SeaLife names={names} />
+        <SeaLife names={names} messages={props.skyMessages} />
 
         {drawer.open && (
           <aside className="drawer" id="zijlade" aria-label="Spelers, gesprek en logboek">

@@ -4,8 +4,9 @@ import { useSyncExternalStore } from 'react';
  * Leven op zee: af en toe gebeurt er iets in het open water rond het eiland of in de lucht erboven.
  * Een vliegtuigje met een spandoek, meeuwen, een duikboot die boven komt en weer duikt, een haai die
  * rondjes zwemt, een schipbreukeling op een vlot, een schip dat zinkt (de bemanning roeit weg), een
- * walvis die blaast, springende dolfijnen en flessenpost. Puur decoratie: alles eigen getekend, klikken
- * gaan erdoorheen en het staat uit bij *verminderde beweging* of als je het in het menu uitzet.
+ * walvis die blaast, springende dolfijnen en flessenpost. Alles eigen getekend, klikken gaan erdoorheen en
+ * het staat uit bij *verminderde beweging* of als je het in het menu uitzet. Online kunnen spelers het
+ * vliegtuigje een eigen bericht laten slepen (een spandoek): dat vliegt dan geregeld langs.
  *
  * Hier staat de logica (welk tafereel, wanneer en waar); de tekeningen staan in `SeaLife.tsx`.
  */
@@ -180,6 +181,41 @@ export function bannerText(names: string[], rng: Rng): string {
   const players = names.map((n) => n.trim()).filter((n) => n.length > 0 && n.length <= 16);
   if (players.length > 0 && rng() < 0.35) return `Hup ${players[Math.floor(rng() * players.length)]}!`;
   return BANNERS[Math.floor(rng() * BANNERS.length)]!;
+}
+
+/** Een bericht van een speler op het spandoek (zie `Banner` in het protocol). */
+export interface SkyMessage {
+  id: string;
+  from: string;
+  text: string;
+  /** Unix-tijd (ms): tot dan vliegt het rond. */
+  until: number;
+}
+
+/**
+ * Zolang er een bericht rondvliegt, komt het vliegtuigje ermee terug na drie andere taferelen: met de rust
+ * ertussen zo'n twee à drie minuten. Een nieuw bericht vliegt meteen (en na het openen van Eiland als eerste).
+ */
+export const MESSAGE_EVERY = 4;
+
+/**
+ * Welk bericht er nu moet vliegen, of `null` voor een gewoon tafereel. Eerst wat op dit scherm nog niet
+ * gevlogen heeft (het oudste eerst); daarna, als het weer tijd is, het bericht dat hier het langst niet
+ * vloog. `flown`: per bericht wanneer het hier voor het laatst vloog; `since`: hoeveel taferelen er sinds
+ * het laatste bericht waren (`Infinity`: het vliegtuigje komt toch al, neem een bericht mee als dat er is).
+ */
+export function pickMessage(messages: SkyMessage[], flown: ReadonlyMap<string, number>, since: number, now: number): SkyMessage | null {
+  const active = messages.filter((m) => m.until > now && m.text.length > 0);
+  if (active.length === 0) return null;
+  const fresh = active.find((m) => !flown.has(m.id));
+  if (fresh) return fresh;
+  if (since < MESSAGE_EVERY - 1) return null;
+  return active.reduce((a, b) => (flown.get(b.id)! < flown.get(a.id)! ? b : a));
+}
+
+/** Of er een bericht is dat op dit scherm nog niet gevlogen heeft (dan niet de hele rust afwachten). */
+export function hasFreshMessage(messages: SkyMessage[], flown: ReadonlyMap<string, number>, now: number): boolean {
+  return messages.some((m) => m.until > now && !flown.has(m.id));
 }
 
 /** Wat de schipbreukeling op het vlot roept. */

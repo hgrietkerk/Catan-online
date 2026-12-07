@@ -369,7 +369,9 @@ select:focus-visible {
   color: var(--text);
 }
 
-.seg > button:hover:not(:disabled) {
+/* Alleen niet-gekozen knoppen lichten op; anders wordt de gekozen knop
+   onder de muis licht met lichte tekst en dus onleesbaar. */
+.seg > button:hover:not(:disabled):not([aria-pressed='true'], [aria-checked='true'], [aria-selected='true']) {
   background: rgb(255 255 255 / 0.45);
 }
 
@@ -7607,4 +7609,137 @@ button.advice-link[aria-expanded='true'] {
   .review-wait {
     animation: none;
   }
+}
+
+/* ---------- Spandoek met een bericht van een speler ---------- */
+
+/* Wie het spandoek liet vliegen, klein achter het bericht. */
+.tow-from {
+  margin-left: 0.55em;
+  padding-left: 0.55em;
+  border-left: 1px solid #c9b88f;
+  font-weight: 600;
+  font-size: 0.85em;
+  color: #8a6a3a;
+}
+
+/* In de chat: een bericht dat als spandoek vloog. */
+.chat-banner-text {
+  display: inline-block;
+  padding: 1px 7px;
+  border-left: 3px solid #d94b3c;
+  border-right: 3px solid #d94b3c;
+  background: #fbf3dc;
+  color: #7a2a1e;
+  font-weight: 600;
+}
+
+.chat form .chat-plane {
+  flex: none;
+  padding-inline: 0.6rem;
+}
+
+/* Het venster "Spandoek". */
+.banner-dialog {
+  width: min(32rem, 100%);
+}
+
+.banner-dialog h3 {
+  margin: 1rem 0 0.4rem;
+  font-size: 1rem;
+}
+
+/* Voorbeeld: het vliegtuigje met jouw tekst, op een stukje lucht. */
+.tow-preview {
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+  margin: 0.2rem 0 0.8rem;
+  padding: 16px 8px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #bfe0ef, #e3f1f6);
+}
+
+.tow-preview .tow-banner {
+  max-width: calc(100% - 90px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tow-preview .plane-bob {
+  max-width: 100%;
+}
+
+.banner-form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.banner-text {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.3rem 0.6rem;
+  align-items: end;
+}
+
+.banner-text > span:first-child {
+  grid-column: 1 / -1;
+  font-weight: 600;
+}
+
+.banner-text input {
+  min-width: 0;
+}
+
+.banner-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.banner-hours {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.8rem;
+}
+
+.banner-hours > span {
+  font-weight: 600;
+}
+
+.banner-form > .primary {
+  justify-self: start;
+}
+
+.banner-note {
+  margin: 0.8rem 0 0;
+  padding: 0.5rem 0.7rem;
+  border-radius: 10px;
+  background: var(--seg);
+}
+
+.banner-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.banner-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.banner-line {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.banner-remove {
+  flex: none;
+  min-height: 32px;
+  padding: 0 0.7rem;
+  font-size: 0.85rem;
 }

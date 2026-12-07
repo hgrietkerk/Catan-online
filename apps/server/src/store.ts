@@ -1,5 +1,5 @@
 import type { Action, GameEvent, GameState, PlayerId } from '@catan-online/engine';
-import type { ChatMessage, PushSubscriptionData, RoomSettings, RoomStatus } from '@catan-online/protocol';
+import type { Banner, ChatMessage, PushSubscriptionData, RoomSettings, RoomStatus } from '@catan-online/protocol';
 import pg from 'pg';
 import type { TurnClock } from './clock.js';
 
@@ -26,6 +26,8 @@ export interface StoredRoom {
     pinLastFail?: number;
   }[];
   chat: ChatMessage[];
+  /** Spandoeken die nog rondvliegen (verlopen worden bij het herstellen overgeslagen). */
+  banners?: Banner[];
   /** Huidige spelstatus (inclusief geheime delen zoals de RNG; blijft op de server). */
   game: GameState | null;
   /** Beginstatus: samen met het actielog kan elk spel exact opnieuw afgespeeld worden. */

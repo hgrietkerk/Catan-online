@@ -78,7 +78,8 @@ describe.skipIf(!DATABASE_URL)('PostgresStore (echte database)', () => {
       ],
       action: { seq: 1, player: 0, action: { type: 'placeSettlement', vertex: 3 } },
     });
-    store.save(room('BBBBB', { status: 'playing', updatedAt: Date.now() }), {
+    const banner = { id: 'abc123', player: 0, from: 'Anna', text: 'Wie ruilt er erts?', at: 1, until: 2 };
+    store.save(room('BBBBB', { status: 'playing', updatedAt: Date.now(), banners: [banner] }), {
       fromSeq: 2,
       events: [{ type: 'diceRolled', player: 0, dice: [3, 4] }],
       action: { seq: 2, player: 0, action: { type: 'rollDice' } },
@@ -88,6 +89,7 @@ describe.skipIf(!DATABASE_URL)('PostgresStore (echte database)', () => {
     const loaded = (await store.load()).find((l) => l.room.code === 'BBBBB')!;
     expect(loaded.room).toMatchObject({ status: 'playing', settings: { turnSeconds: 90, discardLimit: 7 }, hostToken: 'host-token' });
     expect(loaded.room.chat).toEqual([{ from: 'Anna', player: 0, text: 'hoi', at: 1 }]);
+    expect(loaded.room.banners).toEqual([banner]);
     expect(loaded.events.map((e) => e.type)).toEqual(['settlementPlaced', 'roadPlaced', 'diceRolled']);
     expect((await store.actions('BBBBB')).map((a) => a.action.type)).toEqual(['placeSettlement', 'rollDice']);
 

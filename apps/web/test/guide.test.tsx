@@ -98,6 +98,9 @@ describe('uitleg', () => {
     expect(online).toContain('Ook op zee gebeurt af en toe iets: een vliegtuigje met een spandoek');
     expect(online).toContain('springende dolfijnen en flessenpost');
     expect(online).toContain('zet het dan uit onder Menu → Zeeleven');
+    expect(online).toContain('Zelf iets op het spandoek? Kies Menu → ✈️ Spandoek');
+    expect(online).toContain('1, 2, 4 of 8 uur');
+    expect(online).toContain('Het bericht staat ook in de chat.');
     const leave = text(renderToStaticMarkup(<GuideDialog topic="leave" onClose={noop} />));
     expect(leave).toContain('Even weg — plek bewaren');
     expect(leave).toContain('Alleen de host kan dat.');

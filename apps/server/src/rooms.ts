@@ -21,6 +21,8 @@ import {
   DEFAULT_SETTINGS,
   filterProfanity,
   isAsyncGame,
+  type Banner,
+  type BannerHours,
   MAX_NAME_LENGTH,
   MAX_PLAYERS,
   MIN_PLAYERS,
@@ -80,6 +82,7 @@ interface Member {
   /** Tijdstip van de laatste reactie / het laatste porren (tegen spam). */
   lastReaction?: number;
   lastPoke?: number;
+  lastBanner?: number;
   /** Pushabonnement van de browser (op je gemak spelen). */
   push?: PushSubscriptionData | null;
   /** Sleutel van de laatste pushmelding, zodat niemand twee keer hetzelfde seintje krijgt. */
@@ -109,6 +112,8 @@ export class Room {
   /** Alle events van het spel (ongefilterd); gefilterd per ontvanger bij het versturen. */
   events: GameEvent[] = [];
   chat: ChatMessage[] = [];
+  /** Spandoeken die nu rondvliegen (hooguit één per speler; verlopen worden in `tick` opgeruimd). */
+  banners: Banner[] = [];
 
   // Beurtklok en automatische piloot
   clock: TurnClock | null = null;
@@ -138,6 +143,14 @@ export class Room {
     public lastActivity: number,
     public createdAt = lastActivity,
   ) {}
+
+  /** Spelers hebben een nieuw nummer gekregen (volgorde geloot, iemand verwijderd): spandoeken volgen mee. */
+  remapBanners(remap: Map<PlayerId, PlayerId>) {
+    this.banners = this.banners.flatMap((b) => {
+      const player = remap.get(b.player);
+      return player === undefined ? [] : [{ ...b, player }];
+    });
+  }
 
   get connectedCount(): number {
     return this.members.filter((m) => m.conn).length + this.spectators.size;
@@ -202,6 +215,8 @@ const REACTION_COOLDOWN_MS = 800;
 /** Porren mag pas als de ander zo lang niets gedaan heeft, en hooguit zo vaak per speler. */
 const POKE_AFTER_MS = 15_000;
 const POKE_COOLDOWN_MS = 30_000;
+/** Een nieuw spandoek hooguit eens per halve minuut per speler (weghalen kan altijd). */
+const BANNER_COOLDOWN_MS = 30_000;
 const BOT_NAMES = ['Bot Ada', 'Bot Bo', 'Bot Cas', 'Bot Dido', 'Bot Eef'];
 
 /** Wie moet er nu iets doen? */
@@ -410,6 +425,10 @@ export class RoomManager {
         return this.resetPin(conn, msg.player);
       case 'review':
         return void this.sendReview(conn);
+      case 'banner':
+        return this.banner(conn, msg.text, msg.hours);
+      case 'bannerDown':
+        return this.bannerDown(conn);
     }
   }
 
@@ -437,6 +456,7 @@ export class RoomManager {
     const now = this.opts.now();
     for (const room of this.rooms.values()) {
       this.botChatStep(room, now);
+      this.expireBanners(room, now);
       if (room.status !== 'playing' || !room.game) continue;
 
       // Geen mens verbonden: spel pauzeren (geen bots, geen timer) tot iemand terugkomt.
@@ -497,6 +517,7 @@ export class RoomManager {
       room.settings = restoredSettings(stored.settings);
       room.members = stored.members.map((m) => ({ ...m, key: newKey(), conn: null, lastSeen: now, timeouts: 0 }));
       room.chat = stored.chat;
+      room.banners = (stored.banners ?? []).filter((b) => b.until > now);
       room.game = stored.game;
       room.initialGame = stored.initialGame;
       room.events = events;
@@ -763,6 +784,7 @@ export class RoomManager {
     // Chatberichten uit de lobby verwijzen nog naar de oude volgorde (kleuren!): omzetten.
     const remap = new Map(room.members.map((m) => [lobbyIds.get(m)!, m.id]));
     room.chat = room.chat.map((c) => (c.player === null ? c : { ...c, player: remap.get(c.player) ?? null }));
+    room.remapBanners(remap);
 
     const now = this.opts.now();
     room.game = createGame({
@@ -1042,11 +1064,60 @@ export class RoomManager {
       text: room.settings.chatFilter ? filterProfanity(text) : text,
       at: this.opts.now(),
     };
+    this.addChat(room, message);
+    this.persist(room);
+    this.queueBotChat(room, message);
+  }
+
+  private addChat(room: Room, message: ChatMessage) {
     room.chat.push(message);
     if (room.chat.length > CHAT_HISTORY) room.chat.splice(0, room.chat.length - CHAT_HISTORY);
     this.forEach(room, (c) => c.send({ type: 'chat', messages: [message] }));
+  }
+
+  // -------------------------------------------------------------------------
+  // Spandoek achter het vliegtuigje
+  // -------------------------------------------------------------------------
+
+  /**
+   * Een bericht dat een tijdje rondvliegt, bij iedereen aan tafel. Eén per speler: een nieuw spandoek
+   * vervangt je vorige. Het komt ook in de chat, zodat het niet verloren gaat voor wie het zeeleven uit
+   * heeft of pas komt kijken als het spandoek al weg is.
+   */
+  private banner(conn: Connection, raw: string, hours: BannerHours) {
+    const session = this.sessions.get(conn);
+    if (!session) return this.error(conn, 'NOT_IN_ROOM', 'Je zit niet in een kamer.');
+    const { room, member } = session;
+    if (!member) return this.error(conn, 'SPECTATOR', 'Alleen spelers kunnen een spandoek laten vliegen.');
+    const now = this.opts.now();
+    if (member.lastBanner !== undefined && now - member.lastBanner < BANNER_COOLDOWN_MS) {
+      return this.error(conn, 'TOO_SOON', 'Je liet net al een spandoek vliegen; even geduld.');
+    }
+    member.lastBanner = now;
+    const text = room.settings.chatFilter ? filterProfanity(raw) : raw;
+    const banner: Banner = { id: newKey(), player: member.id, from: member.name, text, at: now, until: now + hours * 3_600_000 };
+    room.banners = [...room.banners.filter((b) => b.player !== member.id && b.until > now), banner];
+    this.broadcastRoom(room);
+    this.addChat(room, { from: member.name, player: member.id, text, at: now, banner: true });
     this.persist(room);
-    this.queueBotChat(room, message);
+  }
+
+  private bannerDown(conn: Connection) {
+    const session = this.sessions.get(conn);
+    if (!session?.member) return this.error(conn, 'SPECTATOR', 'Alleen spelers hebben een spandoek.');
+    const { room, member } = session;
+    if (!room.banners.some((b) => b.player === member.id)) return;
+    room.banners = room.banners.filter((b) => b.player !== member.id);
+    this.broadcastRoom(room);
+    this.persist(room);
+  }
+
+  /** Verlopen spandoeken weg (ook in de opslag), zodat niemand ze nog ziet. */
+  private expireBanners(room: Room, now: number) {
+    if (!room.banners.some((b) => b.until <= now)) return;
+    room.banners = room.banners.filter((b) => b.until > now);
+    this.broadcastRoom(room);
+    this.persist(room);
   }
 
   // -------------------------------------------------------------------------
@@ -1368,8 +1439,10 @@ export class RoomManager {
   }
 
   private removeLobbyMember(room: Room, member: Member) {
+    const before = new Map(room.members.map((m) => [m, m.id]));
     room.members = room.members.filter((m) => m !== member);
     room.members.forEach((m, i) => (m.id = i));
+    room.remapBanners(new Map(room.members.map((m) => [before.get(m)!, m.id])));
     if (room.hostToken === member.token) room.hostToken = room.members.find((m) => !m.bot)?.token ?? '';
     if (member.conn) this.sessions.delete(member.conn);
   }
@@ -1429,6 +1502,7 @@ export class RoomManager {
       spectators: room.spectators.size,
       you,
       settings: room.settings,
+      banners: room.banners.filter((b) => b.until > now),
     };
   }
 
@@ -1505,6 +1579,7 @@ export class RoomManager {
         ...(pinFails ? { pinFails, ...(pinLastFail ? { pinLastFail } : {}) } : {}),
       })),
       chat: room.chat,
+      ...(room.banners.length > 0 ? { banners: room.banners } : {}),
       game: room.game,
       initialGame: room.initialGame,
       createdAt: room.createdAt,

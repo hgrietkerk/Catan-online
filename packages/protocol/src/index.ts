@@ -22,6 +22,12 @@ export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
 export const MAX_NAME_LENGTH = 16;
 export const MAX_CHAT_LENGTH = 300;
+/** Een spandoek achter het vliegtuigje: kort, anders past het niet in de lucht. */
+export const MAX_BANNER_LENGTH = 40;
+/** Hoe lang een spandoek rondvliegt (uren); ook voor wie op je gemak speelt en maar af en toe kijkt. */
+export const BANNER_HOURS = [1, 2, 4, 8] as const;
+export type BannerHours = (typeof BANNER_HOURS)[number];
+export const DEFAULT_BANNER_HOURS: BannerHours = 2;
 /** Ruim genoeg voor een WebRTC-beschrijving (SDP) met audio en video. */
 export const MAX_MESSAGE_BYTES = 32 * 1024;
 export const MAX_SDP_LENGTH = 24_000;
@@ -289,7 +295,11 @@ export type ClientMessage =
   /** Host: een nieuwe pincode maken voor een speler die de zijne kwijt is (alleen de host krijgt hem te zien). */
   | { type: 'resetPin'; player: PlayerId }
   /** Na afloop: de terugblik van de ultra-bot op jouw spel (pech of eigen keuzes?). */
-  | { type: 'review' };
+  | { type: 'review' }
+  /** Een spandoek laten vliegen met een bericht aan de anderen (vervangt je vorige spandoek). */
+  | { type: 'banner'; text: string; hours: BannerHours }
+  /** Je eigen spandoek weghalen. */
+  | { type: 'bannerDown' };
 
 // ---------------------------------------------------------------------------
 // Pushmeldingen (Web Push)
@@ -385,6 +395,30 @@ export interface RoomInfo {
   /** Jouw speler-id, of `null` als je toeschouwer bent. */
   you: PlayerId | null;
   settings: RoomSettings;
+  /** Spandoeken die nu rondvliegen (hooguit één per speler). */
+  banners?: Banner[];
+}
+
+/**
+ * Een bericht op het spandoek achter het vliegtuigje. Het vliegt tot `until` af en toe over het eiland,
+ * bij iedereen die Eiland open heeft; daarna verdwijnt het vanzelf.
+ */
+export interface Banner {
+  /** Uniek binnen de kamer: zo weet de app dat een spandoek nieuw is (en meteen moet vliegen). */
+  id: string;
+  player: PlayerId;
+  from: string;
+  text: string;
+  /** Unix-tijd in milliseconden: sinds en tot wanneer hij vliegt. */
+  at: number;
+  until: number;
+}
+
+/** Spandoektekst: één regel, zonder dubbele spaties, hooguit `MAX_BANNER_LENGTH` tekens. */
+export function cleanBannerText(v: unknown): string | null {
+  if (typeof v !== 'string') return null;
+  const text = v.replace(/\s+/g, ' ').trim().slice(0, MAX_BANNER_LENGTH).trim();
+  return text || null;
 }
 
 /** Openbare samenvatting van een kamer voor wie een uitnodiging opent (`GET /api/kamer/CODE`). */
@@ -474,6 +508,8 @@ export interface ChatMessage {
   text: string;
   /** Unix-tijd in milliseconden. */
   at: number;
+  /** Dit bericht vloog als spandoek (in de chat blijft het staan, ook als het spandoek weg is). */
+  banner?: boolean;
 }
 
 export type ServerErrorCode =
@@ -642,6 +678,7 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     case 'addBot':
     case 'back':
     case 'review':
+    case 'bannerDown':
       return { type: data.type };
     case 'settings': {
       const settings = cleanSettings(data.settings);
@@ -675,6 +712,11 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       const action = data.action;
       if (!Number.isInteger(seq) || !isObject(action) || typeof action.type !== 'string') return null;
       return { type: 'action', seq: seq as number, action: action as unknown as Action };
+    }
+    case 'banner': {
+      const text = cleanBannerText(data.text);
+      const hours = BANNER_HOURS.find((h) => h === data.hours);
+      return text && hours ? { type: 'banner', text, hours } : null;
     }
     case 'chat': {
       if (typeof data.text !== 'string') return null;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanName, cleanPushSubscription, cleanRoomCode, cleanSettings, cleanSignal, DEFAULT_SETTINGS, filterProfanity, isAsyncGame, isValidTurnSeconds, MAX_CHAT_LENGTH, MAX_TURN_SECONDS, MIN_TURN_SECONDS, parseClientMessage, TURN_SECONDS_STEPS } from '../src/index.js';
+import { BANNER_HOURS, cleanBannerText, DEFAULT_BANNER_HOURS, MAX_BANNER_LENGTH, cleanName, cleanPushSubscription, cleanRoomCode, cleanSettings, cleanSignal, DEFAULT_SETTINGS, filterProfanity, isAsyncGame, isValidTurnSeconds, MAX_CHAT_LENGTH, MAX_TURN_SECONDS, MIN_TURN_SECONDS, parseClientMessage, TURN_SECONDS_STEPS } from '../src/index.js';
 
 const parse = (v: unknown) => parseClientMessage(JSON.stringify(v));
 
@@ -74,6 +74,19 @@ describe('filterProfanity', () => {
 });
 
 describe('nieuwe berichten', () => {
+  it('spandoek: één regel van hooguit 40 tekens, 1, 2, 4 of 8 uur', () => {
+    expect(parse({ type: 'banner', text: '  Wie ruilt\n er   erts? ', hours: 2 })).toEqual({ type: 'banner', text: 'Wie ruilt er erts?', hours: 2 });
+    const long = parse({ type: 'banner', text: 'x'.repeat(39) + ' yyy', hours: 8 }) as { text: string };
+    expect(long.text).toBe('x'.repeat(39));
+    expect(long.text.length).toBeLessThanOrEqual(MAX_BANNER_LENGTH);
+    expect(BANNER_HOURS).toEqual([1, 2, 4, 8]);
+    expect(BANNER_HOURS).toContain(DEFAULT_BANNER_HOURS);
+    for (const hours of [0, 3, 24, '2', null]) expect(parse({ type: 'banner', text: 'Hoi', hours })).toBeNull();
+    for (const text of ['', '   ', 5, null]) expect(parse({ type: 'banner', text, hours: 1 })).toBeNull();
+    expect(parse({ type: 'bannerDown' })).toEqual({ type: 'bannerDown' });
+    expect(cleanBannerText(' a\tb ')).toBe('a b');
+  });
+
   it('reacties, porren en nog een potje', () => {
     expect(parseClientMessage(JSON.stringify({ type: 'react', emoji: '😂' }))).toEqual({ type: 'react', emoji: '😂' });
     expect(parseClientMessage(JSON.stringify({ type: 'react', emoji: 'hallo' }))).toBeNull();

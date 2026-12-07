@@ -96,11 +96,17 @@ export function FxLayer({ events, board, me, stage, paused = false }: Props) {
           const [a, b] = graph.edges[cue.edge]!.vertices;
           world.road(vertex(a), vertex(b), PLAYER_COLORS[cue.player]!, { mine });
         } else if (cue.kind === 'produce') {
-          const targets = new Map<PlayerId, Pt>();
-          const target = (p: PlayerId) => targets.get(p) ?? targets.set(p, cardTarget(p, me, stage.current)).get(p)!;
+          // Jouw kaarten per grondstof naar hun eigen kaart in je hand; die van een ander naar zijn plek.
+          const targets = new Map<string, Pt>();
+          const target = (p: PlayerId, r: Resource) => {
+            const key = p === me ? `${p}:${r}` : String(p);
+            let t = targets.get(key);
+            if (!t) targets.set(key, (t = cardTarget(p, r, me, stage.current)));
+            return t;
+          };
           world.produce(
             cue.hexes.map((h) => ({ at: hex(h.hex), resource: h.resource })),
-            cue.cards.map((c) => ({ from: hex(c.hex), to: target(c.player), resource: c.resource })),
+            cue.cards.map((c) => ({ from: hex(c.hex), to: target(c.player, c.resource), resource: c.resource })),
             FX_TIMING.produceDelay,
           );
         } else if (cue.kind === 'points') {
@@ -191,16 +197,49 @@ function locator(svg: SVGSVGElement) {
   return Object.assign(at, { done: () => probe.remove() });
 }
 
-/** Waar de kaarten van een speler heen vliegen: jouw hand onderin, of de plek van een ander aan tafel. */
-function cardTarget(player: PlayerId, me: PlayerId | null, stage: HTMLElement | null): Pt {
-  const selector = player === me ? '.dock-hand, .dock' : `[data-player="${player}"]`;
-  // De eerste die echt op het scherm staat (stoel of pil, afhankelijk van de schermbreedte).
-  for (const el of document.querySelectorAll(selector)) {
-    const r = el.getBoundingClientRect();
-    if (r.width > 0 && r.height > 0) return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+/**
+ * Waar de kaarten van een speler heen vliegen. Jouw kaarten: naar de kaart van die grondstof in je hand
+ * (die staat er al, want de hand is al bijgewerkt). Van een ander: naar zijn stoel of pil aan tafel.
+ */
+function cardTarget(player: PlayerId, resource: Resource, me: PlayerId | null, stage: HTMLElement | null): Pt {
+  if (player === me) {
+    const rect = (selector: string) => document.querySelector(selector)?.getBoundingClientRect() ?? null;
+    const p = handPoint(rect(`.dock-hand .card-${resource}`), rect('.dock-hand'), rect('.dock'));
+    if (p) return p;
+  } else {
+    // De eerste die echt op het scherm staat (stoel of pil, afhankelijk van de schermbreedte).
+    for (const el of document.querySelectorAll(`[data-player="${player}"]`)) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) return centre(r);
+    }
   }
   const s = stage?.getBoundingClientRect();
   return s ? { x: s.left + s.width / 2, y: s.top + 10 } : { x: window.innerWidth / 2, y: 0 };
+}
+
+interface Box {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+const shown = (r: Box | null): r is Box => r !== null && r.width > 0 && r.height > 0;
+const centre = (r: Box): Pt => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+
+/**
+ * Het doel in je eigen hand: het midden van de kaart van die grondstof, maar binnen het zichtbare deel
+ * van de hand (die schuift op de telefoon). Zonder die kaart: links in je hand, waar je kaarten liggen;
+ * zonder hand: het midden van de balk.
+ */
+export function handPoint(card: Box | null, hand: Box | null, dock: Box | null): Pt | null {
+  if (shown(card)) {
+    const p = centre(card);
+    if (!shown(hand)) return p;
+    return { x: Math.min(Math.max(p.x, hand.left), hand.left + hand.width), y: p.y };
+  }
+  if (shown(hand)) return { x: hand.left + Math.min(hand.width / 2, 60), y: hand.top + hand.height / 2 };
+  return shown(dock) ? centre(dock) : null;
 }
 
 /** Alleen plaatjes die klaar zijn (een kapot of half geladen plaatje kan niet getekend worden). */
