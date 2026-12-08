@@ -360,7 +360,8 @@ function Online({ context }: { context: GuideContext }) {
       <h3>Samen aan tafel</h3>
       <ul>
         <li>
-          De chat staat tijdens het spel altijd in beeld (met <strong>–</strong> klap je hem in). Op een groot scherm sleep
+          De chat staat tijdens het spel altijd in beeld (met <strong>–</strong> klap je hem in). Voor elk bericht staat klein
+          wanneer het kwam: vandaag alleen de tijd, anders met de dag erbij (&ldquo;gisteren 14:32&rdquo;). Op een groot scherm sleep
           je hem aan de kopregel waarheen je wilt en maak je hem aan het hoekje rechtsonder groter of kleiner; met{' '}
           <strong>↺</strong> staat hij weer linksboven. Onder <strong>Menu → 🎙️ Gesprek</strong> zit{' '}
           <strong>Spraak en video</strong>. Met de knop <strong>Groot bord</strong> krijgt het bord alle ruimte, met{' '}
