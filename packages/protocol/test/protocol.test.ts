@@ -140,7 +140,8 @@ describe('op je gemak en pushmeldingen', () => {
     expect(isAsyncGame({ turnSeconds: 600 })).toBe(true);
     expect(isAsyncGame({ turnSeconds: 86400 })).toBe(true);
     expect(isAsyncGame({ turnSeconds: 540 })).toBe(false);
-    expect(isAsyncGame({ turnSeconds: null })).toBe(false);
+    // Geen limiet is echt geen limiet: geen invaller voor wie weg is, het spel wacht.
+    expect(isAsyncGame({ turnSeconds: null })).toBe(true);
   });
 
   it('aantal spelers: 2 tot 6, of null (de host start zelf)', () => {

@@ -685,7 +685,10 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
         info={
           <>
             {view.turn === 0 ? 'Opbouwronde' : `Beurt ${view.turn}`}
-            {async && ` · op je gemak (${formatTurnTime(room.settings.turnSeconds)} per beurt)`}
+            {async &&
+              (room.settings.turnSeconds === null
+                ? ' · op je gemak (geen tijdslimiet)'
+                : ` · op je gemak (${formatTurnTime(room.settings.turnSeconds)} per beurt)`)}
             {room.spectators > 0 && ` · ${room.spectators} kijker${room.spectators === 1 ? '' : 's'}`}
           </>
         }

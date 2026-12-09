@@ -160,9 +160,10 @@ export function isValidTurnSeconds(v: unknown): v is number | null {
  * Op je gemak spelen: iedereen doet zijn zet wanneer het uitkomt (hooguit de
  * beurttijd). Het spel loopt door als niemand online is, wie de app sluit wordt
  * niet door een bot vervangen, en wie aan zet is krijgt een seintje.
+ * Zonder tijdslimiet (`null`) ook: "geen limiet" betekent dat het spel echt wacht.
  */
 export function isAsyncGame(settings: Pick<RoomSettings, 'turnSeconds'>): boolean {
-  return (settings.turnSeconds ?? 0) >= ASYNC_TURN_SECONDS;
+  return settings.turnSeconds === null || settings.turnSeconds >= ASYNC_TURN_SECONDS;
 }
 
 export const VICTORY_POINT_OPTIONS: readonly number[] = [8, 10, 12, 15];

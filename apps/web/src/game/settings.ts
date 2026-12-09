@@ -32,7 +32,9 @@ export function timeMode(turnSeconds: number | null): string {
 
 /** Eén regel uitleg bij de gekozen beurttijd. */
 export function timeNote(turnSeconds: number | null): string {
-  if (turnSeconds === null) return 'Iedereen neemt de tijd. Wie 30 seconden weg is, wordt even door een bot vervangen.';
+  if (turnSeconds === null) {
+    return 'Iedereen neemt de tijd, en er valt nooit een bot voor je in: het spel wacht. Je kunt Eiland sluiten; wie aan de beurt is, krijgt een seintje.';
+  }
   if (isAsyncGame({ turnSeconds })) {
     return 'Je kunt Eiland sluiten: het spel loopt door en wie aan de beurt is, krijgt een seintje. Is je tijd om, dan maakt een bot je beurt af.';
   }

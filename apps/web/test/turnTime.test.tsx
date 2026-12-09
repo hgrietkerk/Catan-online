@@ -50,6 +50,8 @@ describe('tijd per beurt: 1 minuut tot 24 uur', () => {
 
     const none = renderToStaticMarkup(<TurnTimePicker value={null} editable onChange={() => {}} />);
     expect(none).toContain('Geen limiet');
+    expect(none).toContain('Zonder klok');
+    expect(none).not.toContain('Samen online');
     expect(none).toMatch(/type="checkbox" checked=""/);
     expect(none).not.toContain('type="range"');
   });

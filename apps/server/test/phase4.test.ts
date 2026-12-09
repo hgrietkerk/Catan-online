@@ -172,7 +172,7 @@ describe('beurttimer', () => {
 
 describe('automatische piloot', () => {
   it('neemt het over van wie wegvalt (na de wachttijd) en geeft de controle terug', () => {
-    const { manager, conns, send, time, room } = setup({ humans: 2, turnSeconds: null });
+    const { manager, conns, send, time, room } = setup({ humans: 2, turnSeconds: 120 });
     send(conns[0]!, { type: 'start' });
     const first = room().game!.currentPlayer;
     const away = connFor(conns, first)!;
@@ -193,6 +193,23 @@ describe('automatische piloot', () => {
     send(back, { type: 'resume', code: room().code, token });
     manager.tick();
     expect(back.last('room')!.room.players.find((p) => p.id === first)!.autopilot).toBe(false);
+  });
+
+  it('zonder tijdslimiet valt er nooit een bot in: het spel wacht op wie weg is', () => {
+    const { manager, conns, send, time, room } = setup({ humans: 2, turnSeconds: null });
+    send(conns[0]!, { type: 'start' });
+    const first = room().game!.currentPlayer;
+    const away = connFor(conns, first)!;
+    const version = room().game!.version;
+    manager.disconnect(away);
+    for (let i = 0; i < 30; i++) {
+      time.advance(60 * 60_000); // dertig uur
+      manager.tick();
+    }
+    expect(room().game!.version).toBe(version);
+    expect(room().game!.currentPlayer).toBe(first);
+    const other = conns.find((c) => c !== away)!;
+    expect(other.last('room')!.room.players.find((p) => p.id === first)!.autopilot).toBe(false);
   });
 
   it('een bot met een ruilvoorstel wacht niet eeuwig op een mens', () => {
