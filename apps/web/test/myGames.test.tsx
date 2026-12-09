@@ -144,7 +144,8 @@ describe('naam van het spel', () => {
     expect(tabs).toContain('>Familie<');
     expect(tabs).toContain('title="Naar Familie (kamer AAAAA): beurt 12');
     expect(renderToStaticMarkup(<MenuRooms rooms={rooms} onSwitch={noop} />)).toContain('>Familie<');
-    expect(renderToStaticMarkup(<RoomTitle code="AAAAA" name="Familie" />)).toContain('Familie');
+    // Kopbalk: alleen de naam; de code alleen nog in de tooltip.
+    expect(renderToStaticMarkup(<RoomTitle code="AAAAA" name="Familie" />)).toBe('<strong class="room-name" title="Kamer AAAAA">Familie</strong>');
     expect(renderToStaticMarkup(<RoomTitle code="AAAAA" name={undefined} />)).toContain('Kamer <strong class="code">AAAAA</strong>');
   });
 
