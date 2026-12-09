@@ -319,8 +319,10 @@ function Online({ context }: { context: GuideContext }) {
           er uitnodigt en hoe het spel is ingesteld, en meldt zich aan met een naam.
         </li>
         <li>
-          Kies bij <strong>Aantal spelers</strong> met hoeveel jullie spelen: het spel begint vanzelf zodra iedereen er is (bots
-          tellen mee). Met <strong>Ik start zelf</strong> start de host wanneer hij of zij wil.
+          Alleen wie de kamer maakte (de host) start het spel, met <strong>Start het spel</strong>. Kies bij{' '}
+          <strong>Spelers</strong> met hoeveel jullie spelen (bots tellen mee): dan kunnen er niet meer bij, en staat er
+          wanneer iedereen er is. Heeft de host Eiland dan niet open maar wel seintjes aan, dan komt er een seintje. Met{' '}
+          <strong>Open</strong> kunnen er 2 tot 6 spelers in.
         </li>
         <li>Te weinig mensen? De host kan bots toevoegen, van makkelijk tot sterk.</li>
         <li>Is het spel al begonnen, dan kun je met de link meekijken.</li>

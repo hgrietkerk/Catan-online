@@ -302,8 +302,10 @@ function Lobby({ snapshot, room, client, call, push, onLeave, onSwitch }: Screen
         ? `Start het spel zodra iedereen er is (${MIN_PLAYERS} tot ${MAX_PLAYERS} spelers).`
         : `${hostName} start het spel zodra iedereen er is.`
       : missing > 0
-        ? `Het spel begint vanzelf zodra er ${target} spelers zijn (bots tellen mee): nog ${missing}. ${isHost ? 'Je kunt ook eerder starten.' : `${hostName} kan ook eerder starten.`}`
-        : `Alle ${target} plekken zijn bezet.`;
+        ? `Wachten op nog ${missing} ${missing === 1 ? 'speler' : 'spelers'} (bots tellen mee). ${isHost ? 'Start het spel zodra iedereen er is; eerder mag ook.' : `${hostName} start het spel zodra iedereen er is.`}`
+        : isHost
+          ? `Alle ${target} plekken zijn bezet: start het spel.`
+          : `Alle ${target} plekken zijn bezet. ${hostName} start het spel.`;
 
   const timeOptions = turnTimeOptions(settings.turnSeconds);
 
@@ -399,7 +401,7 @@ function Lobby({ snapshot, room, client, call, push, onLeave, onSwitch }: Screen
                     label="Spelers"
                     options={[
                       ...PLAYER_COUNT_OPTIONS.map((n) => ({ value: n as number | null, label: String(n), disabled: n < room.players.length })),
-                      { value: null, label: 'Ik start zelf' },
+                      { value: null, label: 'Open' },
                     ]}
                     value={target}
                     onChange={(playerCount) => update({ playerCount })}

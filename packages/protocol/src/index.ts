@@ -178,9 +178,9 @@ export const BOT_SPEED_OPTIONS: readonly BotSpeedSetting[] = ['fast', 'normal', 
 export interface RoomSettings {
   turnSeconds: number | null;
   /**
-   * Met hoeveel spelers (bots tellen mee) er gespeeld wordt. Is dat aantal
-   * bereikt door een nieuwe speler of bot, dan start het spel vanzelf; meer
-   * spelers kunnen er dan niet bij. `null` = de host start zelf (2 tot 6).
+   * Met hoeveel spelers (bots tellen mee) er gespeeld wordt: meer spelers kunnen
+   * er dan niet bij. `null` = open (2 tot 6). Starten doet altijd de host, ook als
+   * het aantal compleet is (met seintjes aan en Eiland dicht krijgt de host dan een seintje).
    */
   playerCount: number | null;
   /** Huisregels */

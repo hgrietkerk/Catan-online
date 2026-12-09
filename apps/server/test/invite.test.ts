@@ -33,30 +33,39 @@ function setup() {
   return { manager, send, host, code, room, join };
 }
 
-describe('aantal spelers en vanzelf starten', () => {
-  it('start vanzelf zodra het gekozen aantal spelers zich heeft aangemeld', () => {
+describe('aantal spelers: alleen de host start', () => {
+  it('start nooit vanzelf, ook niet als het gekozen aantal compleet is; alleen de host kan starten', () => {
     const { send, host, room, join } = setup();
     send(host, { type: 'settings', settings: { playerCount: 4 } });
     join('Anna');
-    join('Bram');
+    const bram = join('Bram');
+    const cem = join('Cem');
     expect(room().status).toBe('lobby');
-    const last = join('Cem');
+    expect(room().members).toHaveLength(4);
+
+    // Een andere speler kan niet starten.
+    send(cem, { type: 'start' });
+    expect(cem.last('error')!.code).toBe('NOT_HOST');
+    expect(room().status).toBe('lobby');
+
+    // Vol: wie daarna de link opent, kan er niet meer bij.
+    expect(join('Dewi').last('error')!.code).toBe('ROOM_FULL');
+
+    send(host, { type: 'start' });
     expect(room().status).toBe('playing');
     expect(room().game!.players).toHaveLength(4);
-    expect(last.last('game')).toBeDefined();
-
-    // Wie daarna de link opent, kijkt mee.
-    const late = join('Dewi');
-    expect(late.last('room')!.room.you).toBeNull();
+    expect(bram.last('game')).toBeDefined();
+    // Wie nu de link opent, kijkt mee.
+    expect(join('Eva').last('room')!.room.you).toBeNull();
   });
 
-  it('bots tellen mee', () => {
+  it('ook met bots start het spel niet vanzelf', () => {
     const { send, host, room, join } = setup();
     send(host, { type: 'settings', settings: { playerCount: 3 } });
     join('Anna');
     send(host, { type: 'addBot' });
-    expect(room().status).toBe('playing');
-    expect(room().game!.players).toHaveLength(3);
+    expect(room().members).toHaveLength(3);
+    expect(room().status).toBe('lobby');
   });
 
   it('de kamer is vol bij het gekozen aantal; het aantal kan niet onder het aantal aanwezigen', () => {
@@ -67,7 +76,7 @@ describe('aantal spelers en vanzelf starten', () => {
     expect(host.last('error')!.code).toBe('INVALID_SETTINGS');
     expect(room().settings.playerCount).toBeNull();
 
-    // Precies het aantal aanwezigen: geen automatische start (de host start zelf), maar wel vol.
+    // Precies het aantal aanwezigen: vol.
     send(host, { type: 'settings', settings: { playerCount: 3 } });
     expect(room().status).toBe('lobby');
     const fourth = join('Cem');

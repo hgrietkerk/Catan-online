@@ -372,16 +372,12 @@ export class RoomManager {
           room.settings = { ...room.settings, ...msg.settings };
         });
       case 'addBot': {
-        let added = false;
-        this.hostOnly(conn, (room) => {
+        return this.hostOnly(conn, (room) => {
           if (room.members.length >= capacity(room)) return this.error(conn, 'ROOM_FULL', 'Deze kamer is vol.');
           const taken = new Set(room.members.map((m) => m.name));
           const member = this.addMember(room, BOT_NAMES.find((n) => !taken.has(n)) ?? 'Bot');
           member.bot = true;
-          added = true;
         });
-        if (added && session) this.autoStart(session.room);
-        return;
       }
       case 'removePlayer':
         return this.hostOnly(conn, (room, host) => {
@@ -571,8 +567,8 @@ export class RoomManager {
       if (room.members.length >= capacity(room)) return this.error(conn, 'ROOM_FULL', 'Deze kamer is vol.');
       this.detach(conn);
       this.attach(conn, room, this.addMember(room, name, pin));
+      this.notifyHostFull(room);
       this.persist(room);
-      this.autoStart(room);
       return;
     }
     // Spel is al begonnen: meekijken als toeschouwer.
@@ -782,15 +778,33 @@ export class RoomManager {
   }
 
   /**
-   * Het gekozen aantal spelers is bereikt door iemand die net binnenkwam (of een
-   * bot): het spel begint vanzelf. Niet na "nog een potje" of het wijzigen van
-   * de instellingen, zodat de host dan nog rustig kan bijstellen.
+   * Het gekozen aantal spelers is compleet door iemand die net binnenkwam. Alleen de host start het
+   * spel (nooit vanzelf: anders begon het soms voordat iedereen er echt was, bijvoorbeeld als iemand
+   * twee keer meedeed). Heeft de host Eiland niet in beeld maar wel seintjes aan, dan komt er een seintje.
    */
-  private autoStart(room: Room) {
+  private notifyHostFull(room: Room) {
     const target = room.settings.playerCount;
-    if (room.status !== 'lobby' || target === null || room.members.length < Math.max(target, MIN_PLAYERS)) return;
-    this.opts.log(`kamer ${room.code}: ${target} spelers aangemeld, spel start vanzelf`);
-    this.startGame(room);
+    const notify = this.opts.notify;
+    if (!notify || room.status !== 'lobby' || target === null || room.members.length < target) return;
+    const host = room.members.find((m) => m.token === room.hostToken);
+    const subscription = host?.push;
+    if (!host || !subscription || (host.conn && host.visible !== false)) return;
+    const key = `vol|${room.members.map((m) => m.key).join(',')}`;
+    if (host.notified === key) return;
+    host.notified = key;
+    const names = room.members.filter((m) => m !== host).map((m) => m.name);
+    const payload: PushPayload = {
+      title: `Eiland · kamer ${room.code}`,
+      body: `Iedereen is er (${names.join(', ')}): start het spel.`,
+      url: `/?kamer=${room.code}`,
+      tag: `eiland-${room.code}`,
+    };
+    void notify(subscription, payload).then((result) => {
+      if (result === 'gone' && host.push === subscription) {
+        host.push = null;
+        this.persist(room);
+      }
+    });
   }
 
   private startGame(room: Room) {

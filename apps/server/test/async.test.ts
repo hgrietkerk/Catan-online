@@ -436,6 +436,33 @@ describe('seintjes (pushmeldingen)', () => {
     expect(sent).toEqual([]);
   });
 
+  it('is het gekozen aantal spelers compleet terwijl de host weg is, dan krijgt de host een seintje om te starten', () => {
+    const { manager, conns, send, room, code, sent } = setup({ humans: 1 });
+    const host = conns[0]!;
+    send(host, { type: 'settings', settings: { playerCount: 3 } });
+    send(host, { type: 'push', subscription: sub('Anna') });
+    manager.disconnect(host);
+    const join = (name: string) => send(new FakeConn(), { type: 'join', code, name });
+    join('Bram');
+    expect(sent).toEqual([]); // nog niet compleet
+    join('Cem');
+    expect(room().status).toBe('lobby'); // start niet vanzelf
+    expect(sent).toEqual([
+      {
+        to: 'Anna',
+        payload: { title: `Eiland · kamer ${code}`, body: 'Iedereen is er (Bram, Cem): start het spel.', url: `/?kamer=${code}`, tag: `eiland-${code}` },
+      },
+    ]);
+  });
+
+  it('de host die Eiland in beeld heeft, krijgt geen seintje als de kamer vol is', () => {
+    const { conns, send, code, sent } = setup({ humans: 1 });
+    send(conns[0]!, { type: 'settings', settings: { playerCount: 2 } });
+    send(conns[0]!, { type: 'push', subscription: sub('Anna') });
+    send(new FakeConn(), { type: 'join', code, name: 'Bram' });
+    expect(sent).toEqual([]);
+  });
+
   it('toeschouwers kunnen geen seintjes aanzetten', () => {
     const { conns, send, code } = setup();
     send(conns[0]!, { type: 'start' });
