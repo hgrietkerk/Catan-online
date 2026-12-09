@@ -18,10 +18,10 @@ export function RoomTabs({ rooms, onSwitch }: Props) {
           key={r.code}
           type="button"
           className={`room-tab${r.game.yourTurn ? ' your-turn' : ''}`}
-          title={`Naar kamer ${r.code}: ${gameSummary(r.game)}`}
+          title={`Naar ${r.game.title ? `${r.game.title} (kamer ${r.code})` : `kamer ${r.code}`}: ${gameSummary(r.game)}`}
           onClick={() => onSwitch(r)}
         >
-          <span className="code">{r.code}</span>
+          {r.game.title ? <span className="room-name">{r.game.title}</span> : <span className="code">{r.code}</span>}
           {r.game.yourTurn && <span className="turn-dot" aria-hidden />}
           <span className="visually-hidden">{r.game.yourTurn ? ' (jij bent aan zet)' : ''}</span>
         </button>
@@ -39,7 +39,7 @@ export function MenuRooms({ rooms, onSwitch }: Props) {
       {rooms.map((r) => (
         <button key={r.code} type="button" className={`menu-room${r.game.yourTurn ? ' your-turn' : ''}`} onClick={() => onSwitch(r)}>
           <span>
-            Kamer <span className="code">{r.code}</span>
+            {r.game.title ? <span className="room-name">{r.game.title}</span> : <>Kamer <span className="code">{r.code}</span></>}
             {r.game.yourTurn && <span className="turn-dot" aria-hidden />}
           </span>
           <span className="menu-room-info">{gameSummary(r.game)}</span>

@@ -12,6 +12,8 @@ export interface StoredSession {
   token: string;
   /** Laatst gebruikt (ms), om de lijst te sorteren. */
   at?: number;
+  /** Eigen naam van het spel, als de host er een koos (zodat "Verder spelen" die kan tonen). */
+  title?: string;
 }
 
 function read<T>(key: string): T | null {
@@ -51,20 +53,32 @@ export const loadSession = (): StoredSession | null => loadSessions()[0] ?? null
 export const sessionFor = (code: string): StoredSession | null => loadSessions().find((s) => s.code === code) ?? null;
 
 export function saveSession(s: StoredSession) {
-  const others = loadSessions().filter((x) => x.code !== s.code);
-  write(SESSIONS_KEY, [{ code: s.code, token: s.token, at: Date.now() }, ...others].slice(0, MAX_SESSIONS));
+  const all = loadSessions();
+  const title = s.title ?? all.find((x) => x.code === s.code && x.token === s.token)?.title;
+  const others = all.filter((x) => x.code !== s.code);
+  write(SESSIONS_KEY, [{ code: s.code, token: s.token, at: Date.now(), ...(title ? { title } : {}) }, ...others].slice(0, MAX_SESSIONS));
   write(SESSION_KEY, null);
+}
+
+/** De naam van een spel bijwerken (of weghalen), zonder de volgorde te veranderen. */
+export function setSessionTitle(code: string, title: string | undefined) {
+  const all = loadSessions();
+  const s = all.find((x) => x.code === code);
+  if (!s || s.title === title) return;
+  if (title) s.title = title;
+  else delete s.title;
+  write(SESSIONS_KEY, all);
 }
 
 /**
  * Spellen die je met naam en pincode hebt opgehaald (zie `MY_GAMES_PATH`) bij je bewaarde kamers
  * zetten, bovenaan en in de volgorde van de server (laatst actief eerst). Andere kamers blijven staan.
  */
-export function rememberSessions(found: { code: string; token: string }[]) {
+export function rememberSessions(found: { code: string; token: string; title?: string }[]) {
   const others = loadSessions().filter((s) => !found.some((f) => f.code === s.code));
   // Altijd later dan wat er al stond, ook binnen dezelfde milliseconde.
   const top = Math.max(Date.now(), ...others.map((s) => (s.at ?? 0) + found.length));
-  const fresh = found.map(({ code, token }, i) => ({ code, token, at: top - i }));
+  const fresh = found.map(({ code, token, title }, i) => ({ code, token, at: top - i, ...(title ? { title } : {}) }));
   write(SESSIONS_KEY, [...fresh, ...others].slice(0, MAX_SESSIONS));
   write(SESSION_KEY, null);
 }

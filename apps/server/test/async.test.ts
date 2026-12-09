@@ -436,6 +436,33 @@ describe('seintjes (pushmeldingen)', () => {
     expect(sent).toEqual([]);
   });
 
+  it('is het gekozen aantal spelers compleet terwijl de host weg is, dan krijgt de host een seintje om te starten', () => {
+    const { manager, conns, send, room, code, sent } = setup({ humans: 1 });
+    const host = conns[0]!;
+    send(host, { type: 'settings', settings: { playerCount: 3 } });
+    send(host, { type: 'push', subscription: sub('Anna') });
+    manager.disconnect(host);
+    const join = (name: string) => send(new FakeConn(), { type: 'join', code, name });
+    join('Bram');
+    expect(sent).toEqual([]); // nog niet compleet
+    join('Cem');
+    expect(room().status).toBe('lobby'); // start niet vanzelf
+    expect(sent).toEqual([
+      {
+        to: 'Anna',
+        payload: { title: `Eiland · kamer ${code}`, body: 'Iedereen is er (Bram, Cem): start het spel.', url: `/?kamer=${code}`, tag: `eiland-${code}` },
+      },
+    ]);
+  });
+
+  it('de host die Eiland in beeld heeft, krijgt geen seintje als de kamer vol is', () => {
+    const { conns, send, code, sent } = setup({ humans: 1 });
+    send(conns[0]!, { type: 'settings', settings: { playerCount: 2 } });
+    send(conns[0]!, { type: 'push', subscription: sub('Anna') });
+    send(new FakeConn(), { type: 'join', code, name: 'Bram' });
+    expect(sent).toEqual([]);
+  });
+
   it('toeschouwers kunnen geen seintjes aanzetten', () => {
     const { conns, send, code } = setup();
     send(conns[0]!, { type: 'start' });
@@ -443,5 +470,40 @@ describe('seintjes (pushmeldingen)', () => {
     send(kijker, { type: 'join', code, name: 'Kijker' });
     send(kijker, { type: 'push', subscription: sub('kijker') });
     expect(kijker.last('error')!.code).toBe('NOT_IN_ROOM');
+  });
+});
+
+describe('naam van het spel', () => {
+  it('de host kiest een naam: iedereen ziet hem, hij staat boven de seintjes en blijft na een herstart', async () => {
+    const { manager, conns, send, room, code, sent, connFor, nameOf, opts, store } = setup();
+    send(conns[1]!, { type: 'settings', settings: { name: 'Stiekem' } });
+    expect(conns[1]!.last('error')!.code).toBe('NOT_HOST');
+    send(conns[0]!, { type: 'settings', settings: { name: '  Familie Jansen ' } });
+    expect(conns[1]!.last('room')!.room.settings.name).toBe('Familie');
+    expect(manager.gamesForSeats([{ code, token: conns[1]!.last('welcome')!.token! }])[0]!.title).toBe('Familie');
+
+    for (const c of conns) send(c, { type: 'push', subscription: sub(nameOf(c)) });
+    send(conns[0]!, { type: 'start' });
+    const first = room().game!.currentPlayer;
+    manager.disconnect(connFor(1 - first));
+    for (let i = 0; i < 2; i++) send(connFor(first), { type: 'action', seq: 1, action: legalActions(room().game!, first)[0]! });
+    expect(sent.at(-1)!.payload.title).toBe('Eiland · Familie');
+
+    const restarted = new RoomManager(opts);
+    restarted.restore(await store.load());
+    expect(restarted.rooms.get(code)!.settings.name).toBe('Familie');
+  });
+
+  it('leeg maken haalt de naam weg; tijdens het spel kan het niet', () => {
+    const { conns, send, room, code } = setup();
+    send(conns[0]!, { type: 'settings', settings: { name: 'Club' } });
+    send(conns[0]!, { type: 'settings', settings: { name: '' } });
+    expect(room().settings.name).toBeUndefined();
+    expect('name' in conns[1]!.last('room')!.room.settings).toBe(false);
+    send(conns[0]!, { type: 'start' });
+    send(conns[0]!, { type: 'settings', settings: { name: 'Later' } });
+    expect(conns[0]!.last('error')!.code).toBe('ALREADY_STARTED');
+    expect(room().settings.name).toBeUndefined();
+    expect(code).toHaveLength(5);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BANNER_HOURS, cleanBannerText, DEFAULT_BANNER_HOURS, MAX_BANNER_LENGTH, cleanName, cleanPushSubscription, cleanRoomCode, cleanSettings, cleanSignal, DEFAULT_SETTINGS, filterProfanity, isAsyncGame, isValidTurnSeconds, MAX_CHAT_LENGTH, MAX_TURN_SECONDS, MIN_TURN_SECONDS, parseClientMessage, TURN_SECONDS_STEPS } from '../src/index.js';
+import { BANNER_HOURS, cleanBannerText, cleanRoomName, clipRoomName, roomLabel, DEFAULT_BANNER_HOURS, MAX_BANNER_LENGTH, cleanName, cleanPushSubscription, cleanRoomCode, cleanSettings, cleanSignal, DEFAULT_SETTINGS, filterProfanity, isAsyncGame, isValidTurnSeconds, MAX_CHAT_LENGTH, MAX_TURN_SECONDS, MIN_TURN_SECONDS, parseClientMessage, TURN_SECONDS_STEPS } from '../src/index.js';
 
 const parse = (v: unknown) => parseClientMessage(JSON.stringify(v));
 
@@ -11,6 +11,7 @@ describe('parseClientMessage', () => {
     expect(parse({ type: 'start' })).toEqual({ type: 'start' });
     expect(parse({ type: 'addBot' })).toEqual({ type: 'addBot' });
     expect(parse({ type: 'back' })).toEqual({ type: 'back' });
+    expect(parse({ type: 'away' })).toEqual({ type: 'away' });
     expect(parse({ type: 'settings', settings: { turnSeconds: 90 } })).toEqual({ type: 'settings', settings: { turnSeconds: 90 } });
     expect(parse({ type: 'settings', settings: { botLevel: 'hard' } })).toEqual({ type: 'settings', settings: { botLevel: 'hard' } });
     expect(parse({ type: 'settings', settings: { turnSeconds: null, victoryPoints: 12, discardLimit: 9 } })).toEqual({
@@ -158,5 +159,32 @@ describe('op je gemak en pushmeldingen', () => {
     expect(cleanPushSubscription({ ...subscription, endpoint: 'javascript:alert(1)' })).toBeNull();
     expect(cleanPushSubscription({ ...subscription, keys: { p256dh: 'a b', auth: 'x' } })).toBeNull();
     expect(cleanPushSubscription({ endpoint: subscription.endpoint })).toBeNull();
+  });
+});
+
+describe('naam van het spel', () => {
+  it('hooguit 8 tekens, witruimte samengevoegd, geen stuurtekens of richtingstekens', () => {
+    expect(cleanRoomName('  Familie  ')).toBe('Familie');
+    expect(cleanRoomName('Familie Jansen')).toBe('Familie'); // 8 tekens, dan de spatie eraf
+    expect(cleanRoomName('De   Bok')).toBe('De Bok');
+    expect(cleanRoomName('a\u202Eb\u0007c')).toBe('abc');
+    expect(cleanRoomName('🏝️🎲👨‍👩‍👧 Bos')).toBe('🏝️🎲👨‍👩‍👧 Bos'); // een emoji telt als één teken
+    expect(cleanRoomName('')).toBe('');
+    expect(cleanRoomName(42)).toBeNull();
+    expect(clipRoomName('Vrijdagavond')).toBe('Vrijdaga');
+    expect(clipRoomName('Bos ')).toBe('Bos '); // tijdens het typen blijft de spatie staan
+  });
+
+  it('in de instellingen: tekst, leeg of null (weghalen); iets anders is ongeldig', () => {
+    expect(cleanSettings({ name: ' Club 7 ' })).toEqual({ name: 'Club 7' });
+    expect(cleanSettings({ name: null })).toEqual({ name: '' });
+    expect(cleanSettings({ name: 5 })).toBeNull();
+    expect(parse({ type: 'settings', settings: { name: 'Familie' } })).toEqual({ type: 'settings', settings: { name: 'Familie' } });
+  });
+
+  it('roomLabel: de naam, of anders "kamer ABCDE"', () => {
+    expect(roomLabel('ABCDE', 'Familie')).toBe('Familie');
+    expect(roomLabel('ABCDE')).toBe('kamer ABCDE');
+    expect(roomLabel('ABCDE', '')).toBe('kamer ABCDE');
   });
 });

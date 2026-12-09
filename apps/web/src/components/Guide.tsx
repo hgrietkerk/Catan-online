@@ -319,8 +319,15 @@ function Online({ context }: { context: GuideContext }) {
           er uitnodigt en hoe het spel is ingesteld, en meldt zich aan met een naam.
         </li>
         <li>
-          Kies bij <strong>Aantal spelers</strong> met hoeveel jullie spelen: het spel begint vanzelf zodra iedereen er is (bots
-          tellen mee). Met <strong>Ik start zelf</strong> start de host wanneer hij of zij wil.
+          Alleen wie de kamer maakte (de host) start het spel, met <strong>Start het spel</strong>. Kies bij{' '}
+          <strong>Spelers</strong> met hoeveel jullie spelen (bots tellen mee): dan kunnen er niet meer bij, en staat er
+          wanneer iedereen er is. Heeft de host Eiland dan niet open maar wel seintjes aan, dan komt er een seintje. Met{' '}
+          <strong>Open</strong> kunnen er 2 tot 6 spelers in.
+        </li>
+        <li>
+          Geef het spel een eigen naam bij <strong>Naam van het spel</strong> (hooguit 8 tekens, bijvoorbeeld Familie). Die staat
+          dan bij iedereen in plaats van de kamercode: bovenin, bij je andere kamers, bij Verder spelen en in de seintjes. De link
+          blijft hetzelfde.
         </li>
         <li>Te weinig mensen? De host kan bots toevoegen, van makkelijk tot sterk.</li>
         <li>Is het spel al begonnen, dan kun je met de link meekijken.</li>
@@ -506,8 +513,8 @@ function Leave() {
   return (
     <>
       <p className="guide-lead">
-        Tik je tijdens het spel op <strong>Menu → Verlaten</strong>, dan kies je tussen even weggaan, verder spelen op je telefoon en
-        het spel stoppen.
+        Tik je tijdens het spel op <strong>Menu → Verlaten</strong>, dan kies je tussen even weggaan, de bot voor je laten spelen,
+        verder spelen op je telefoon en het spel stoppen.
       </p>
 
       <h3>Even weg — plek bewaren</h3>
@@ -529,6 +536,20 @@ function Leave() {
           gele stip: daar ben jij aan zet. Tik erop om te wisselen. In een spel samen online neemt de bot na 30 seconden je
           beurt over, net als bij even weg; tik op de knop van die kamer om terug te gaan.
         </li>
+      </ul>
+
+      <h3>Bot voor mij — even niet meedoen</h3>
+      <ul>
+        <li>
+          Wil je even niet meedoen? Zet in het <strong>Menu</strong> <strong>Bot voor mij</strong> op Aan, of kies bij Verlaten{' '}
+          <strong>Bot laten spelen</strong>. Een bot neemt je plek dan meteen over, ook op je gemak en zonder tijdslimiet. Zo
+          hoeft niemand op je te wachten.
+        </li>
+        <li>
+          Je kunt blijven meekijken. Zelf weer spelen: tik op <strong>Zelf verder spelen</strong> boven het bord, zet Bot voor mij
+          op Uit, of doe gewoon zelf een zet.
+        </li>
+        <li>De anderen zien bij jouw naam <strong>bot speelt</strong>. Seintjes krijg je zolang niet.</li>
       </ul>
 
       <h3>Terugkomen met je pincode</h3>

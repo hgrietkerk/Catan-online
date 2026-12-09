@@ -114,6 +114,7 @@ function Resume({
       <div className="button-row">
         {savedSessions.map((s, i) => {
           const game = found?.games.find((g) => g.code === s.code);
+          const title = game?.title ?? s.title;
           return (
             <button
               key={s.code}
@@ -122,8 +123,17 @@ function Resume({
               onClick={() => onOnline({ kind: 'resume', code: s.code, token: s.token })}
             >
               <span>
-                {savedSessions.length === 1 ? 'Terug naar kamer ' : 'Kamer '}
-                <span className="code">{s.code}</span>
+                {title ? (
+                  <>
+                    {savedSessions.length === 1 ? 'Terug naar ' : ''}
+                    <span className="room-name">{title}</span>
+                  </>
+                ) : (
+                  <>
+                    {savedSessions.length === 1 ? 'Terug naar kamer ' : 'Kamer '}
+                    <span className="code">{s.code}</span>
+                  </>
+                )}
               </span>
               {game && <span className="resume-info">{gameSummary(game)}</span>}
             </button>

@@ -21,6 +21,8 @@ export const MIN_PLAYERS = 2;
 /** Vanaf 5 spelers: groter bord en een bouwronde na elke beurt. */
 export const MAX_PLAYERS = 6;
 export const MAX_NAME_LENGTH = 16;
+/** Eigen naam van een spel (kamer), naast de code: kort, zodat hij overal in een knop past. */
+export const MAX_ROOM_NAME_LENGTH = 8;
 export const MAX_CHAT_LENGTH = 300;
 /** Een spandoek achter het vliegtuigje: kort, anders past het niet in de lucht. */
 export const MAX_BANNER_LENGTH = 40;
@@ -116,6 +118,8 @@ export interface MyGame {
   turn: number | null;
   /** Laatst iets gebeurd (ms sinds 1970). */
   at: number;
+  /** Eigen naam van het spel (als de host er een koos). */
+  title?: string;
 }
 
 /**
@@ -178,9 +182,9 @@ export const BOT_SPEED_OPTIONS: readonly BotSpeedSetting[] = ['fast', 'normal', 
 export interface RoomSettings {
   turnSeconds: number | null;
   /**
-   * Met hoeveel spelers (bots tellen mee) er gespeeld wordt. Is dat aantal
-   * bereikt door een nieuwe speler of bot, dan start het spel vanzelf; meer
-   * spelers kunnen er dan niet bij. `null` = de host start zelf (2 tot 6).
+   * Met hoeveel spelers (bots tellen mee) er gespeeld wordt: meer spelers kunnen
+   * er dan niet bij. `null` = open (2 tot 6). Starten doet altijd de host, ook als
+   * het aantal compleet is (met seintjes aan en Eiland dicht krijgt de host dan een seintje).
    */
   playerCount: number | null;
   /** Huisregels */
@@ -194,6 +198,11 @@ export interface RoomSettings {
   chatFilter: boolean;
   /** Trainingsmodus: de ultra-bot kijkt mee en geeft elke speler advies bij zijn of haar zet. */
   training: boolean;
+  /**
+   * Eigen naam van het spel (hooguit `MAX_ROOM_NAME_LENGTH` tekens), gekozen door de host. Staat waar
+   * anders "Kamer ABCDE" staat; de link blijft de code. Ontbreekt = geen naam (in een wijziging: `''`).
+   */
+  name?: string;
 }
 
 export const DEFAULT_SETTINGS: RoomSettings = {
@@ -245,6 +254,13 @@ export function cleanSettings(value: unknown): Partial<RoomSettings> | null {
         if (typeof v !== 'boolean') return null;
         result.training = v;
         break;
+      case 'name': {
+        // Leeg of null: de naam weghalen.
+        const name = v === null ? '' : cleanRoomName(v);
+        if (name === null) return null;
+        result.name = name;
+        break;
+      }
       case 'botLevel':
         if (!BOT_LEVEL_OPTIONS.includes(v as BotLevelSetting)) return null;
         result.botLevel = v as BotLevelSetting;
@@ -274,6 +290,8 @@ export type ClientMessage =
   | { type: 'removePlayer'; player: PlayerId }
   /** "Ik speel zelf weer": de automatische piloot uitzetten. */
   | { type: 'back' }
+  /** Even niet meedoen: de bot speelt meteen voor je, tot je zelf weer speelt (`back` of een eigen zet). */
+  | { type: 'away' }
   /** Een emoji-reactie naar de hele kamer. */
   | { type: 'react'; emoji: Reaction }
   /** Een speler die lang nadenkt een seintje geven. */
@@ -376,8 +394,10 @@ export interface RoomPlayer {
   isHost: boolean;
   /** Een computerspeler. */
   bot: boolean;
-  /** Een mens voor wie de bot tijdelijk speelt (weg of meermaals de tijd laten verlopen). */
+  /** Een mens voor wie de bot tijdelijk speelt (weg, meermaals de tijd laten verlopen of zelf gekozen). */
   autopilot: boolean;
+  /** De bot speelt omdat deze speler daar zelf voor koos (zie `away`). */
+  selfBot?: boolean;
   /** Na afloop: wil nog een potje spelen. */
   rematch: boolean;
   /** Vaste sleutel voor spraak/video (verandert niet als de beurtvolgorde wordt geloot). */
@@ -629,6 +649,35 @@ export function cleanName(value: unknown): string | null {
   return name.length > 0 ? name : null;
 }
 
+/**
+ * Normaliseert de naam van een spel: geen stuurtekens, witruimte samenvoegen, hooguit
+ * `MAX_ROOM_NAME_LENGTH` tekens (een emoji telt als één). `''` = geen naam; `null` als het geen tekst is.
+ */
+export function cleanRoomName(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  // Stuurtekens en tekens die de leesrichting omdraaien of onzichtbaar zijn eruit (de ZWJ van emoji blijft).
+  const text = value.replace(/[\p{Cc}\u200B\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/gu, '').replace(/\s+/g, ' ').trim();
+  return graphemes(text).slice(0, MAX_ROOM_NAME_LENGTH).join('').trim();
+}
+
+/** Tijdens het typen: hooguit `MAX_ROOM_NAME_LENGTH` tekens (spaties blijven, die gaan er pas bij opslaan af). */
+export function clipRoomName(value: string): string {
+  return graphemes(value).slice(0, MAX_ROOM_NAME_LENGTH).join('');
+}
+
+/** Tekens zoals je ze ziet (een emoji met huidskleur of een vlag is één teken). */
+function graphemes(text: string): string[] {
+  if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
+    return Array.from(new Intl.Segmenter('nl', { granularity: 'grapheme' }).segment(text), (s) => s.segment);
+  }
+  return Array.from(text);
+}
+
+/** Hoe een spel heet: de eigen naam, of anders "kamer ABCDE". */
+export function roomLabel(code: string, name?: string | null): string {
+  return name ? name : `kamer ${code}`;
+}
+
 export function cleanRoomCode(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const code = value.trim().toUpperCase();
@@ -678,6 +727,7 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     case 'start':
     case 'addBot':
     case 'back':
+    case 'away':
     case 'review':
     case 'bannerDown':
       return { type: data.type };

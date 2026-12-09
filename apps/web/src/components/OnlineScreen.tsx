@@ -7,6 +7,7 @@ import {
   isAsyncGame,
   MAX_PLAYERS,
   MIN_PLAYERS,
+  roomLabel,
   type BotLevelSetting,
   type BotSpeedSetting,
   type RoomInfo,
@@ -23,6 +24,8 @@ import { useCall, type CallControls } from '../online/useCall';
 import { usePush, type PushControls } from '../online/usePush';
 import { GuideButton } from './Guide';
 import { LeaveDialog } from './LeaveDialog';
+import { selfBotMessage, SelfBotToggle } from './SelfBot';
+import { RoomNameField, RoomTitle } from './RoomName';
 import { NotifyPanel, whatsappLink } from './NotifyPanel';
 import { OtherDeviceDialog } from './OtherDevice';
 import { PinDialog } from './Pin';
@@ -301,8 +304,10 @@ function Lobby({ snapshot, room, client, call, push, onLeave, onSwitch }: Screen
         ? `Start het spel zodra iedereen er is (${MIN_PLAYERS} tot ${MAX_PLAYERS} spelers).`
         : `${hostName} start het spel zodra iedereen er is.`
       : missing > 0
-        ? `Het spel begint vanzelf zodra er ${target} spelers zijn (bots tellen mee): nog ${missing}. ${isHost ? 'Je kunt ook eerder starten.' : `${hostName} kan ook eerder starten.`}`
-        : `Alle ${target} plekken zijn bezet.`;
+        ? `Wachten op nog ${missing} ${missing === 1 ? 'speler' : 'spelers'} (bots tellen mee). ${isHost ? 'Start het spel zodra iedereen er is; eerder mag ook.' : `${hostName} start het spel zodra iedereen er is.`}`
+        : isHost
+          ? `Alle ${target} plekken zijn bezet: start het spel.`
+          : `Alle ${target} plekken zijn bezet. ${hostName} start het spel.`;
 
   const timeOptions = turnTimeOptions(settings.turnSeconds);
 
@@ -315,10 +320,20 @@ function Lobby({ snapshot, room, client, call, push, onLeave, onSwitch }: Screen
           <RoomTabs rooms={otherRooms} onSwitch={onSwitch} />
         </div>
         <ConnectionBanner snapshot={snapshot} client={client} />
-        <section className="panel lobby-panel" aria-label={`Wachtkamer van kamer ${room.code}`}>
+        <section className="panel lobby-panel" aria-label={`Wachtkamer van ${roomLabel(room.code, settings.name)}`}>
           <div className="lobby-top">
             <h1 className="lobby-code">
-              <span>Kamer</span> <strong className="code">{room.code}</strong>
+              {settings.name ? (
+                <>
+                  <strong>{settings.name}</strong> <span>
+                    kamer <span className="code">{room.code}</span>
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span>Kamer</span> <strong className="code">{room.code}</strong>
+                </>
+              )}
             </h1>
             <button
               type="button"
@@ -394,11 +409,12 @@ function Lobby({ snapshot, room, client, call, push, onLeave, onSwitch }: Screen
               <h2 className="lobby-h">Instellingen</h2>
               {isHost ? (
                 <>
+                  <RoomNameField name={settings.name} onSave={(name) => update({ name })} />
                   <SettingRow
                     label="Spelers"
                     options={[
                       ...PLAYER_COUNT_OPTIONS.map((n) => ({ value: n as number | null, label: String(n), disabled: n < room.players.length })),
-                      { value: null, label: 'Ik start zelf' },
+                      { value: null, label: 'Open' },
                     ]}
                     value={target}
                     onChange={(playerCount) => update({ playerCount })}
@@ -586,6 +602,8 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
     return list;
   }, [room.players]);
   const onAutopilot = me !== null && autopilot[me] === true && view.phase !== 'gameOver';
+  const selfBot = room.players.find((p) => p.id === me)?.selfBot === true;
+  const setSelfBot = (on: boolean) => (on ? client.away() : client.back());
   // De anderen rondom het bord, of (uit) alles in de zijbalk zodat het bord groter wordt.
   const [around, setAround] = useState(loadSeatsAround);
   const setSeatsAround = (next: boolean) => {
@@ -620,7 +638,7 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
     async && offline !== undefined && view.phase !== 'gameOver'
       ? {
           label: `Seintje aan ${names[offline]} via WhatsApp`,
-          text: `${names[offline]}, je bent aan de beurt in Eiland (kamer ${room.code})! ${turnLink(room.code, offline)}`,
+          text: `${names[offline]}, je bent aan de beurt in Eiland (${roomLabel(room.code, room.settings.name)})! ${turnLink(room.code, offline)}`,
         }
       : null;
 
@@ -675,13 +693,14 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
         autopilot={autopilot}
         timer={snapshot.timer}
         turnSeconds={room.settings.turnSeconds}
-        subtitle={
+        subtitle={<RoomTitle code={room.code} name={room.settings.name} />}
+        barExtra={!phoneBar && <RoomTabs rooms={otherRooms} onSwitch={onSwitch} />}
+        menuExtra={
           <>
-            Kamer <strong className="code">{room.code}</strong>
+            {me !== null && view.phase !== 'gameOver' && <SelfBotToggle on={onAutopilot} onChange={setSelfBot} />}
+            {phoneBar && otherRooms.length > 0 && <MenuRooms rooms={otherRooms} onSwitch={onSwitch} />}
           </>
         }
-        barExtra={!phoneBar && <RoomTabs rooms={otherRooms} onSwitch={onSwitch} />}
-        menuExtra={phoneBar && otherRooms.length > 0 ? <MenuRooms rooms={otherRooms} onSwitch={onSwitch} /> : undefined}
         info={
           <>
             {view.turn === 0 ? 'Opbouwronde' : `Beurt ${view.turn}`}
@@ -722,7 +741,7 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
             <ConnectionBanner snapshot={snapshot} client={client} />
             {onAutopilot && (
               <div className="warning" role="status">
-                <p>De bot speelt voor jou omdat de tijd een paar keer verliep.</p>
+                <p>{selfBotMessage(selfBot)}</p>
                 <button type="button" className="primary" onClick={() => client.back()}>
                   Zelf verder spelen
                 </button>
@@ -757,6 +776,10 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
           hostName={room.players.find((p) => p.isHost)?.name ?? 'de host'}
           others={room.players.filter((p) => p.id !== me && !p.bot).map((p) => p.name)}
           onPause={() => onPause?.()}
+          onBot={() => {
+            client.away();
+            onPause?.();
+          }}
           onEnd={() => onEnd?.()}
           onOtherDevice={
             canMove

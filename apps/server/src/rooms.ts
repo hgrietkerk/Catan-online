@@ -18,6 +18,8 @@ import {
 } from '@catan-online/engine';
 import {
   cleanName,
+  cleanRoomName,
+  roomLabel,
   DEFAULT_SETTINGS,
   filterProfanity,
   isAsyncGame,
@@ -74,8 +76,10 @@ interface Member {
   lastSeen: number;
   /** Computerspeler (toegevoegd in de lobby). */
   bot: boolean;
-  /** Mens die herhaaldelijk de tijd liet verlopen: de bot speelt tot hij/zij terug is. */
+  /** Mens die herhaaldelijk de tijd liet verlopen of zelf even niet meedoet: de bot speelt tot hij/zij terug is. */
   away: boolean;
+  /** `away` omdat de speler daar zelf voor koos (de bot aangezet). */
+  selfBot?: boolean;
   timeouts: number;
   /** Na afloop: wil nog een potje. */
   rematch?: boolean;
@@ -283,6 +287,7 @@ function myGame(room: Room, member: Member): MyGame {
     yourTurn: game ? waitingFor(game).includes(member.id) : false,
     turn: game ? game.turn : null,
     at: room.lastActivity,
+    ...(room.settings.name ? { title: room.settings.name } : {}),
   };
 }
 
@@ -368,18 +373,17 @@ export class RoomManager {
             return this.error(conn, 'INVALID_SETTINGS', `Er zitten al ${room.members.length} spelers in de kamer.`);
           }
           room.settings = { ...room.settings, ...msg.settings };
+          const name = cleanRoomName(room.settings.name);
+          if (name) room.settings.name = name;
+          else delete room.settings.name;
         });
       case 'addBot': {
-        let added = false;
-        this.hostOnly(conn, (room) => {
+        return this.hostOnly(conn, (room) => {
           if (room.members.length >= capacity(room)) return this.error(conn, 'ROOM_FULL', 'Deze kamer is vol.');
           const taken = new Set(room.members.map((m) => m.name));
           const member = this.addMember(room, BOT_NAMES.find((n) => !taken.has(n)) ?? 'Bot');
           member.bot = true;
-          added = true;
         });
-        if (added && session) this.autoStart(session.room);
-        return;
       }
       case 'removePlayer':
         return this.hostOnly(conn, (room, host) => {
@@ -395,8 +399,26 @@ export class RoomManager {
         const member = session?.member;
         if (!session || !member) return;
         member.away = false;
+        member.selfBot = false;
         member.timeouts = 0;
         this.broadcastRoom(session.room);
+        this.persist(session.room);
+        return;
+      }
+      case 'away': {
+        // Even niet meedoen: de bot speelt meteen voor je, ook op je gemak en zonder tijdslimiet.
+        const member = session?.member;
+        if (!session || !member) return this.error(conn, 'SPECTATOR', 'Alleen spelers kunnen een bot voor zich laten spelen.');
+        const { room } = session;
+        if (room.status !== 'playing' || !room.game || room.game.phase === 'gameOver') {
+          return this.error(conn, 'GAME_NOT_STARTED', 'De bot kan alleen tijdens het spel voor je spelen.');
+        }
+        if (member.away && member.selfBot) return;
+        member.away = true;
+        member.selfBot = true;
+        this.refreshAutopilot(room, this.opts.now());
+        this.broadcastRoom(room);
+        this.persist(room);
         return;
       }
       case 'react':
@@ -551,8 +573,8 @@ export class RoomManager {
       if (room.members.length >= capacity(room)) return this.error(conn, 'ROOM_FULL', 'Deze kamer is vol.');
       this.detach(conn);
       this.attach(conn, room, this.addMember(room, name, pin));
+      this.notifyHostFull(room);
       this.persist(room);
-      this.autoStart(room);
       return;
     }
     // Spel is al begonnen: meekijken als toeschouwer.
@@ -737,7 +759,7 @@ export class RoomManager {
         m.conn.send({ type: 'error', code: 'ROOM_CLOSED', message });
       } else if (m.push && this.opts.notify) {
         // Wie niet online is, hoort het via een seintje (als dat aan staat).
-        void this.opts.notify(m.push, { title: `Eiland · kamer ${room.code}`, body: message, url: '/', tag: `eiland-${room.code}` }).catch(() => {});
+        void this.opts.notify(m.push, { title: pushTitle(room), body: message, url: '/', tag: `eiland-${room.code}` }).catch(() => {});
       }
     }
     for (const c of room.spectators.keys()) {
@@ -762,15 +784,33 @@ export class RoomManager {
   }
 
   /**
-   * Het gekozen aantal spelers is bereikt door iemand die net binnenkwam (of een
-   * bot): het spel begint vanzelf. Niet na "nog een potje" of het wijzigen van
-   * de instellingen, zodat de host dan nog rustig kan bijstellen.
+   * Het gekozen aantal spelers is compleet door iemand die net binnenkwam. Alleen de host start het
+   * spel (nooit vanzelf: anders begon het soms voordat iedereen er echt was, bijvoorbeeld als iemand
+   * twee keer meedeed). Heeft de host Eiland niet in beeld maar wel seintjes aan, dan komt er een seintje.
    */
-  private autoStart(room: Room) {
+  private notifyHostFull(room: Room) {
     const target = room.settings.playerCount;
-    if (room.status !== 'lobby' || target === null || room.members.length < Math.max(target, MIN_PLAYERS)) return;
-    this.opts.log(`kamer ${room.code}: ${target} spelers aangemeld, spel start vanzelf`);
-    this.startGame(room);
+    const notify = this.opts.notify;
+    if (!notify || room.status !== 'lobby' || target === null || room.members.length < target) return;
+    const host = room.members.find((m) => m.token === room.hostToken);
+    const subscription = host?.push;
+    if (!host || !subscription || (host.conn && host.visible !== false)) return;
+    const key = `vol|${room.members.map((m) => m.key).join(',')}`;
+    if (host.notified === key) return;
+    host.notified = key;
+    const names = room.members.filter((m) => m !== host).map((m) => m.name);
+    const payload: PushPayload = {
+      title: pushTitle(room),
+      body: `Iedereen is er (${names.join(', ')}): start het spel.`,
+      url: `/?kamer=${room.code}`,
+      tag: `eiland-${room.code}`,
+    };
+    void notify(subscription, payload).then((result) => {
+      if (result === 'gone' && host.push === subscription) {
+        host.push = null;
+        this.persist(room);
+      }
+    });
   }
 
   private startGame(room: Room) {
@@ -839,7 +879,9 @@ export class RoomManager {
     member.timeouts = 0;
     if (member.away) {
       member.away = false;
+      member.selfBot = false;
       this.broadcastRoom(room);
+      this.persist(room);
     }
   }
 
@@ -1349,7 +1391,7 @@ export class RoomManager {
         m.notified = `${turnKey}|beurt`;
       } else m.notified = key;
       if (looking || !subscription) continue;
-      const payload: PushPayload = { title: `Eiland · kamer ${room.code}`, body, url, tag: `eiland-${room.code}` };
+      const payload: PushPayload = { title: pushTitle(room), body, url, tag: `eiland-${room.code}` };
       void notify(subscription, payload).then((result) => {
         if (result === 'gone' && m.push === subscription) {
           m.push = null; // de browser heeft het abonnement opgezegd
@@ -1372,6 +1414,7 @@ export class RoomManager {
     for (const m of room.members) {
       m.rematch = false;
       m.away = false;
+      m.selfBot = false;
       m.timeouts = 0;
     }
     this.broadcastRoom(room);
@@ -1494,6 +1537,7 @@ export class RoomManager {
         isHost: m.token === room.hostToken,
         bot: m.bot,
         autopilot: !m.bot && this.isAutopilot(room, m, now),
+        ...(!m.bot && m.away && m.selfBot ? { selfBot: true } : {}),
         rematch: Boolean(m.rematch),
         key: m.key,
         call: m.call && m.conn ? { ...m.call } : null,
@@ -1566,12 +1610,13 @@ export class RoomManager {
       status: room.status,
       hostToken: room.hostToken,
       settings: room.settings,
-      members: room.members.map(({ token, name, id, bot, away, push, notified, replied, pin, pinFails, pinLastFail }) => ({
+      members: room.members.map(({ token, name, id, bot, away, selfBot, push, notified, replied, pin, pinFails, pinLastFail }) => ({
         token,
         name,
         id,
         bot,
         away,
+        ...(away && selfBot ? { selfBot } : {}),
         ...(push ? { push } : {}),
         ...(notified ? { notified } : {}),
         ...(replied ? { replied } : {}),
@@ -1628,7 +1673,13 @@ function legacySegmentKey(game: GameState): string {
  */
 export function restoredSettings(stored: Partial<RoomSettings>): RoomSettings {
   const known = Object.entries(stored).filter(([key, value]) => key in DEFAULT_SETTINGS && value !== undefined);
-  return { ...DEFAULT_SETTINGS, ...Object.fromEntries(known) };
+  const name = cleanRoomName(stored.name);
+  return { ...DEFAULT_SETTINGS, ...Object.fromEntries(known), ...(name ? { name } : {}) };
+}
+
+/** Kop van een pushmelding: "Eiland · Familie" of "Eiland · kamer ABCDE". */
+function pushTitle(room: Room): string {
+  return `Eiland · ${roomLabel(room.code, room.settings.name)}`;
 }
 
 function restoredClock(room: Room, stored: StoredRoom, now: number): TurnClock | null {
