@@ -506,8 +506,8 @@ function Leave() {
   return (
     <>
       <p className="guide-lead">
-        Tik je tijdens het spel op <strong>Menu → Verlaten</strong>, dan kies je tussen even weggaan, verder spelen op je telefoon en
-        het spel stoppen.
+        Tik je tijdens het spel op <strong>Menu → Verlaten</strong>, dan kies je tussen even weggaan, de bot voor je laten spelen,
+        verder spelen op je telefoon en het spel stoppen.
       </p>
 
       <h3>Even weg — plek bewaren</h3>
@@ -529,6 +529,20 @@ function Leave() {
           gele stip: daar ben jij aan zet. Tik erop om te wisselen. In een spel samen online neemt de bot na 30 seconden je
           beurt over, net als bij even weg; tik op de knop van die kamer om terug te gaan.
         </li>
+      </ul>
+
+      <h3>Bot voor mij — even niet meedoen</h3>
+      <ul>
+        <li>
+          Wil je even niet meedoen? Zet in het <strong>Menu</strong> <strong>Bot voor mij</strong> op Aan, of kies bij Verlaten{' '}
+          <strong>Bot laten spelen</strong>. Een bot neemt je plek dan meteen over, ook op je gemak en zonder tijdslimiet. Zo
+          hoeft niemand op je te wachten.
+        </li>
+        <li>
+          Je kunt blijven meekijken. Zelf weer spelen: tik op <strong>Zelf verder spelen</strong> boven het bord, zet Bot voor mij
+          op Uit, of doe gewoon zelf een zet.
+        </li>
+        <li>De anderen zien bij jouw naam <strong>bot speelt</strong>. Seintjes krijg je zolang niet.</li>
       </ul>
 
       <h3>Terugkomen met je pincode</h3>

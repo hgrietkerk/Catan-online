@@ -212,6 +212,59 @@ describe('automatische piloot', () => {
     expect(other.last('room')!.room.players.find((p) => p.id === first)!.autopilot).toBe(false);
   });
 
+  it('zelf de bot aanzetten: hij speelt meteen, ook zonder tijdslimiet, tot je zelf weer speelt', async () => {
+    const store = new MemoryStore();
+    const { manager, conns, send, time, room } = setup({ humans: 2, turnSeconds: null, store });
+    send(conns[1]!, { type: 'away' });
+    expect(conns[1]!.last('error')!.code).toBe('GAME_NOT_STARTED'); // niet in de wachtkamer
+    send(conns[0]!, { type: 'start' });
+    const first = room().game!.currentPlayer;
+    const mine = connFor(conns, first)!;
+    const other = conns.find((c) => c !== mine)!;
+    const info = () => other.last('room')!.room.players.find((p) => p.id === first)!;
+    expect(info().autopilot).toBe(false);
+
+    send(mine, { type: 'away' });
+    expect(info().autopilot).toBe(true);
+    expect(info().selfBot).toBe(true);
+    expect(mine.last('room')!.room.players.find((p) => p.id === first)!.selfBot).toBe(true);
+    // De bot zet meteen het dorp en de weg, terwijl ik gewoon verbonden ben.
+    const version = room().game!.version;
+    for (let i = 0; i < 2; i++) {
+      time.advance(1_000);
+      manager.tick();
+    }
+    expect(room().game!.version).toBe(version + 2);
+    expect(room().game!.currentPlayer).not.toBe(first);
+
+    // Bewaard bij een herstart van de server.
+    const restarted = new RoomManager({ now: () => time.now, store, botDelayMs: 0, autopilotGraceMs: 30_000 });
+    restarted.restore(await store.load());
+    const back = restarted.rooms.get(room().code)!.members.find((m) => m.id === first)!;
+    expect(back.away).toBe(true);
+    expect(back.selfBot).toBe(true);
+
+    // Zelf weer spelen.
+    send(mine, { type: 'back' });
+    expect(info().autopilot).toBe(false);
+    expect(info().selfBot).toBeUndefined();
+    expect((await store.load())[0]!.room.members.find((m) => m.id === first)!.away).toBe(false);
+  });
+
+  it('wie zelf de bot aanzette en dan een zet doet, speelt weer zelf', () => {
+    const { conns, send, room } = setup({ humans: 2, turnSeconds: 120 });
+    send(conns[0]!, { type: 'start' });
+    const first = room().game!.currentPlayer;
+    const mine = connFor(conns, first)!;
+    send(mine, { type: 'away' });
+    expect(room().members.find((m) => m.id === first)!.selfBot).toBe(true);
+    send(mine, { type: 'action', seq: 1, action: chooseBotAction(room().game!, first, createRandom(3))! });
+    const member = room().members.find((m) => m.id === first)!;
+    expect(member.away).toBe(false);
+    expect(member.selfBot).toBe(false);
+    expect(mine.last('room')!.room.players.find((p) => p.id === first)!.autopilot).toBe(false);
+  });
+
   it('een bot met een ruilvoorstel wacht niet eeuwig op een mens', () => {
     const { manager, conns, send, time, room } = setup({ humans: 1, bots: 1, turnSeconds: null });
     send(conns[0]!, { type: 'settings', settings: { botLevel: 'hard' } });

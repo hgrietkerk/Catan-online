@@ -9,6 +9,8 @@ interface Props {
   /** Andere mensen in het spel (bots niet meegeteld). */
   others: string[];
   onPause: () => void;
+  /** Weggaan en de bot meteen voor je laten spelen (alleen als er andere mensen meespelen). */
+  onBot?: () => void;
   onEnd: () => void;
   /** Verder op je telefoon of een ander apparaat (alleen voor spelers). */
   onOtherDevice?: () => void;
@@ -25,11 +27,15 @@ export function pauseExplanation(async: boolean, others: number): string {
     : 'Je plek blijft bewaard en het spel pauzeert tot je terugkomt via dezelfde link, "Verder spelen" op het beginscherm of (op een ander apparaat) je naam en pincode. Na 3 dagen zonder spelers wordt het opgeruimd.';
 }
 
+/** Wat er gebeurt als je de bot voor je laat spelen. */
+export const BOT_EXPLANATION =
+  'Een bot neemt je plek meteen over, zodat niemand op je hoeft te wachten. Kom je terug, tik dan op "Zelf verder spelen". Ook aan en uit te zetten in het Menu (Bot voor mij).';
+
 /**
- * Kiezen bij "Verlaten": even weg (plek bewaren), verder op je telefoon of,
+ * Kiezen bij "Verlaten": even weg (plek bewaren), de bot laten spelen, verder op je telefoon of,
  * voor de host, het spel voor iedereen stoppen (met een tweede bevestiging).
  */
-export function LeaveDialog({ async, isHost, hostName, others, onPause, onEnd, onOtherDevice, onClose }: Props) {
+export function LeaveDialog({ async, isHost, hostName, others, onPause, onBot, onEnd, onOtherDevice, onClose }: Props) {
   const [confirming, setConfirming] = useState(false);
   return (
     <div
@@ -49,6 +55,15 @@ export function LeaveDialog({ async, isHost, hostName, others, onPause, onEnd, o
           </button>
           <p className="muted small">{pauseExplanation(async, others.length)}</p>
         </div>
+
+        {onBot && others.length > 0 && (
+          <div className="group">
+            <button type="button" onClick={onBot}>
+              Bot laten spelen — plek bewaren
+            </button>
+            <p className="muted small">{BOT_EXPLANATION}</p>
+          </div>
+        )}
 
         {onOtherDevice && (
           <div className="group">

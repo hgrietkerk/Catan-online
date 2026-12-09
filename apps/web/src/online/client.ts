@@ -227,6 +227,11 @@ export class OnlineClient {
     this.send({ type: 'back' });
   }
 
+  /** Even niet meedoen: de bot speelt meteen voor je, tot je zelf weer speelt. */
+  away() {
+    this.send({ type: 'away' });
+  }
+
   /** Het spel voor iedereen stoppen (alleen de host); de kamer verdwijnt. */
   end() {
     this.send({ type: 'end' });

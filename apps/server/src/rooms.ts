@@ -74,8 +74,10 @@ interface Member {
   lastSeen: number;
   /** Computerspeler (toegevoegd in de lobby). */
   bot: boolean;
-  /** Mens die herhaaldelijk de tijd liet verlopen: de bot speelt tot hij/zij terug is. */
+  /** Mens die herhaaldelijk de tijd liet verlopen of zelf even niet meedoet: de bot speelt tot hij/zij terug is. */
   away: boolean;
+  /** `away` omdat de speler daar zelf voor koos (de bot aangezet). */
+  selfBot?: boolean;
   timeouts: number;
   /** Na afloop: wil nog een potje. */
   rematch?: boolean;
@@ -395,8 +397,26 @@ export class RoomManager {
         const member = session?.member;
         if (!session || !member) return;
         member.away = false;
+        member.selfBot = false;
         member.timeouts = 0;
         this.broadcastRoom(session.room);
+        this.persist(session.room);
+        return;
+      }
+      case 'away': {
+        // Even niet meedoen: de bot speelt meteen voor je, ook op je gemak en zonder tijdslimiet.
+        const member = session?.member;
+        if (!session || !member) return this.error(conn, 'SPECTATOR', 'Alleen spelers kunnen een bot voor zich laten spelen.');
+        const { room } = session;
+        if (room.status !== 'playing' || !room.game || room.game.phase === 'gameOver') {
+          return this.error(conn, 'GAME_NOT_STARTED', 'De bot kan alleen tijdens het spel voor je spelen.');
+        }
+        if (member.away && member.selfBot) return;
+        member.away = true;
+        member.selfBot = true;
+        this.refreshAutopilot(room, this.opts.now());
+        this.broadcastRoom(room);
+        this.persist(room);
         return;
       }
       case 'react':
@@ -839,7 +859,9 @@ export class RoomManager {
     member.timeouts = 0;
     if (member.away) {
       member.away = false;
+      member.selfBot = false;
       this.broadcastRoom(room);
+      this.persist(room);
     }
   }
 
@@ -1372,6 +1394,7 @@ export class RoomManager {
     for (const m of room.members) {
       m.rematch = false;
       m.away = false;
+      m.selfBot = false;
       m.timeouts = 0;
     }
     this.broadcastRoom(room);
@@ -1494,6 +1517,7 @@ export class RoomManager {
         isHost: m.token === room.hostToken,
         bot: m.bot,
         autopilot: !m.bot && this.isAutopilot(room, m, now),
+        ...(!m.bot && m.away && m.selfBot ? { selfBot: true } : {}),
         rematch: Boolean(m.rematch),
         key: m.key,
         call: m.call && m.conn ? { ...m.call } : null,
@@ -1566,12 +1590,13 @@ export class RoomManager {
       status: room.status,
       hostToken: room.hostToken,
       settings: room.settings,
-      members: room.members.map(({ token, name, id, bot, away, push, notified, replied, pin, pinFails, pinLastFail }) => ({
+      members: room.members.map(({ token, name, id, bot, away, selfBot, push, notified, replied, pin, pinFails, pinLastFail }) => ({
         token,
         name,
         id,
         bot,
         away,
+        ...(away && selfBot ? { selfBot } : {}),
         ...(push ? { push } : {}),
         ...(notified ? { notified } : {}),
         ...(replied ? { replied } : {}),

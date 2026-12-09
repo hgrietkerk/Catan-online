@@ -23,6 +23,7 @@ import { useCall, type CallControls } from '../online/useCall';
 import { usePush, type PushControls } from '../online/usePush';
 import { GuideButton } from './Guide';
 import { LeaveDialog } from './LeaveDialog';
+import { selfBotMessage, SelfBotToggle } from './SelfBot';
 import { NotifyPanel, whatsappLink } from './NotifyPanel';
 import { OtherDeviceDialog } from './OtherDevice';
 import { PinDialog } from './Pin';
@@ -586,6 +587,8 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
     return list;
   }, [room.players]);
   const onAutopilot = me !== null && autopilot[me] === true && view.phase !== 'gameOver';
+  const selfBot = room.players.find((p) => p.id === me)?.selfBot === true;
+  const setSelfBot = (on: boolean) => (on ? client.away() : client.back());
   // De anderen rondom het bord, of (uit) alles in de zijbalk zodat het bord groter wordt.
   const [around, setAround] = useState(loadSeatsAround);
   const setSeatsAround = (next: boolean) => {
@@ -681,7 +684,12 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
           </>
         }
         barExtra={!phoneBar && <RoomTabs rooms={otherRooms} onSwitch={onSwitch} />}
-        menuExtra={phoneBar && otherRooms.length > 0 ? <MenuRooms rooms={otherRooms} onSwitch={onSwitch} /> : undefined}
+        menuExtra={
+          <>
+            {me !== null && view.phase !== 'gameOver' && <SelfBotToggle on={onAutopilot} onChange={setSelfBot} />}
+            {phoneBar && otherRooms.length > 0 && <MenuRooms rooms={otherRooms} onSwitch={onSwitch} />}
+          </>
+        }
         info={
           <>
             {view.turn === 0 ? 'Opbouwronde' : `Beurt ${view.turn}`}
@@ -722,7 +730,7 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
             <ConnectionBanner snapshot={snapshot} client={client} />
             {onAutopilot && (
               <div className="warning" role="status">
-                <p>De bot speelt voor jou omdat de tijd een paar keer verliep.</p>
+                <p>{selfBotMessage(selfBot)}</p>
                 <button type="button" className="primary" onClick={() => client.back()}>
                   Zelf verder spelen
                 </button>
@@ -757,6 +765,10 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
           hostName={room.players.find((p) => p.isHost)?.name ?? 'de host'}
           others={room.players.filter((p) => p.id !== me && !p.bot).map((p) => p.name)}
           onPause={() => onPause?.()}
+          onBot={() => {
+            client.away();
+            onPause?.();
+          }}
           onEnd={() => onEnd?.()}
           onOtherDevice={
             canMove

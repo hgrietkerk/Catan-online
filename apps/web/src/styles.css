@@ -2136,10 +2136,17 @@ details.group summary h3 {
 .menu-tilt-label {
   font-size: 15px;
   font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Label en schakelaar op één regel, ook met een langer label ("Bot voor mij") in het smalle menu. */
+.menu-tilt .seg {
+  flex: none;
+  flex-wrap: nowrap;
 }
 
 .menu-tilt .seg > button {
-  min-width: 64px;
+  min-width: 52px;
 }
 
 /* Sfeer: klok of een vast dagdeel (vier knoppen onder elkaar met het kopje) */

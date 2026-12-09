@@ -11,6 +11,7 @@ describe('parseClientMessage', () => {
     expect(parse({ type: 'start' })).toEqual({ type: 'start' });
     expect(parse({ type: 'addBot' })).toEqual({ type: 'addBot' });
     expect(parse({ type: 'back' })).toEqual({ type: 'back' });
+    expect(parse({ type: 'away' })).toEqual({ type: 'away' });
     expect(parse({ type: 'settings', settings: { turnSeconds: 90 } })).toEqual({ type: 'settings', settings: { turnSeconds: 90 } });
     expect(parse({ type: 'settings', settings: { botLevel: 'hard' } })).toEqual({ type: 'settings', settings: { botLevel: 'hard' } });
     expect(parse({ type: 'settings', settings: { turnSeconds: null, victoryPoints: 12, discardLimit: 9 } })).toEqual({

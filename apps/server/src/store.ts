@@ -15,6 +15,8 @@ export interface StoredRoom {
     id: PlayerId;
     bot: boolean;
     away: boolean;
+    /** De speler zette de bot zelf aan (anders: de tijd verliep een paar keer). */
+    selfBot?: boolean;
     /** Pushabonnement (op je gemak spelen) en de laatste melding die al verstuurd is. */
     push?: PushSubscriptionData | null;
     notified?: string;

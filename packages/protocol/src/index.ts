@@ -274,6 +274,8 @@ export type ClientMessage =
   | { type: 'removePlayer'; player: PlayerId }
   /** "Ik speel zelf weer": de automatische piloot uitzetten. */
   | { type: 'back' }
+  /** Even niet meedoen: de bot speelt meteen voor je, tot je zelf weer speelt (`back` of een eigen zet). */
+  | { type: 'away' }
   /** Een emoji-reactie naar de hele kamer. */
   | { type: 'react'; emoji: Reaction }
   /** Een speler die lang nadenkt een seintje geven. */
@@ -376,8 +378,10 @@ export interface RoomPlayer {
   isHost: boolean;
   /** Een computerspeler. */
   bot: boolean;
-  /** Een mens voor wie de bot tijdelijk speelt (weg of meermaals de tijd laten verlopen). */
+  /** Een mens voor wie de bot tijdelijk speelt (weg, meermaals de tijd laten verlopen of zelf gekozen). */
   autopilot: boolean;
+  /** De bot speelt omdat deze speler daar zelf voor koos (zie `away`). */
+  selfBot?: boolean;
   /** Na afloop: wil nog een potje spelen. */
   rematch: boolean;
   /** Vaste sleutel voor spraak/video (verandert niet als de beurtvolgorde wordt geloot). */
@@ -678,6 +682,7 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     case 'start':
     case 'addBot':
     case 'back':
+    case 'away':
     case 'review':
     case 'bannerDown':
       return { type: data.type };
