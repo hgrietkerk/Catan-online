@@ -1,5 +1,29 @@
 import { DEFAULT_SETTINGS, formatTurnTime, isAsyncGame, MAX_PLAYERS, MIN_PLAYERS, type RoomSettings } from '@catan-online/protocol';
 
+/** De vaste knoppen voor de tijd per beurt in de wachtkamer (een precieze tijd kan onder "Meer instellingen"). */
+export const TIME_PRESETS: readonly { seconds: number | null; label: string }[] = [
+  { seconds: 60, label: '1 min' },
+  { seconds: 120, label: '2 min' },
+  { seconds: 300, label: '5 min' },
+  { seconds: 3600, label: '1 uur' },
+  { seconds: 12 * 3600, label: '12 uur' },
+  { seconds: 24 * 3600, label: '24 uur' },
+  { seconds: null, label: 'Geen limiet' },
+];
+
+/**
+ * De knoppen voor de tijd per beurt. Staat er een eigen tijd ingesteld die geen vaste knop is, dan komt die
+ * er als extra knop bij, op zijn plek tussen de andere (korter ervoor, langer erna, "Geen limiet" achteraan).
+ */
+export function turnTimeOptions(current: number | null): { value: number | null; label: string }[] {
+  const options = TIME_PRESETS.map((t) => ({ value: t.seconds, label: t.label }));
+  if (current !== null && !TIME_PRESETS.some((t) => t.seconds === current)) {
+    const at = options.findIndex((o) => o.value === null || o.value > current);
+    options.splice(at, 0, { value: current, label: formatTurnTime(current) });
+  }
+  return options;
+}
+
 /** Soort spel bij een beurttijd: zonder klok, samen online of op je gemak. */
 export function timeMode(turnSeconds: number | null): string {
   if (turnSeconds === null) return 'Zonder klok';

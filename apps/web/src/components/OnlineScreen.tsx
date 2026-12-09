@@ -34,7 +34,7 @@ import { Chat } from './Chat';
 import { StartBackdrop } from './StartBackdrop';
 import { Pregame } from './StartScreen';
 import { Avatar } from './Avatar';
-import { settingPills, timeMode, timeNote, TRAINING_NOTE } from '../game/settings';
+import { settingPills, timeMode, timeNote, TRAINING_NOTE, turnTimeOptions } from '../game/settings';
 import { formatTurnTime, TurnTimePicker } from './TurnTimePicker';
 import { GameTable } from './GameTable';
 import { PlayerDot } from './Panels';
@@ -241,14 +241,6 @@ interface ScreenProps {
   onSwitch: (room: OtherRoom) => void;
 }
 
-const TIME_PRESETS: { seconds: number | null; label: string }[] = [
-  { seconds: 60, label: '1 min' },
-  { seconds: 120, label: '2 min' },
-  { seconds: 300, label: '5 min' },
-  { seconds: 3600, label: '1 uur' },
-  { seconds: null, label: 'Geen limiet' },
-];
-
 /** Eén rij in de instellingen: label links, segmentknoppen eronder of ernaast. */
 function SettingRow<T extends string | number | null>({
   label,
@@ -312,10 +304,7 @@ function Lobby({ snapshot, room, client, call, push, onLeave, onSwitch }: Screen
         ? `Het spel begint vanzelf zodra er ${target} spelers zijn (bots tellen mee): nog ${missing}. ${isHost ? 'Je kunt ook eerder starten.' : `${hostName} kan ook eerder starten.`}`
         : `Alle ${target} plekken zijn bezet.`;
 
-  const timeOptions = TIME_PRESETS.map((t) => ({ value: t.seconds, label: t.label }));
-  if (!TIME_PRESETS.some((t) => t.seconds === settings.turnSeconds)) {
-    timeOptions.splice(4, 0, { value: settings.turnSeconds, label: formatTurnTime(settings.turnSeconds) });
-  }
+  const timeOptions = turnTimeOptions(settings.turnSeconds);
 
   return (
     <div className="pregame">
