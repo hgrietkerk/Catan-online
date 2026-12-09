@@ -1431,6 +1431,9 @@ details.group summary h3 {
   padding: 16px;
   /* Boven alles: de kopbalk met het menu (20) en de zijlade op de telefoon (30). */
   z-index: 50;
+  /* Een venster dat hoger is dan het scherm (telefoon): scrollen, anders vallen de knoppen onderaan buiten bereik. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .pass-device {
@@ -3515,6 +3518,19 @@ button.withdraw {
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
+}
+
+.winner-top {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.winner-close {
+  min-height: 40px;
+  font-size: 14px;
 }
 
 .winner-head .stamp {

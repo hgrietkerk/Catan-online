@@ -26,13 +26,34 @@ export function WinnerDialog({ view, names, me, stats, awards, actions, onViewBo
   const ranked = [...view.players].sort((a, b) => points(b) - points(a));
   const max = Math.max(1, ...ranked.map(points));
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => ref.current?.focus(), []);
+  // Focus zonder te scrollen: anders schuift een venster dat hoger is dan het scherm meteen een stukje op.
+  useEffect(() => ref.current?.focus({ preventScroll: true }), []);
+  // Escape sluit het venster (net als "Sluiten" bovenin en "Eerst het bord bekijken" onderaan).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onViewBoard();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onViewBoard]);
 
   return (
-    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="winner-title">
+    <div
+      className="overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="winner-title"
+      onClick={(e) => e.target === e.currentTarget && onViewBoard()}
+    >
       <div className="dialog winner-dialog" ref={ref} tabIndex={-1}>
         <div className="winner-head">
-          <span className="stamp">SPEL VOORBIJ</span>
+          {/* Sluiten staat bovenin, want op een telefoon valt de rest van het venster onder de rand. */}
+          <div className="winner-top">
+            <span className="stamp">SPEL VOORBIJ</span>
+            <button type="button" className="winner-close" onClick={onViewBoard} title="Sluiten en het eindbord bekijken">
+              Sluiten
+            </button>
+          </div>
           <h2 id="winner-title">{winner === me ? 'Jij wint!' : `${names[winner]} wint!`}</h2>
         </div>
 

@@ -114,6 +114,13 @@ describe('WinnerDialog', () => {
     expect(renderToStaticMarkup(<WinnerDialog {...props} onReview={() => {}} />)).toContain('Terugblik: pech of eigen keuzes?');
     expect(renderToStaticMarkup(<WinnerDialog {...props} />)).not.toContain('Terugblik');
   });
+
+  it('is bovenin te sluiten, ook als de knoppen onderaan op een telefoon buiten beeld vallen', () => {
+    const props = { view: viewFor(game.state, null), names, me: null, stats: computeStats(game.events, 3), awards: [], actions: null, onViewBoard: () => {} };
+    const html = renderToStaticMarkup(<WinnerDialog {...props} />);
+    expect(html).toMatch(/<div class="winner-top"><span class="stamp">SPEL VOORBIJ<\/span><button type="button" class="winner-close"[^>]*>Sluiten<\/button>/);
+    expect(html).toContain('Eerst het bord bekijken');
+  });
 });
 
 describe('aan één scherm', () => {
