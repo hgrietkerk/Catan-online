@@ -324,6 +324,11 @@ function Online({ context }: { context: GuideContext }) {
           wanneer iedereen er is. Heeft de host Eiland dan niet open maar wel seintjes aan, dan komt er een seintje. Met{' '}
           <strong>Open</strong> kunnen er 2 tot 6 spelers in.
         </li>
+        <li>
+          Geef het spel een eigen naam bij <strong>Naam van het spel</strong> (hooguit 8 tekens, bijvoorbeeld Familie). Die staat
+          dan bij iedereen in plaats van de kamercode: bovenin, bij je andere kamers, bij Verder spelen en in de seintjes. De link
+          blijft hetzelfde.
+        </li>
         <li>Te weinig mensen? De host kan bots toevoegen, van makkelijk tot sterk.</li>
         <li>Is het spel al begonnen, dan kun je met de link meekijken.</li>
       </ul>

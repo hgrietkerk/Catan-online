@@ -472,3 +472,38 @@ describe('seintjes (pushmeldingen)', () => {
     expect(kijker.last('error')!.code).toBe('NOT_IN_ROOM');
   });
 });
+
+describe('naam van het spel', () => {
+  it('de host kiest een naam: iedereen ziet hem, hij staat boven de seintjes en blijft na een herstart', async () => {
+    const { manager, conns, send, room, code, sent, connFor, nameOf, opts, store } = setup();
+    send(conns[1]!, { type: 'settings', settings: { name: 'Stiekem' } });
+    expect(conns[1]!.last('error')!.code).toBe('NOT_HOST');
+    send(conns[0]!, { type: 'settings', settings: { name: '  Familie Jansen ' } });
+    expect(conns[1]!.last('room')!.room.settings.name).toBe('Familie');
+    expect(manager.gamesForSeats([{ code, token: conns[1]!.last('welcome')!.token! }])[0]!.title).toBe('Familie');
+
+    for (const c of conns) send(c, { type: 'push', subscription: sub(nameOf(c)) });
+    send(conns[0]!, { type: 'start' });
+    const first = room().game!.currentPlayer;
+    manager.disconnect(connFor(1 - first));
+    for (let i = 0; i < 2; i++) send(connFor(first), { type: 'action', seq: 1, action: legalActions(room().game!, first)[0]! });
+    expect(sent.at(-1)!.payload.title).toBe('Eiland · Familie');
+
+    const restarted = new RoomManager(opts);
+    restarted.restore(await store.load());
+    expect(restarted.rooms.get(code)!.settings.name).toBe('Familie');
+  });
+
+  it('leeg maken haalt de naam weg; tijdens het spel kan het niet', () => {
+    const { conns, send, room, code } = setup();
+    send(conns[0]!, { type: 'settings', settings: { name: 'Club' } });
+    send(conns[0]!, { type: 'settings', settings: { name: '' } });
+    expect(room().settings.name).toBeUndefined();
+    expect('name' in conns[1]!.last('room')!.room.settings).toBe(false);
+    send(conns[0]!, { type: 'start' });
+    send(conns[0]!, { type: 'settings', settings: { name: 'Later' } });
+    expect(conns[0]!.last('error')!.code).toBe('ALREADY_STARTED');
+    expect(room().settings.name).toBeUndefined();
+    expect(code).toHaveLength(5);
+  });
+});

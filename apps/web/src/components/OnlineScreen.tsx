@@ -7,6 +7,7 @@ import {
   isAsyncGame,
   MAX_PLAYERS,
   MIN_PLAYERS,
+  roomLabel,
   type BotLevelSetting,
   type BotSpeedSetting,
   type RoomInfo,
@@ -24,6 +25,7 @@ import { usePush, type PushControls } from '../online/usePush';
 import { GuideButton } from './Guide';
 import { LeaveDialog } from './LeaveDialog';
 import { selfBotMessage, SelfBotToggle } from './SelfBot';
+import { RoomNameField, RoomTitle } from './RoomName';
 import { NotifyPanel, whatsappLink } from './NotifyPanel';
 import { OtherDeviceDialog } from './OtherDevice';
 import { PinDialog } from './Pin';
@@ -318,10 +320,20 @@ function Lobby({ snapshot, room, client, call, push, onLeave, onSwitch }: Screen
           <RoomTabs rooms={otherRooms} onSwitch={onSwitch} />
         </div>
         <ConnectionBanner snapshot={snapshot} client={client} />
-        <section className="panel lobby-panel" aria-label={`Wachtkamer van kamer ${room.code}`}>
+        <section className="panel lobby-panel" aria-label={`Wachtkamer van ${roomLabel(room.code, settings.name)}`}>
           <div className="lobby-top">
             <h1 className="lobby-code">
-              <span>Kamer</span> <strong className="code">{room.code}</strong>
+              {settings.name ? (
+                <>
+                  <strong>{settings.name}</strong> <span>
+                    kamer <span className="code">{room.code}</span>
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span>Kamer</span> <strong className="code">{room.code}</strong>
+                </>
+              )}
             </h1>
             <button
               type="button"
@@ -397,6 +409,7 @@ function Lobby({ snapshot, room, client, call, push, onLeave, onSwitch }: Screen
               <h2 className="lobby-h">Instellingen</h2>
               {isHost ? (
                 <>
+                  <RoomNameField name={settings.name} onSave={(name) => update({ name })} />
                   <SettingRow
                     label="Spelers"
                     options={[
@@ -625,7 +638,7 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
     async && offline !== undefined && view.phase !== 'gameOver'
       ? {
           label: `Seintje aan ${names[offline]} via WhatsApp`,
-          text: `${names[offline]}, je bent aan de beurt in Eiland (kamer ${room.code})! ${turnLink(room.code, offline)}`,
+          text: `${names[offline]}, je bent aan de beurt in Eiland (${roomLabel(room.code, room.settings.name)})! ${turnLink(room.code, offline)}`,
         }
       : null;
 
@@ -680,11 +693,7 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
         autopilot={autopilot}
         timer={snapshot.timer}
         turnSeconds={room.settings.turnSeconds}
-        subtitle={
-          <>
-            Kamer <strong className="code">{room.code}</strong>
-          </>
-        }
+        subtitle={<RoomTitle code={room.code} name={room.settings.name} />}
         barExtra={!phoneBar && <RoomTabs rooms={otherRooms} onSwitch={onSwitch} />}
         menuExtra={
           <>

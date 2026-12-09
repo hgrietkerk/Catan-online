@@ -18,6 +18,8 @@ import {
 } from '@catan-online/engine';
 import {
   cleanName,
+  cleanRoomName,
+  roomLabel,
   DEFAULT_SETTINGS,
   filterProfanity,
   isAsyncGame,
@@ -285,6 +287,7 @@ function myGame(room: Room, member: Member): MyGame {
     yourTurn: game ? waitingFor(game).includes(member.id) : false,
     turn: game ? game.turn : null,
     at: room.lastActivity,
+    ...(room.settings.name ? { title: room.settings.name } : {}),
   };
 }
 
@@ -370,6 +373,9 @@ export class RoomManager {
             return this.error(conn, 'INVALID_SETTINGS', `Er zitten al ${room.members.length} spelers in de kamer.`);
           }
           room.settings = { ...room.settings, ...msg.settings };
+          const name = cleanRoomName(room.settings.name);
+          if (name) room.settings.name = name;
+          else delete room.settings.name;
         });
       case 'addBot': {
         return this.hostOnly(conn, (room) => {
@@ -753,7 +759,7 @@ export class RoomManager {
         m.conn.send({ type: 'error', code: 'ROOM_CLOSED', message });
       } else if (m.push && this.opts.notify) {
         // Wie niet online is, hoort het via een seintje (als dat aan staat).
-        void this.opts.notify(m.push, { title: `Eiland · kamer ${room.code}`, body: message, url: '/', tag: `eiland-${room.code}` }).catch(() => {});
+        void this.opts.notify(m.push, { title: pushTitle(room), body: message, url: '/', tag: `eiland-${room.code}` }).catch(() => {});
       }
     }
     for (const c of room.spectators.keys()) {
@@ -794,7 +800,7 @@ export class RoomManager {
     host.notified = key;
     const names = room.members.filter((m) => m !== host).map((m) => m.name);
     const payload: PushPayload = {
-      title: `Eiland · kamer ${room.code}`,
+      title: pushTitle(room),
       body: `Iedereen is er (${names.join(', ')}): start het spel.`,
       url: `/?kamer=${room.code}`,
       tag: `eiland-${room.code}`,
@@ -1385,7 +1391,7 @@ export class RoomManager {
         m.notified = `${turnKey}|beurt`;
       } else m.notified = key;
       if (looking || !subscription) continue;
-      const payload: PushPayload = { title: `Eiland · kamer ${room.code}`, body, url, tag: `eiland-${room.code}` };
+      const payload: PushPayload = { title: pushTitle(room), body, url, tag: `eiland-${room.code}` };
       void notify(subscription, payload).then((result) => {
         if (result === 'gone' && m.push === subscription) {
           m.push = null; // de browser heeft het abonnement opgezegd
@@ -1667,7 +1673,13 @@ function legacySegmentKey(game: GameState): string {
  */
 export function restoredSettings(stored: Partial<RoomSettings>): RoomSettings {
   const known = Object.entries(stored).filter(([key, value]) => key in DEFAULT_SETTINGS && value !== undefined);
-  return { ...DEFAULT_SETTINGS, ...Object.fromEntries(known) };
+  const name = cleanRoomName(stored.name);
+  return { ...DEFAULT_SETTINGS, ...Object.fromEntries(known), ...(name ? { name } : {}) };
+}
+
+/** Kop van een pushmelding: "Eiland · Familie" of "Eiland · kamer ABCDE". */
+function pushTitle(room: Room): string {
+  return `Eiland · ${roomLabel(room.code, room.settings.name)}`;
 }
 
 function restoredClock(room: Room, stored: StoredRoom, now: number): TurnClock | null {

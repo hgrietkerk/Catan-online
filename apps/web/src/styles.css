@@ -1849,6 +1849,20 @@ details.group summary h3 {
   color: var(--on-wood);
 }
 
+/* Een eigen naam van het spel: gewone letterafstand, de code klein erachter. */
+.room-pill strong.room-name {
+  letter-spacing: normal;
+}
+
+.room-name {
+  font-weight: 700;
+}
+
+.room-name-code {
+  font-size: 0.85em;
+  opacity: 0.75;
+}
+
 /* Je andere kamers naast "Kamer ABCDE" (kopbalk en wachtkamer). In de kopbalk vult de rij de ruimte
    tussen de kamer en de knoppen; past het niet, dan schuif je opzij in plaats van dat de balk breekt. */
 .room-tabs {
@@ -5147,6 +5161,26 @@ button.claim-toggle:hover:not(:disabled) {
 .lobby-code strong {
   font: 400 36px/1 var(--serif);
   letter-spacing: 0.08em;
+}
+
+.lobby-code strong:not(.code) {
+  letter-spacing: 0.01em;
+}
+
+.lobby-code span .code {
+  font: inherit;
+  letter-spacing: 0.12em;
+}
+
+/* Naam van het spel (host, wachtkamer): een kort tekstveld rechts, de uitleg eronder. */
+.room-name-input {
+  width: 11em;
+  max-width: 100%;
+}
+
+.room-name-row .setting-note {
+  flex-basis: 100%;
+  margin: 0;
 }
 
 a.button.whatsapp,

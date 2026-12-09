@@ -5,7 +5,8 @@ import { findMyGames, myGamesMessage } from '../src/components/Pin';
 import { StartScreen } from '../src/components/StartScreen';
 import { MenuRooms, RoomTabs } from '../src/components/RoomSwitch';
 import { fetchSeatGames, gameSummary, otherRooms } from '../src/online/myRooms';
-import { loadSessions, rememberSessions, saveSession } from '../src/online/session';
+import { loadSessions, rememberSessions, saveSession, setSessionTitle } from '../src/online/session';
+import { RoomTitle } from '../src/components/RoomName';
 
 // Eenvoudige localStorage voor de tests (vitest draait hier zonder browser).
 const store = new Map<string, string>();
@@ -130,5 +131,41 @@ describe('wisselen tussen je kamers', () => {
     expect(fetch).toHaveBeenCalledWith('/api/mijn-spellen', expect.objectContaining({ body: `{"seats":[{"code":"K7M2P","token":"${'t'.repeat(24)}"}]}` }));
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 429 })));
     expect(await fetchSeatGames([{ code: 'K7M2P', token: 't'.repeat(24) }])).toBeNull();
+  });
+});
+
+describe('naam van het spel', () => {
+  beforeEach(() => store.clear());
+  const seat = (code: string) => ({ code, token: `${code}-token-1234567890` });
+
+  it('kopbalk en menu: de naam in plaats van de code', () => {
+    const rooms = [{ ...seat('AAAAA'), game: game({ code: 'AAAAA', title: 'Familie' }) }];
+    const tabs = renderToStaticMarkup(<RoomTabs rooms={rooms} onSwitch={noop} />);
+    expect(tabs).toContain('>Familie<');
+    expect(tabs).toContain('title="Naar Familie (kamer AAAAA): beurt 12');
+    expect(renderToStaticMarkup(<MenuRooms rooms={rooms} onSwitch={noop} />)).toContain('>Familie<');
+    expect(renderToStaticMarkup(<RoomTitle code="AAAAA" name="Familie" />)).toContain('Familie');
+    expect(renderToStaticMarkup(<RoomTitle code="AAAAA" name={undefined} />)).toContain('Kamer <strong class="code">AAAAA</strong>');
+  });
+
+  it('wordt onthouden voor "Verder spelen", ook na opnieuw opslaan of ophalen', () => {
+    saveSession(seat('AAAAA'));
+    setSessionTitle('AAAAA', 'Familie');
+    saveSession(seat('BBBBB'));
+    saveSession(seat('AAAAA'));
+    expect(loadSessions().map((s) => [s.code, s.title])).toEqual([
+      ['AAAAA', 'Familie'],
+      ['BBBBB', undefined],
+    ]);
+    rememberSessions([game({ code: 'BBBBB', token: 'b'.repeat(20), title: 'Club' })]);
+    expect(loadSessions()[0]).toMatchObject({ code: 'BBBBB', title: 'Club' });
+    setSessionTitle('AAAAA', undefined);
+    expect(loadSessions().find((s) => s.code === 'AAAAA')!.title).toBeUndefined();
+
+    const html = renderToStaticMarkup(
+      <StartScreen savedHotseat={null} savedSessions={loadSessions()} initialCode={null} onHotseat={noop} onResumeHotseat={noop} onOnline={noop} onInvite={noop} />,
+    );
+    expect(html).toContain('<span class="room-name">Club</span>');
+    expect(html).toContain('Kamer <span class="code">AAAAA</span>');
   });
 });
