@@ -38,7 +38,7 @@ export function costText(cost: Partial<ResourceCount>): string {
 /** Eén zin over de stand van dit spel: samen online, op je gemak of zonder limiet. */
 export function modeNote(turnSeconds: number | null | undefined): string | null {
   if (turnSeconds === undefined) return null;
-  if (turnSeconds === null) return 'In dit spel is er geen tijdslimiet: jullie spelen samen online, zonder klok.';
+  if (turnSeconds === null) return 'In dit spel is er geen tijdslimiet: het spel wacht op wie aan de beurt is, en er valt nooit een bot in.';
   return isAsyncGame({ turnSeconds })
     ? `Dit spel: ${formatTurnTime(turnSeconds)} per beurt, dus je speelt op je gemak.`
     : `Dit spel: ${formatTurnTime(turnSeconds)} per beurt, dus jullie spelen samen online.`;
@@ -52,7 +52,10 @@ function TimeRules({ turnSeconds }: { turnSeconds: number | null | undefined }) 
     return (
       <>
         <h3>Tijd per beurt</h3>
-        <p>In dit spel is er geen tijdslimiet: iedereen neemt de tijd die hij of zij nodig heeft.</p>
+        <p>
+          In dit spel is er geen tijdslimiet: iedereen neemt de tijd die hij of zij nodig heeft. Er valt nooit een bot voor je in,
+          ook niet als je Eiland sluit; het spel wacht tot je terug bent. Met seintjes aan hoor je wanneer je aan de beurt bent.
+        </p>
       </>
     );
   }
@@ -431,8 +434,8 @@ function Async({ context }: { context: GuideContext }) {
     <>
       {note && <p className="hint">{note}</p>}
       <p className="guide-lead">
-        Vanaf {formatTurnTime(ASYNC_TURN_SECONDS)} per beurt speel je op je gemak: iedereen doet zijn beurt wanneer het uitkomt,
-        ook als dat pas later op de dag is. Je kunt Eiland gewoon sluiten; het spel loopt door.
+        Vanaf {formatTurnTime(ASYNC_TURN_SECONDS)} per beurt, of zonder tijdslimiet, speel je op je gemak: iedereen doet zijn beurt
+        wanneer het uitkomt, ook als dat pas later op de dag is. Je kunt Eiland gewoon sluiten; het spel loopt door.
       </p>
 
       <h3>Wat is er anders?</h3>
@@ -510,11 +513,12 @@ function Leave() {
       <h3>Even weg — plek bewaren</h3>
       <ul>
         <li>
-          <strong>Samen online</strong>: na 30 seconden speelt een bot voor je, zolang er nog iemand online is. Is niemand meer
-          online, dan pauzeert het spel.
+          <strong>Samen online</strong> (een tijd onder {formatTurnTime(ASYNC_TURN_SECONDS)}): na 30 seconden speelt een bot voor
+          je, zolang er nog iemand online is. Is niemand meer online, dan pauzeert het spel.
         </li>
         <li>
-          <strong>Op je gemak</strong>: het spel loopt gewoon door. Met seintjes aan hoor je wanneer je aan de beurt bent.
+          <strong>Op je gemak</strong> (ook zonder tijdslimiet): het spel loopt gewoon door en er valt geen bot voor je in. Met
+          seintjes aan hoor je wanneer je aan de beurt bent.
         </li>
         <li>
           Terugkomen: open dezelfde link op hetzelfde apparaat, of kies je kamer bij <strong>Verder spelen</strong> op het

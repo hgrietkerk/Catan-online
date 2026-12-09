@@ -2,6 +2,8 @@ import { TURN_SECONDS_STEPS } from '@catan-online/protocol';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { exactSeconds, formatTurnTime, nearestStep, TurnTimePicker } from '../src/components/TurnTimePicker';
+import { turnTimeOptions } from '../src/game/settings';
+import { isValidTurnSeconds } from '@catan-online/protocol';
 
 describe('tijd per beurt: 1 minuut tot 24 uur', () => {
   it('leesbare tijden', () => {
@@ -48,6 +50,8 @@ describe('tijd per beurt: 1 minuut tot 24 uur', () => {
 
     const none = renderToStaticMarkup(<TurnTimePicker value={null} editable onChange={() => {}} />);
     expect(none).toContain('Geen limiet');
+    expect(none).toContain('Zonder klok');
+    expect(none).not.toContain('Samen online');
     expect(none).toMatch(/type="checkbox" checked=""/);
     expect(none).not.toContain('type="range"');
   });
@@ -55,5 +59,22 @@ describe('tijd per beurt: 1 minuut tot 24 uur', () => {
   it('vanaf 10 minuten is het op je gemak', () => {
     expect(renderToStaticMarkup(<TurnTimePicker value={540} editable={false} onChange={() => {}} />)).toContain('Samen online');
     expect(renderToStaticMarkup(<TurnTimePicker value={600} editable={false} onChange={() => {}} />)).toContain('Op je gemak');
+  });
+});
+
+describe('knoppen voor de tijd per beurt in de wachtkamer', () => {
+  const labels = (current: number | null) => turnTimeOptions(current).map((o) => o.label);
+
+  it('ook 12 en 24 uur, voor potjes op je gemak', () => {
+    expect(labels(120)).toEqual(['1 min', '2 min', '5 min', '1 uur', '12 uur', '24 uur', 'Geen limiet']);
+    // De server accepteert ze ook.
+    for (const o of turnTimeOptions(120)) expect(isValidTurnSeconds(o.value)).toBe(true);
+  });
+
+  it('een eigen tijd staat op zijn plek tussen de vaste knoppen', () => {
+    expect(labels(90)).toEqual(['1 min', '1½ minuut', '2 min', '5 min', '1 uur', '12 uur', '24 uur', 'Geen limiet']);
+    expect(labels(4 * 3600)).toEqual(['1 min', '2 min', '5 min', '1 uur', '4 uur', '12 uur', '24 uur', 'Geen limiet']);
+    expect(labels(20 * 3600)).toEqual(['1 min', '2 min', '5 min', '1 uur', '12 uur', '20 uur', '24 uur', 'Geen limiet']);
+    expect(labels(null)).toHaveLength(7);
   });
 });

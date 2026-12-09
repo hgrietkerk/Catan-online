@@ -1,12 +1,13 @@
 import {
-  ASYNC_TURN_SECONDS,
   formatTurnTime,
+  isAsyncGame,
   isValidTurnSeconds,
   MAX_TURN_SECONDS,
   MIN_TURN_SECONDS,
   TURN_SECONDS_STEPS,
 } from '@catan-online/protocol';
 import { useEffect, useRef, useState } from 'react';
+import { timeMode } from '../game/settings';
 
 export { formatTurnTime };
 
@@ -85,13 +86,14 @@ export function TurnTimePicker({ value, editable, onChange }: Props) {
     commit(seconds);
   };
 
-  const async = draft !== null && draft >= ASYNC_TURN_SECONDS;
+  // Zonder limiet: "Zonder klok", en net als op je gemak valt er geen bot in voor wie weg is.
+  const async = isAsyncGame({ turnSeconds: draft });
   return (
     <div className="turn-time">
       <p className="turn-time-head">
         <strong className="turn-time-value">{formatTurnTime(draft)}</strong>
         {draft !== null && ' per beurt'}
-        <span className={`badge mode-badge${async ? ' async' : ''}`}>{async ? 'Op je gemak' : 'Samen online'}</span>
+        <span className={`badge mode-badge${async ? ' async' : ''}`}>{timeMode(draft)}</span>
       </p>
       {editable && (
         <>

@@ -227,7 +227,7 @@ export function PinDialog({ room, saved, issued, onSave, onIssue, onClose }: Dia
   const hostName = room.players.find((p) => p.isHost)?.name ?? 'de host';
 
   useEffect(() => {
-    ref.current?.focus();
+    ref.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
