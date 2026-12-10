@@ -46,12 +46,12 @@ export function RoomNameField({ name, onSave }: { name: string | undefined; onSa
   );
 }
 
-/** "Familie" met de code klein erachter, of "Kamer ABCDE". */
+/** In de kopbalk: alleen de naam ("Familie"; de code staat in de tooltip), of anders "Kamer ABCDE". */
 export function RoomTitle({ code, name }: { code: string; name: string | undefined }) {
   return name ? (
-    <>
-      <strong className="room-name">{name}</strong> <span className="room-name-code code">{code}</span>
-    </>
+    <strong className="room-name" title={`Kamer ${code}`}>
+      {name}
+    </strong>
   ) : (
     <>
       Kamer <strong className="code">{code}</strong>

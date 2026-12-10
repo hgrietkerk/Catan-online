@@ -1858,10 +1858,6 @@ details.group summary h3 {
   font-weight: 700;
 }
 
-.room-name-code {
-  font-size: 0.85em;
-  opacity: 0.75;
-}
 
 /* Je andere kamers naast "Kamer ABCDE" (kopbalk en wachtkamer). In de kopbalk vult de rij de ruimte
    tussen de kamer en de knoppen; past het niet, dan schuif je opzij in plaats van dat de balk breekt. */
