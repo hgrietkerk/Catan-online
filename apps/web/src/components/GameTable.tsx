@@ -315,18 +315,16 @@ export function GameTable(props: GameTableProps) {
     }
   }, [myTurnMain]);
 
-  // Beurtwissel: even een banner midden op het bord (niet bij het openen van het scherm).
+  // Beurtwissel: de beurtbalk bovenaan licht even op (niet bij het openen van het scherm). Niet meer op het bord:
+  // daar zat de grote melding in de weg. Elke wissel telt op, zodat de animatie opnieuw begint.
   const turnKey = `${view.turn}:${view.currentPlayer}`;
   const firstTurnKey = useRef(turnKey);
-  const banner =
-    view.phase !== 'gameOver' && turnKey !== firstTurnKey.current
-      ? {
-          key: turnKey,
-          mine: view.currentPlayer === me,
-          text: view.currentPlayer === me && props.online ? 'Jij bent aan zet' : `${names[view.currentPlayer]} is aan zet`,
-        }
-      : null;
-  const [bannerGone, setBannerGone] = useState<string | null>(null);
+  const [turnFlash, setTurnFlash] = useState(0);
+  useEffect(() => {
+    if (view.phase !== 'gameOver' && turnKey !== firstTurnKey.current) setTurnFlash((n) => n + 1);
+    // Alleen bij een nieuwe beurt of een andere speler aan zet.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [turnKey]);
 
   // Chat aan tafel: altijd in beeld, tenzij ingeklapt; dan een bolletje met het aantal nieuwe berichten.
   // Groot scherm: zwevend boven de tafel, te verslepen en te schalen. Smal scherm (tablet, telefoon): onder het bord.
@@ -505,6 +503,7 @@ export function GameTable(props: GameTableProps) {
               timer={view.phase !== 'gameOver' ? (props.timer ?? null) : null}
               turnSeconds={props.turnSeconds ?? null}
               me={me}
+              flash={turnFlash}
               onPrimary={playing && status.primary ? () => me !== null && dispatchAndReset(me, status.primary!.action) : null}
             />
             {pills.map((p) => (
@@ -547,17 +546,6 @@ export function GameTable(props: GameTableProps) {
                 onEdge={(edge) => act({ type: 'placeRoad', edge })}
                 onHex={(hex) => act({ type: 'moveRobber', hex })}
               />
-              {banner && bannerGone !== banner.key && (
-                <div
-                  key={banner.key}
-                  className={`turn-banner${banner.mine ? ' mine' : ''}`}
-                  style={{ ['--player' as string]: PLAYER_COLORS[view.currentPlayer] }}
-                  onAnimationEnd={() => setBannerGone(banner.key)}
-                  aria-hidden
-                >
-                  {banner.text}
-                </div>
-              )}
               {mode && (
                 <div className="board-hint" role="status">
                   Kies een plek voor je {MODE_LABEL[mode]}
@@ -713,13 +701,18 @@ export function GameTable(props: GameTableProps) {
   );
 }
 
-/** De pil bovenaan: wie aan zet is, wat die doet, en de klok. */
-function TurnBar({
+/**
+ * De pil bovenaan: wie aan zet is, wat die doet, en de klok. Bij een beurtwissel (`flash` telt op) licht hij even
+ * op: hij veert, er gaat een ring in de kleur van de speler omheen en een glans eroverheen; ben jij aan zet, dan
+ * twee keer. De klasse wisselt tussen `flash-a` en `flash-b`, zodat de animatie elke keer opnieuw begint.
+ */
+export function TurnBar({
   status,
   names,
   timer,
   turnSeconds,
   me,
+  flash = 0,
   onPrimary,
 }: {
   status: TurnStatus;
@@ -727,6 +720,8 @@ function TurnBar({
   timer: LocalTimer | null;
   turnSeconds: number | null;
   me: PlayerId | null;
+  /** Hoeveel beurtwissels er sinds het openen waren (0: nog geen, dan geen animatie). */
+  flash?: number;
   /** Op een smal scherm staat de hoofdknop ook hier, zodat je hem niet hoeft te zoeken. */
   onPrimary: (() => void) | null;
 }) {
@@ -734,8 +729,9 @@ function TurnBar({
     ['--player' as string]: PLAYER_COLORS[status.actor],
     ['--player-ink' as string]: PLAYER_INK[status.actor],
   };
+  const flashClass = flash > 0 ? (flash % 2 ? ' flash-a' : ' flash-b') : '';
   return (
-    <div className={`turnbar${status.mine ? ' mine' : ''}`} style={style}>
+    <div className={`turnbar${status.mine ? ' mine' : ''}${flashClass}`} style={style}>
       <Avatar player={status.actor} name={names[status.actor] ?? ''} size={36} />
       <span className="tb-text" role="status">
         <span className="tb-title">{status.title}</span>
