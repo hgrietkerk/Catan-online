@@ -7,7 +7,7 @@ interface Props {
 
 /**
  * Je andere kamers als knoppen naast "Kamer ABCDE" in de kopbalk. Een stip: daar ben jij aan zet.
- * Wisselen sluit de verbinding met deze kamer, net als even weg.
+ * Wisselen sluit de verbinding met deze kamer, net als naar het startscherm gaan.
  */
 export function RoomTabs({ rooms, onSwitch }: Props) {
   if (rooms.length === 0) return null;

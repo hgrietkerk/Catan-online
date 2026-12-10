@@ -23,7 +23,7 @@ import { MenuRooms, RoomTabs } from './RoomSwitch';
 import { useCall, type CallControls } from '../online/useCall';
 import { usePush, type PushControls } from '../online/usePush';
 import { GuideButton } from './Guide';
-import { LeaveDialog } from './LeaveDialog';
+import { EndGameDialog, homeMessage } from './EndGameDialog';
 import { BotModePicker, botModeOf, selfBotMessage } from './SelfBot';
 import { RoomNameField, RoomTitle } from './RoomName';
 import { NotifyPanel, whatsappLink } from './NotifyPanel';
@@ -146,16 +146,18 @@ export function OnlineScreen({ intent, onExit, onResume }: Props) {
   };
   /** Het spel voor iedereen stoppen (host): de kamer verdwijnt. */
   const end = () => {
-    const code = snapshot.room?.code ?? '';
+    const room = snapshot.room;
     client.end();
     setRoomInUrl(null);
-    onExit(`Je hebt het spel in kamer ${code} gestopt.`);
+    onExit(`Je hebt het spel in ${room ? roomLabel(room.code, room.settings.name) : 'deze kamer'} gestopt.`);
   };
-  /** Tijdens een spel: alleen de verbinding sluiten; de plek blijft en je kunt terugkomen. */
+  /** Tijdens een spel naar het startscherm: alleen de verbinding sluiten; de plek blijft en je kunt terugkomen. */
   const pause = () => {
+    const room = snapshot.room;
+    const othersOnline = room?.players.some((p) => p.id !== room.you && !p.bot && p.connected) ?? false;
     client.dispose();
     setRoomInUrl(null);
-    onExit(`Je plek in kamer ${snapshot.room?.code ?? ''} blijft bewaard.`);
+    onExit(room ? homeMessage(roomLabel(room.code, room.settings.name), isAsyncGame(room.settings), othersOnline) : undefined);
   };
 
   if (!snapshot.room) {
@@ -574,12 +576,15 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
   const phoneBar = useMediaQuery('(max-width: 680px)');
   const view = snapshot.view!;
   const me: PlayerId | null = room.you;
-  const [leaving, setLeaving] = useState(false);
+  const [ending, setEnding] = useState(false);
   const [device, setDevice] = useState(false);
   const [pinOpen, setPinOpen] = useState(false);
   const [bannerOpen, setBannerOpen] = useState(false);
   const myName = room.players.find((p) => p.id === me)?.name ?? '';
   const myPin = room.players.find((p) => p.id === me)?.pin ?? false;
+  const isHost = room.players.find((p) => p.id === me)?.isHost ?? false;
+  /** Andere mensen in het spel (bots niet meegeteld). */
+  const others = room.players.filter((p) => p.id !== me && !p.bot).map((p) => p.name);
   const canMove = snapshot.token !== null && me !== null;
   const { muted: mutedNames, toggle: toggleMutedName } = useMuted(room.code);
   // Spandoeken van wie je gedempt hebt, vliegen bij jou niet.
@@ -730,13 +735,15 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
         skyMessages={sky}
         onBanner={openBanner}
         leave={{
-          label: 'Verlaten',
-          onClick: () => {
-            // Toeschouwers en na afloop: gewoon weg. Spelers kiezen: even weg of (host) stoppen.
-            if (view.phase === 'gameOver' || me === null) onLeave();
-            else setLeaving(true);
-          },
+          label: 'Naar startscherm',
+          // Spelers houden hun plek (terug via Verder spelen); toeschouwers en na afloop: gewoon weg.
+          onClick: () => (view.phase === 'gameOver' || me === null ? onLeave() : onPause?.()),
         }}
+        end={
+          isHost && view.phase !== 'gameOver'
+            ? { label: others.length > 0 ? 'Spel stoppen voor iedereen' : 'Spel stoppen', onClick: () => setEnding(true) }
+            : undefined
+        }
         banner={
           <>
             <ConnectionBanner snapshot={snapshot} client={client} />
@@ -769,29 +776,7 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
         table={table}
         gameOverActions={<Rematch room={room} client={client} onLeave={onLeave} />}
       />
-      {leaving && (
-        <LeaveDialog
-          async={async}
-          isHost={room.players.find((p) => p.id === me)?.isHost ?? false}
-          hostName={room.players.find((p) => p.isHost)?.name ?? 'de host'}
-          others={room.players.filter((p) => p.id !== me && !p.bot).map((p) => p.name)}
-          onPause={() => onPause?.()}
-          onBot={() => {
-            client.away();
-            onPause?.();
-          }}
-          onEnd={() => onEnd?.()}
-          onOtherDevice={
-            canMove
-              ? () => {
-                  setLeaving(false);
-                  setDevice(true);
-                }
-              : undefined
-          }
-          onClose={() => setLeaving(false)}
-        />
-      )}
+      {ending && <EndGameDialog others={others} onEnd={() => onEnd?.()} onClose={() => setEnding(false)} />}
       {bannerOpen && me !== null && (
         <BannerDialog
           banners={room.banners ?? []}

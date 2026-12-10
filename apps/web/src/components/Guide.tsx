@@ -512,11 +512,11 @@ function Leave() {
   return (
     <>
       <p className="guide-lead">
-        Tik je tijdens het spel op <strong>Menu → Verlaten</strong>, dan kies je tussen even weggaan, de bot voor je laten spelen,
-        verder spelen op je telefoon en het spel stoppen.
+        Tik tijdens het spel op <strong>Eiland</strong> linksboven of op <strong>Menu → Naar startscherm</strong>. Je plek blijft
+        bewaard, en op het startscherm staan bij <strong>Verder spelen</strong> al je spellen die lopen.
       </p>
 
-      <h3>Even weg — plek bewaren</h3>
+      <h3>Naar het startscherm — plek bewaren</h3>
       <ul>
         <li>
           <strong>Samen online</strong> (een tijd onder {formatTurnTime(ASYNC_TURN_SECONDS)}): na 30 seconden speelt een bot voor
@@ -533,16 +533,15 @@ function Leave() {
         <li>
           Zit je in meer kamers? Dan staan de andere naast <strong>Kamer …</strong> bovenin (op de telefoon in het Menu). Een
           gele stip: daar ben jij aan zet. Tik erop om te wisselen. In een spel samen online neemt de bot na 30 seconden je
-          beurt over, net als bij even weg; tik op de knop van die kamer om terug te gaan.
+          beurt over, net als wanneer je naar het startscherm gaat; tik op de knop van die kamer om terug te gaan.
         </li>
       </ul>
 
       <h3>Bot voor mij — even niet meedoen</h3>
       <ul>
         <li>
-          Wil je even niet meedoen? Zet in het <strong>Menu</strong> <strong>Bot voor mij</strong> op <strong>Alles</strong>, of
-          kies bij Verlaten <strong>Bot laten spelen</strong>. Een bot neemt je plek dan meteen over, ook op je gemak en zonder
-          tijdslimiet. Zo hoeft niemand op je te wachten.
+          Wil je even niet meedoen? Zet in het <strong>Menu</strong> <strong>Bot voor mij</strong> op <strong>Alles</strong>. Een
+          bot neemt je plek dan meteen over, ook op je gemak en zonder tijdslimiet. Zo hoeft niemand op je te wachten.
         </li>
         <li>
           Je kunt blijven meekijken. Zelf weer spelen: tik op <strong>Zelf verder spelen</strong> boven het bord, zet Bot voor mij
@@ -588,7 +587,7 @@ function Leave() {
       <ul>
         <li>
           Je plek hoort bij het apparaat waarop je meedeed. Wil je verder op je telefoon, kies dan{' '}
-          <strong>Verder op je telefoon</strong> (bij Menu → Verlaten, in de wachtkamer of onder Menu → Spelers) en scan de code
+          <strong>Verder op je telefoon</strong> (in de wachtkamer of onder Menu → Spelers) en scan de code
           met de camera van je telefoon.
         </li>
         <li>Je telefoon neemt je plek over, met dezelfde kaarten. Op het andere scherm kun je hem terugnemen met <strong>Hier verder spelen</strong>.</li>
@@ -598,11 +597,11 @@ function Leave() {
       <h3>Spel stoppen voor iedereen</h3>
       <ul>
         <li>
-          Alleen de host kan dat. Na een tweede bevestiging is het spel voorbij en verdwijnt de kamer; dat kun je niet ongedaan
-          maken.
+          Alleen de host kan dat: <strong>Menu → Spel stoppen voor iedereen</strong> (klein, onder Naar startscherm). Na een
+          bevestiging is het spel voorbij en verdwijnt de kamer; dat kun je niet ongedaan maken.
         </li>
         <li>De anderen zien dat het spel gestopt is. Wie offline is en seintjes aan heeft, krijgt een melding.</li>
-        <li>Ben je geen host, dan kun je alleen even weggaan.</li>
+        <li>Ben je geen host, dan kun je alleen naar het startscherm gaan (of de bot voor je laten spelen).</li>
       </ul>
 
       <h3>Hoe lang blijft een kamer bestaan?</h3>

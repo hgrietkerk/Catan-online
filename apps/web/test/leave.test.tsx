@@ -1,50 +1,32 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { BOT_EXPLANATION, LeaveDialog, pauseExplanation } from '../src/components/LeaveDialog';
+import { EndGameDialog, homeMessage } from '../src/components/EndGameDialog';
 import { BotModePicker, botModeOf, selfBotMessage } from '../src/components/SelfBot';
 
 const noop = () => {};
 
-describe('verlaten: even weg of het spel stoppen', () => {
-  it('de host kan het spel voor iedereen stoppen', () => {
-    const html = renderToStaticMarkup(
-      <LeaveDialog async={false} isHost hostName="Hans" others={['Anna']} onPause={noop} onEnd={noop} onClose={noop} />,
+describe('naar het startscherm of het spel stoppen', () => {
+  it('op het startscherm staat wat er met je plek gebeurt', () => {
+    expect(homeMessage('Familie', true, true)).toBe('Je plek in Familie blijft bewaard. Het spel loopt door; je gaat terug via Verder spelen.');
+    expect(homeMessage('kamer ABCDE', false, true)).toBe(
+      'Je plek in kamer ABCDE blijft bewaard. Na 30 seconden speelt een bot voor je, tot je terug bent via Verder spelen.',
     );
-    expect(html).toContain('Even weg — plek bewaren');
-    expect(html).toContain('Spel stoppen voor iedereen');
-    expect(html).toContain('Annuleren');
+    expect(homeMessage('Familie', false, false)).toContain('Het spel pauzeert tot je terug bent');
   });
 
-  it('alleen tegen bots heet het gewoon "Spel stoppen"', () => {
-    const html = renderToStaticMarkup(<LeaveDialog async={false} isHost hostName="Hans" others={[]} onPause={noop} onEnd={noop} onClose={noop} />);
-    expect(html).toContain('>Spel stoppen<');
-    expect(html).toContain('het spel pauzeert tot je terugkomt');
+  it('de host stopt het spel pas na bevestiging', () => {
+    const html = renderToStaticMarkup(<EndGameDialog others={['Anna', 'Bram']} onEnd={noop} onClose={noop} />);
+    expect(html).toContain('Spel stoppen voor iedereen?');
+    expect(html).toContain('ook voor Anna, Bram');
+    expect(html).toContain('Ja, stop het spel');
+    expect(html).toContain('>Nee<');
+    expect(html).toContain('Ga dan naar het startscherm: je plek blijft bewaard.');
   });
 
-  it('een andere speler kan alleen even weg', () => {
-    const html = renderToStaticMarkup(
-      <LeaveDialog async isHost={false} hostName="Hans" others={['Hans']} onPause={noop} onEnd={noop} onClose={noop} />,
-    );
-    expect(html).toContain('Alleen Hans kan het spel voor iedereen stoppen.');
-    expect(html).not.toContain('Spel stoppen');
-  });
-
-  it('je kunt weggaan en de bot meteen voor je laten spelen, als er andere mensen meedoen', () => {
-    const html = renderToStaticMarkup(
-      <LeaveDialog async isHost={false} hostName="Hans" others={['Hans']} onPause={noop} onBot={noop} onEnd={noop} onClose={noop} />,
-    );
-    expect(html).toContain('Bot laten spelen — plek bewaren');
-    expect(BOT_EXPLANATION).toContain('meteen');
-    expect(BOT_EXPLANATION).toContain('Zelf verder spelen');
-    // Alleen tegen bots: geen keuze (het spel pauzeert of loopt toch al door).
-    const alone = renderToStaticMarkup(<LeaveDialog async isHost hostName="Hans" others={[]} onPause={noop} onBot={noop} onEnd={noop} onClose={noop} />);
-    expect(alone).not.toContain('Bot laten spelen');
-  });
-
-  it('legt uit tot wanneer het spel doorloopt', () => {
-    expect(pauseExplanation(true, 2)).toContain('21 dagen');
-    expect(pauseExplanation(false, 2)).toContain('Na 30 seconden speelt een bot voor je');
-    expect(pauseExplanation(false, 0)).toContain('3 dagen');
+  it('alleen tegen bots heet het gewoon "Spel stoppen?"', () => {
+    const html = renderToStaticMarkup(<EndGameDialog others={[]} onEnd={noop} onClose={noop} />);
+    expect(html).toContain('>Spel stoppen?<');
+    expect(html).toContain('Het spel is dan voorbij en de kamer verdwijnt.');
   });
 });
 
