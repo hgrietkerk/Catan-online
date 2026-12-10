@@ -129,7 +129,7 @@ describe('uitleg', () => {
     expect(leave).toContain('Is een kamer intussen opgeheven (of ben je eruit gestapt), dan verdwijnt hij daar meteen.');
     expect(leave).not.toContain('🔑');
     expect(leave).toContain('Vergeten? Ga verder op het apparaat waarop je meedeed');
-    expect(online).toContain('Op het startscherm staan bij Nu bezig alle spellen die lopen');
+    expect(online).toContain('Op het startscherm staan bij Nu bezig alle spellen die lopen, met wanneer er voor het laatst iets gebeurde');
     expect(online).toContain('Meepraten in de chat mag; achter je naam staat dan kijker');
   });
 

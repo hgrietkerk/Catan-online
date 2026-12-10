@@ -3,6 +3,7 @@
  * en kan ze hard stoppen. Openen met `/?beheer`; de sleutel blijft daarna op dit apparaat bewaard.
  */
 import { ADMIN_ROOMS_PATH, type AdminRoom } from '@catan-online/protocol';
+import { activityTime } from './liveGames';
 
 const ADMIN_KEY = 'eiland.adminKey';
 /** In de link: `/?beheer` laat het inlogvak zien. */
@@ -92,17 +93,6 @@ export async function stopAdminRoom(key: string, code: string): Promise<'stopped
   }
 }
 
-/** "net", "5 min geleden", "3 uur geleden", "2 dagen geleden". */
-export function ago(at: number, now = Date.now()): string {
-  const minutes = Math.floor(Math.max(0, now - at) / 60_000);
-  if (minutes < 1) return 'net';
-  if (minutes < 60) return `${minutes} min geleden`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} uur geleden`;
-  const days = Math.floor(hours / 24);
-  return `${days} ${days === 1 ? 'dag' : 'dagen'} geleden`;
-}
-
 /** Eén regel over de kamer: waar het spel staat, wanneer er iets gebeurde en wat opvalt. */
 export function adminSummary(room: AdminRoom, now = Date.now()): string {
   const stage =
@@ -118,7 +108,7 @@ export function adminSummary(room: AdminRoom, now = Date.now()): string {
   return [
     stage,
     room.async ? 'op je gemak' : 'samen online',
-    `actief ${ago(room.at, now)}`,
+    `laatst actief ${activityTime(room.at, now)}`,
     online === 0 ? 'niemand online' : `${online} online`,
     humans.length > 0 && humans.every((p) => !p.pin) ? 'zonder pincodes' : null,
     room.watchers > 0 ? `${room.watchers} ${room.watchers === 1 ? 'kijker' : 'kijkers'}` : null,

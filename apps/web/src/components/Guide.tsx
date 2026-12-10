@@ -338,7 +338,7 @@ function Online({ context }: { context: GuideContext }) {
         <li>Te weinig mensen? De host kan bots toevoegen, van makkelijk tot sterk.</li>
         <li>
           Is het spel al begonnen, dan kun je met de link meekijken. Op het startscherm staan bij <strong>Nu bezig</strong> alle
-          spellen die lopen: tik op <strong>Meekijken</strong>. Je ziet het bord, de punten en het gesprek, maar niemands kaarten.
+          spellen die lopen, met wanneer er voor het laatst iets gebeurde: tik op <strong>Meekijken</strong>. Je ziet het bord, de punten en het gesprek, maar niemands kaarten.
           Meepraten in de chat mag; achter je naam staat dan <strong>kijker</strong>, zodat iedereen ziet dat je niet meespeelt.
         </li>
       </ul>

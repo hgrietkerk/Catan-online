@@ -2,7 +2,7 @@ import { ADMIN_ROOMS_PATH, type AdminRoom } from '@catan-online/protocol';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminPanel, AdminRooms } from '../src/components/AdminPanel';
-import { adminSummary, ago, fetchAdminRooms, loadAdminKey, saveAdminKey, stopAdminRoom, wantsAdmin } from '../src/online/admin';
+import { adminSummary, fetchAdminRooms, loadAdminKey, saveAdminKey, stopAdminRoom, wantsAdmin } from '../src/online/admin';
 
 // Eenvoudige localStorage voor de tests (vitest draait hier zonder browser).
 const store = new Map<string, string>();
@@ -14,7 +14,8 @@ Object.assign(globalThis, {
   },
 });
 
-const NOW = Date.UTC(2026, 11, 10, 12);
+// Lokale tijd: woensdag 10 december 2026, 12:00.
+const NOW = new Date(2026, 11, 10, 12, 0).getTime();
 const HOUR = 3_600_000;
 
 const room = (over: Partial<AdminRoom> = {}): AdminRoom => ({
@@ -37,17 +38,8 @@ beforeEach(() => store.clear());
 afterEach(() => vi.unstubAllGlobals());
 
 describe('beheer: teksten', () => {
-  it('hoe lang geleden', () => {
-    expect(ago(NOW - 20_000, NOW)).toBe('net');
-    expect(ago(NOW - 5 * 60_000, NOW)).toBe('5 min geleden');
-    expect(ago(NOW - 3 * HOUR, NOW)).toBe('3 uur geleden');
-    expect(ago(NOW - 24 * HOUR, NOW)).toBe('1 dag geleden');
-    expect(ago(NOW - 50 * HOUR, NOW)).toBe('2 dagen geleden');
-    expect(ago(NOW + 1000, NOW)).toBe('net');
-  });
-
   it('één regel per kamer: stand, soort spel, laatst actief, wie er online is en of er pincodes zijn', () => {
-    expect(adminSummary(room(), NOW)).toBe('Beurt 11 · samen online · actief 3 dagen geleden · niemand online · zonder pincodes');
+    expect(adminSummary(room(), NOW)).toBe('Beurt 11 · samen online · laatst actief 7 dec 12:00 · niemand online · zonder pincodes');
     expect(
       adminSummary(
         room({
@@ -63,7 +55,7 @@ describe('beheer: teksten', () => {
         }),
         NOW,
       ),
-    ).toBe('Wachtkamer · op je gemak · actief 2 uur geleden · 1 online · 1 kijker');
+    ).toBe('Wachtkamer · op je gemak · laatst actief vandaag 10:00 · 1 online · 1 kijker');
     expect(adminSummary(room({ turn: 0 }), NOW)).toMatch(/^Opbouwronde · /);
     expect(adminSummary(room({ status: 'finished' }), NOW)).toMatch(/^Afgelopen · /);
     // Alleen bots (iedereen uitgestapt): geen "zonder pincodes".
@@ -188,7 +180,7 @@ describe('beheer: de lijst met kamers', () => {
       />,
     );
     expect(html).toContain('<span class="room-name">Spel van HG</span><span class="code room-code-hint"> K7M2P</span>');
-    expect(html).toContain('Beurt 11 · samen online · actief 3 dagen geleden · niemand online · zonder pincodes');
+    expect(html).toContain('Beurt 11 · samen online · laatst actief 7 dec 12:00 · niemand online · zonder pincodes');
     expect(html).toContain('Bot Ada<span class="badge muted-badge">bot</span>');
     expect(html).toContain('Anna<span class="badge online-badge">online</span>');
     expect(html).toContain('aria-label="Spel van HG (K7M2P) stoppen"');

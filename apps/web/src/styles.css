@@ -5010,6 +5010,17 @@ input.code-input {
   color: var(--text-muted);
 }
 
+/* Laatst actief: datum en tijd, op een eigen regel onder de stand. */
+.live-when {
+  flex-basis: 100%;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.live-when time {
+  font-variant-numeric: tabular-nums;
+}
+
 .live-players {
   grid-area: players;
   display: flex;

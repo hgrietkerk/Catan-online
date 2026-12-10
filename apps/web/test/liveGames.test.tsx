@@ -2,7 +2,7 @@ import type { LiveGame } from '@catan-online/protocol';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LiveGames } from '../src/components/StartScreen';
-import { fetchLiveGames, liveSummary } from '../src/online/liveGames';
+import { activityTime, activityTitle, fetchLiveGames, liveSummary } from '../src/online/liveGames';
 
 const noop = () => {};
 
@@ -25,13 +25,37 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+// Lokale tijd: woensdag 10 december 2026, 14:00.
+const NOW = new Date(2026, 11, 10, 14, 0).getTime();
+const local = (y: number, mo: number, d: number, h: number, mi: number) => new Date(y, mo - 1, d, h, mi).getTime();
+
 describe('nu bezig: lopende spellen op het startscherm', () => {
+  it('laatst actief met datum en tijd: vandaag, gisteren, anders de datum (met jaartal als het een ander jaar was)', () => {
+    expect(activityTime(local(2026, 12, 10, 9, 5), NOW)).toBe('vandaag 09:05');
+    expect(activityTime(local(2026, 12, 10, 0, 1), NOW)).toBe('vandaag 00:01');
+    expect(activityTime(local(2026, 12, 9, 23, 59), NOW)).toBe('gisteren 23:59');
+    expect(activityTime(local(2026, 12, 8, 14, 32), NOW)).toBe('8 dec 14:32');
+    expect(activityTime(local(2026, 3, 1, 7, 0), NOW)).toBe('1 mrt 07:00');
+    expect(activityTime(local(2025, 12, 28, 20, 15), NOW)).toBe('28 dec 2025 20:15');
+    // Klok van de server een tikje voor: gewoon vandaag.
+    expect(activityTime(NOW + 60_000, NOW)).toBe('vandaag 14:01');
+    expect(activityTitle(local(2026, 12, 8, 14, 32))).toBe('dinsdag 8 december 2026 om 14:32');
+  });
+
   it('in één regel: beurt, wie aan zet is, soort spel en kijkers', () => {
     expect(liveSummary(game())).toBe('Beurt\u00a050 · Erik is aan zet · op je gemak');
     expect(liveSummary(game({ turn: 0, current: 0, async: false, watchers: 1 }))).toBe(
       'Opbouwronde · Hermen is aan zet · samen online · 1\u00a0kijker',
     );
     expect(liveSummary(game({ watchers: 3 }))).toContain('3\u00a0kijkers');
+  });
+
+  it('per spel wanneer er voor het laatst iets gebeurde, met de volledige datum bij aanwijzen', () => {
+    const at = local(2026, 12, 8, 14, 32);
+    const html = renderToStaticMarkup(<LiveGames games={[game({ host: 'Hans', at })]} sessions={[]} onOnline={noop} now={NOW} />);
+    expect(html).toContain(
+      `<span class="live-when">Laatst actief <time dateTime="${new Date(at).toISOString()}" title="dinsdag 8 december 2026 om 14:32">8 dec 14:32</time></span>`,
+    );
   });
 
   it('per spel de naam (nooit de code), de spelers met punten (wie aan zet is vet) en Meekijken', () => {
