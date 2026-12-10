@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import type { IceServerConfig } from '@catan-online/protocol';
+import { ADMIN_KEY_MIN_LENGTH, type IceServerConfig } from '@catan-online/protocol';
 import { createApp } from './app.js';
 import { BOT_CHAT_MODEL, claudeChatter } from './botchat.js';
 import { createPushNotifier } from './push.js';
@@ -90,6 +90,16 @@ log(
     : 'geen ANTHROPIC_API_KEY: bots zwijgen in de chat',
 );
 
+/** Beheer: met `ADMIN_KEY` (minstens 16 tekens) zie je op `/?beheer` alle kamers en kun je ze hard stoppen. */
+const adminKey = process.env.ADMIN_KEY?.trim() || null;
+log(
+  !adminKey
+    ? 'geen ADMIN_KEY: beheer staat uit'
+    : adminKey.length < ADMIN_KEY_MIN_LENGTH
+      ? `ADMIN_KEY is korter dan ${ADMIN_KEY_MIN_LENGTH} tekens: beheer staat uit`
+      : 'beheer staat aan (ADMIN_KEY)',
+);
+
 const store = await openStore();
 const push = await createPushNotifier(store, process.env, log);
 const app = createApp({
@@ -105,6 +115,7 @@ const app = createApp({
     botChatPerDay,
     botChatPerHour,
   },
+  adminKey,
   health: { databaseConfig, turn: turnUrls.length > 0, push: push !== null, botChat: botChat !== null },
 });
 const restored = app.manager.restore(await store.load());

@@ -93,6 +93,13 @@ export function rememberSessions(found: { code: string; token: string; title?: s
   write(SESSION_KEY, null);
 }
 
+/** Plekken vergeten die niet meer bestaan (alleen met precies deze code en dit token). */
+export function forgetSeats(seats: { code: string; token: string }[]) {
+  if (seats.length === 0) return;
+  write(SESSIONS_KEY, loadSessions().filter((s) => !seats.some((x) => x.code === s.code && x.token === s.token)));
+  write(SESSION_KEY, null);
+}
+
 export function forgetSession(code: string | null) {
   if (!code) return;
   write(SESSIONS_KEY, loadSessions().filter((s) => s.code !== code));

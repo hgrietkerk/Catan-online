@@ -126,9 +126,11 @@ describe('uitleg', () => {
     expect(leave).toContain('of dat alleen jij weggaat; de volgende aan tafel wordt dan host.');
     expect(leave).toContain('neemt een bot je plek voorgoed over');
     expect(leave).toContain('Meekijken kan wel, via Nu bezig op het startscherm.');
+    expect(leave).toContain('Is een kamer intussen opgeheven (of ben je eruit gestapt), dan verdwijnt hij daar meteen.');
     expect(leave).not.toContain('🔑');
     expect(leave).toContain('Vergeten? Ga verder op het apparaat waarop je meedeed');
     expect(online).toContain('Op het startscherm staan bij Nu bezig alle spellen die lopen');
+    expect(online).toContain('Meepraten in de chat mag; achter je naam staat dan kijker');
   });
 
   it('zegt alleen iets over "dit spel" als er een online spel is', () => {

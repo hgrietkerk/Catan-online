@@ -87,6 +87,16 @@ export interface SeatKey {
 /** Zoveel plekken tegelijk opvragen (`MY_GAMES_PATH` met `seats`). */
 export const MAX_SEAT_LOOKUP = 12;
 
+/**
+ * Antwoord op `MY_GAMES_PATH` met `seats`: de lopende spellen (wachtkamer of bezig), en in `gone` de
+ * codes van plekken die niet meer bestaan (kamer opgeheven of opgeruimd, of je plek is weg). Een
+ * afgelopen spel staat in geen van beide: daar kun je nog terug voor de uitslag en de terugblik.
+ */
+export interface SeatLookupResult {
+  games: MyGame[];
+  gone: string[];
+}
+
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
 
 /** Een geldige lijst plekken (hooguit `MAX_SEAT_LOOKUP`), of `null`. */
@@ -158,6 +168,40 @@ export interface LiveGame {
   /** Hoeveel mensen er nu meekijken. */
   watchers: number;
   /** Laatst iets gebeurd (ms sinds 1970). */
+  at: number;
+}
+
+// ---------------------------------------------------------------------------
+// Beheer (alleen met de beheersleutel uit `ADMIN_KEY` op de server)
+// ---------------------------------------------------------------------------
+
+/**
+ * Alle kamers (`GET`), en een kamer hard stoppen (`DELETE <pad>/<code>`). De sleutel gaat mee als
+ * `Authorization: Bearer <sleutel>`. Staat beheer uit op de server, dan is het antwoord 404.
+ */
+export const ADMIN_ROOMS_PATH = '/api/beheer/kamers';
+
+/** Zo lang moet de beheersleutel minstens zijn; korter en beheer blijft uit. */
+export const ADMIN_KEY_MIN_LENGTH = 16;
+
+/** Een kamer zoals de beheerder hem ziet: wat er speelt en wie er zijn, zonder tokens of pincodes. */
+export interface AdminRoom {
+  code: string;
+  /** Eigen naam van het spel (als de host er een koos). */
+  title?: string;
+  /** Naam van de host. */
+  host?: string;
+  status: RoomStatus;
+  /** Op volgorde van de plekken. `online`: nu verbonden; `pin`: heeft een pincode (geen bot). */
+  players: { name: string; bot: boolean; online: boolean; pin: boolean }[];
+  /** Hoeveel mensen er nu meekijken. */
+  watchers: number;
+  /** Beurtnummer (0 = opbouwronde), of `null` in de wachtkamer. */
+  turn: number | null;
+  /** Op je gemak (over dagen verspreid) of samen online. */
+  async: boolean;
+  /** Aangemaakt en laatst iets gebeurd (ms sinds 1970). */
+  created: number;
   at: number;
 }
 
@@ -575,6 +619,8 @@ export interface ChatMessage {
   at: number;
   /** Dit bericht vloog als spandoek (in de chat blijft het staan, ook als het spandoek weg is). */
   banner?: boolean;
+  /** Van een toeschouwer (meekijken): de chat zet er "kijker" bij, zodat niemand een speler of Eiland nadoet. */
+  watcher?: boolean;
 }
 
 export type ServerErrorCode =

@@ -30,4 +30,16 @@ describe('tijd bij een chatbericht', () => {
     expect(html).toContain(`dateTime="${new Date(now).toISOString()}"`);
     expect(html).toContain('<strong>Hermen:</strong> IJzer voor steen!!');
   });
+
+  it('een toeschouwer kan meepraten, met "kijker" erbij (geen kleur, en niet te verwarren met Eiland of een speler)', () => {
+    const now = Date.now();
+    const messages: ChatMessage[] = [
+      { from: 'Eiland', player: null, text: 'Bram is uit het spel gestapt.', at: now },
+      { from: 'Eiland', player: null, text: 'Ik ben de baas', at: now, watcher: true },
+    ];
+    const html = renderToStaticMarkup(<Chat messages={messages} onSend={() => {}} />);
+    expect(html).toContain('<strong>Eiland:</strong> Bram is uit het spel gestapt.');
+    expect(html).toContain('<li class="chat-watcher">');
+    expect(html).toContain('<strong>Eiland</strong> <span class="badge muted-badge">kijker</span>: Ik ben de baas');
+  });
 });

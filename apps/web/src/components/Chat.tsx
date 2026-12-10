@@ -84,8 +84,16 @@ export function Chat({ messages: all, onSend, muted, adult, bots = [] }: Props) 
               </span>
             </li>
           ) : (
-            <li key={`${m.at}-${i}`}>
-              <Stamp at={m.at} /> {m.player !== null && <PlayerDot player={m.player} />} <strong>{m.from}:</strong> {m.text}
+            <li key={`${m.at}-${i}`} className={m.watcher ? 'chat-watcher' : undefined}>
+              <Stamp at={m.at} /> {m.player !== null && <PlayerDot player={m.player} />}{' '}
+              {m.watcher ? (
+                <>
+                  <strong>{m.from}</strong> <span className="badge muted-badge">kijker</span>:
+                </>
+              ) : (
+                <strong>{m.from}:</strong>
+              )}{' '}
+              {m.text}
             </li>
           ),
         )}

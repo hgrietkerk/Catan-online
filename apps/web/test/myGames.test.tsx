@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findMyGames, myGamesMessage } from '../src/components/Pin';
 import { StartScreen } from '../src/components/StartScreen';
 import { MenuRooms, RoomTabs } from '../src/components/RoomSwitch';
-import { fetchSeatGames, gameSummary, otherRooms } from '../src/online/myRooms';
+import { fetchSeatGames, gameSummary, otherRooms, refreshSeats } from '../src/online/myRooms';
 import { loadSessions, rememberSessions, saveSession, setSessionInfo } from '../src/online/session';
 import { RoomTitle } from '../src/components/RoomName';
 
@@ -125,12 +125,29 @@ describe('wisselen tussen je kamers', () => {
   });
 
   it('vraagt de server met de bewaarde plekken (geen pincode); bij een fout niets', async () => {
-    const fetch = vi.fn(async () => new Response(JSON.stringify({ games: [game()] }), { status: 200 }));
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ games: [game()], gone: ['ZZZZZ'] }), { status: 200 }));
     vi.stubGlobal('fetch', fetch);
-    expect(await fetchSeatGames([{ code: 'K7M2P', token: 't'.repeat(24), at: 5 }])).toEqual([game()]);
+    expect(await fetchSeatGames([{ code: 'K7M2P', token: 't'.repeat(24), at: 5 }])).toEqual({ games: [game()], gone: ['ZZZZZ'] });
     expect(fetch).toHaveBeenCalledWith('/api/mijn-spellen', expect.objectContaining({ body: `{"seats":[{"code":"K7M2P","token":"${'t'.repeat(24)}"}]}` }));
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 429 })));
     expect(await fetchSeatGames([{ code: 'K7M2P', token: 't'.repeat(24) }])).toBeNull();
+    // Een oudere server zonder `gone`: dan is er niets verdwenen.
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ games: [] }), { status: 200 })));
+    expect(await fetchSeatGames([{ code: 'K7M2P', token: 't'.repeat(24) }])).toEqual({ games: [], gone: [] });
+  });
+
+  it('vergeet kamers die niet meer bestaan; bij een fout vergeet hij niets', async () => {
+    store.clear();
+    const seat = (code: string) => ({ code, token: `${code}-token-1234567890` });
+    for (const code of ['AAAAA', 'BBBBB', 'CCCCC']) saveSession(seat(code));
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('kapot', { status: 500 })));
+    expect(await refreshSeats(loadSessions())).toBeNull();
+    expect(loadSessions()).toHaveLength(3);
+    const running = game({ code: 'AAAAA', token: seat('AAAAA').token });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ games: [running], gone: ['BBBBB'] }), { status: 200 })));
+    expect(await refreshSeats(loadSessions())).toEqual([running]);
+    // BBBBB is weg; CCCCC (bijv. afgelopen, voor de uitslag) blijft staan.
+    expect(loadSessions().map((s) => s.code).sort()).toEqual(['AAAAA', 'CCCCC']);
   });
 });
 

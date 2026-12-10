@@ -5,8 +5,9 @@ import { TRAINING_NOTE } from '../game/settings';
 import type { HotseatGame, HouseRules as HouseRulesOptions } from '../game/useHotseatGame';
 import type { Intent } from '../online/client';
 import { liveSummary, useLiveGames } from '../online/liveGames';
-import { gameSummary } from '../online/myRooms';
+import { gameSummary, refreshSeats } from '../online/myRooms';
 import { loadName, loadPin, loadSessions, rememberSessions, saveName, savePin, type StoredSession } from '../online/session';
+import { AdminPanel } from './AdminPanel';
 import { GuideButton } from './Guide';
 import { DEFAULT_RULES, HouseRules, type HouseRulesValue } from './HouseRules';
 import { findMyGames, myGamesMessage, PIN_HINT, PinInput } from './Pin';
@@ -55,8 +56,28 @@ export function StartScreen(props: Props) {
   const [hotseat, setHotseat] = useState(false);
   const [sessions, setSessions] = useState(props.savedSessions);
   const [found, setFound] = useState<Found | null>(null);
+  /** Hoe het ervoor staat in je bewaarde spellen (van de server, met je plekken als sleutel). */
+  const [known, setKnown] = useState<MyGame[]>([]);
   const resumeRef = useRef<HTMLElement>(null);
   const live = useLiveGames();
+  /** Net door de beheerder gestopt: meteen uit Nu bezig (de lijst ververst pas elke 30 seconden). */
+  const [stopped, setStopped] = useState<string[]>([]);
+
+  // Bij het openen: kamers die niet meer bestaan (opgeheven, gestopt, opgeruimd) uit Verder spelen halen.
+  useEffect(() => {
+    if (props.savedSessions.length === 0) return;
+    let alive = true;
+    void refreshSeats(props.savedSessions).then((games) => {
+      if (!alive || !games) return;
+      setSessions(loadSessions());
+      setKnown(games);
+    });
+    return () => {
+      alive = false;
+    };
+    // Eén keer bij het openen van het startscherm.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Net opgehaald: de lijst staat bovenaan; daarheen scrollen en de eerste knop klaarzetten.
   useEffect(() => {
@@ -73,7 +94,7 @@ export function StartScreen(props: Props) {
           {props.message}
         </p>
       )}
-      <Resume {...props} savedSessions={sessions} found={found} sectionRef={resumeRef} />
+      <Resume {...props} savedSessions={sessions} found={found} known={known} sectionRef={resumeRef} />
       {hotseat ? (
         <HotseatStart {...props} />
       ) : (
@@ -86,7 +107,18 @@ export function StartScreen(props: Props) {
           }}
         />
       )}
-      <LiveGames games={live} sessions={sessions} onOnline={props.onOnline} />
+      <LiveGames games={live.filter((g) => !stopped.includes(g.code))} sessions={sessions} onOnline={props.onOnline} />
+      <AdminPanel
+        onStopped={(code) => {
+          setStopped((list) => [...list, code]);
+          // Zat je er zelf in, dan verdwijnt hij ook uit Verder spelen.
+          void refreshSeats(loadSessions()).then((games) => {
+            if (!games) return;
+            setSessions(loadSessions());
+            setKnown(games);
+          });
+        }}
+      />
       <nav className="wood-links" aria-label="Meer">
         <button type="button" onClick={() => setHotseat(!hotseat)}>
           {hotseat ? 'Online spelen' : 'Aan één scherm spelen'}
@@ -104,13 +136,17 @@ function Resume({
   onOnline,
   onResumeHotseat,
   found,
+  known,
   sectionRef,
-}: Props & { found: Found | null; sectionRef: Ref<HTMLElement> }) {
+}: Props & { found: Found | null; known: MyGame[]; sectionRef: Ref<HTMLElement> }) {
   if (savedSessions.length === 0 && !savedHotseat) return null;
+  /** Wat de server over dit spel weet: net opgehaald met je pincode, of met je bewaarde plek. */
+  const gameOf = (s: StoredSession) =>
+    found?.games.find((g) => g.code === s.code) ?? known.find((g) => g.code === s.code && g.token === s.token);
   // Twee spellen met dezelfde naam (bijv. twee keer "Spel van Hans"): dan de code erbij.
   const twice = sameNames(
     savedSessions.map((s) => {
-      const game = found?.games.find((g) => g.code === s.code);
+      const game = gameOf(s);
       return gameName(s.code, game?.title ?? s.title, game?.host ?? s.host);
     }),
   );
@@ -124,7 +160,7 @@ function Resume({
       )}
       <div className="button-row">
         {savedSessions.map((s, i) => {
-          const game = found?.games.find((g) => g.code === s.code);
+          const game = gameOf(s);
           const title = game?.title ?? s.title;
           const host = game?.host ?? s.host;
           const name = gameName(s.code, title, host);
@@ -268,7 +304,12 @@ function OnlineStart({ initialCode, onOnline, onInvite, onFound }: Props & { onF
           className="big-input"
           value={name}
           maxLength={MAX_NAME_LENGTH}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => {
+            setName(e.target.value);
+            // Meteen bewaren: wie daarna bij Nu bezig op Meekijken tikt, praat in de chat met deze naam.
+            const typed = cleanName(e.target.value);
+            if (typed) saveName(typed);
+          }}
           placeholder="bijv. Anna"
           autoComplete="nickname"
           aria-invalid={tried && !validName ? true : undefined}

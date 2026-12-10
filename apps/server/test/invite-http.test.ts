@@ -206,6 +206,7 @@ describe('al je spellen ophalen via http', () => {
     const seats = await post('/api/mijn-spellen', JSON.stringify({ seats: [{ code: welcome.code, token: welcome.token }, { code: 'ZZZZZ', token: 'z'.repeat(32) }] }));
     expect(seats.status).toBe(200);
     expect(JSON.parse(seats.body).games.map((g: { code: string }) => g.code)).toEqual([welcome.code]);
+    expect(JSON.parse(seats.body).gone).toEqual(['ZZZZZ']);
     expect((await post('/api/mijn-spellen', JSON.stringify({ seats: 'onzin' }))).status).toBe(400);
     ws.close();
   });

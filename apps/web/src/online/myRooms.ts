@@ -1,6 +1,6 @@
-import { MAX_SEAT_LOOKUP, MY_GAMES_PATH, type MyGame } from '@catan-online/protocol';
+import { MAX_SEAT_LOOKUP, MY_GAMES_PATH, type MyGame, type SeatLookupResult } from '@catan-online/protocol';
 import { useEffect, useState } from 'react';
-import { loadSessions, type StoredSession } from './session';
+import { forgetSeats, loadSessions, type StoredSession } from './session';
 
 /** Zo vaak bijwerken hoe het ervoor staat in je andere kamers (ms). */
 export const ROOMS_REFRESH_MS = 30_000;
@@ -19,8 +19,11 @@ export function gameSummary(game: MyGame): string {
   return [game.yourTurn && 'Jij bent aan zet', stage, names && `met ${names}`].filter(Boolean).join(' · ');
 }
 
-/** Hoe het ervoor staat in deze kamers (met het token als sleutel, zonder pincode); `null` bij een fout. */
-export async function fetchSeatGames(seats: StoredSession[]): Promise<MyGame[] | null> {
+/**
+ * Hoe het ervoor staat in deze kamers (met het token als sleutel, zonder pincode): de lopende spellen
+ * en welke plekken niet meer bestaan (`gone`). `null` bij een fout: dan weet je niets en vergeet je niets.
+ */
+export async function fetchSeatGames(seats: StoredSession[]): Promise<SeatLookupResult | null> {
   try {
     const res = await fetch(MY_GAMES_PATH, {
       method: 'POST',
@@ -28,11 +31,25 @@ export async function fetchSeatGames(seats: StoredSession[]): Promise<MyGame[] |
       body: JSON.stringify({ seats: seats.slice(0, MAX_SEAT_LOOKUP).map(({ code, token }) => ({ code, token })) }),
     });
     if (!res.ok) return null;
-    const data = (await res.json()) as { games?: unknown };
-    return Array.isArray(data?.games) ? (data.games as MyGame[]) : null;
+    const data = (await res.json()) as { games?: unknown; gone?: unknown };
+    if (!Array.isArray(data?.games)) return null;
+    const gone = Array.isArray(data.gone) ? data.gone.filter((c): c is string => typeof c === 'string') : [];
+    return { games: data.games as MyGame[], gone };
   } catch {
     return null;
   }
+}
+
+/**
+ * Vraag de server naar je bewaarde plekken en vergeet wat niet meer bestaat (een opgeheven wachtkamer,
+ * een gestopt of opgeruimd spel). Geeft de lopende spellen, of `null` als de server niet antwoordde.
+ */
+export async function refreshSeats(seats: StoredSession[]): Promise<MyGame[] | null> {
+  const asked = seats.slice(0, MAX_SEAT_LOOKUP);
+  const result = await fetchSeatGames(asked);
+  if (!result) return null;
+  forgetSeats(asked.filter((s) => result.gone.includes(s.code)));
+  return result.games;
 }
 
 /**
@@ -61,7 +78,7 @@ export function useOtherRooms(current: string | null): OtherRoom[] {
         setRooms([]);
         return;
       }
-      const games = await fetchSeatGames(seats);
+      const games = await refreshSeats(seats);
       if (alive && games) setRooms(otherRooms(seats, games, current));
     };
     void refresh();
