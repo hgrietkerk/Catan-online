@@ -1,8 +1,37 @@
-import { LIVE_GAMES_PATH, type LiveGame } from '@catan-online/protocol';
-import { useEffect, useState } from 'react';
+import { LIVE_GAMES_PATH, type LiveGame, type LiveGamesProblem } from '@catan-online/protocol';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 /** Zo vaak het overzicht met lopende spellen bijwerken (ms). */
 export const LIVE_REFRESH_MS = 30_000;
+
+/** Het wachtwoord van Nu bezig (als de server er een heeft), bewaard op dit apparaat. */
+const LIVE_KEY = 'eiland.liveKey';
+
+export function loadLiveKey(): string {
+  try {
+    return localStorage.getItem(LIVE_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveLiveKey(key: string | null) {
+  try {
+    if (key) localStorage.setItem(LIVE_KEY, key);
+    else localStorage.removeItem(LIVE_KEY);
+  } catch {
+    // negeren (privévenster): dan moet je het de volgende keer opnieuw invullen
+  }
+}
+
+/** Wat er mis is bij het openen met een wachtwoord (`offline`: server niet bereikbaar). */
+export type LiveProblem = Exclude<LiveGamesProblem, 'needed' | 'off'> | 'offline';
+
+export const LIVE_PROBLEMS: Record<LiveProblem, string> = {
+  wrong: 'Dat wachtwoord klopt niet.',
+  locked: 'Te veel foute pogingen. Probeer het over een minuut opnieuw.',
+  offline: 'De server is niet bereikbaar. Probeer het zo opnieuw.',
+};
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -37,27 +66,80 @@ export function liveSummary(game: LiveGame): string {
     .join(' · ');
 }
 
-/** De spellen die nu bezig zijn; `null` bij een fout (dan blijft het vorige overzicht staan). */
-export async function fetchLiveGames(): Promise<LiveGame[] | null> {
+/**
+ * De spellen die nu bezig zijn, met het wachtwoord als de server er een vraagt. `problem` als de server nee zegt
+ * (wachtwoord nodig of fout, te veel pogingen, uit); `null` bij een andere fout (dan blijft het vorige overzicht staan).
+ */
+export async function fetchLiveGames(key = ''): Promise<{ games: LiveGame[] } | { problem: LiveGamesProblem } | null> {
   try {
-    const res = await fetch(LIVE_GAMES_PATH, { headers: { accept: 'application/json' } });
+    const headers: Record<string, string> = { accept: 'application/json' };
+    if (key) headers.authorization = `Bearer ${key}`;
+    const res = await fetch(LIVE_GAMES_PATH, { headers });
+    if (res.status === 401 || res.status === 404 || res.status === 429) {
+      const data = (await res.json().catch(() => null)) as { reason?: unknown } | null;
+      const reason = data?.reason;
+      return reason === 'needed' || reason === 'wrong' || reason === 'locked' || reason === 'off' ? { problem: reason } : null;
+    }
     if (!res.ok) return null;
     const data = (await res.json()) as { games?: unknown };
-    return Array.isArray(data?.games) ? (data.games as LiveGame[]) : null;
+    return Array.isArray(data?.games) ? { games: data.games as LiveGame[] } : null;
   } catch {
     return null;
   }
 }
 
-/** Lopende spellen, bijgewerkt bij het openen, elke 30 seconden en als je terugkomt in dit tabblad. */
-export function useLiveGames(): LiveGame[] {
+/**
+ * Hoe Nu bezig ervoor staat: `open` (de lijst, eventueel met het wachtwoord van dit apparaat), `locked` (de server
+ * vraagt een wachtwoord; het blok is ingeklapt) of `off` (niets te zien).
+ */
+export type LiveAccess = 'open' | 'locked' | 'off';
+
+export interface LiveGamesState {
+  games: LiveGame[];
+  access: LiveAccess;
+  /** Geopend met een wachtwoord (dan kun je het blok weer op slot doen). */
+  unlocked: boolean;
+  /** Probeer een wachtwoord; bij succes blijft het op dit apparaat bewaard. Geeft wat er mis is, of `null`. */
+  unlock: (key: string) => Promise<LiveProblem | null>;
+  /** Weer op slot: het wachtwoord gaat van dit apparaat. */
+  lock: () => void;
+}
+
+/**
+ * Lopende spellen, bijgewerkt bij het openen, elke 30 seconden en als je terugkomt in dit tabblad. Vraagt de server
+ * een wachtwoord (`LIVE_GAMES_KEY`), dan gaat het bewaarde mee; klopt dat niet meer (veranderd in Railway), dan
+ * wordt het vergeten en gaat het blok weer op slot.
+ */
+export function useLiveGames(): LiveGamesState {
   const [games, setGames] = useState<LiveGame[]>([]);
+  const [access, setAccess] = useState<LiveAccess>('open');
+  const [key, setKey] = useState(loadLiveKey);
+  const keyRef = useRef(key);
+  keyRef.current = key;
+
+  const apply = useCallback((result: Awaited<ReturnType<typeof fetchLiveGames>>) => {
+    if (!result) return;
+    if ('games' in result) {
+      setGames(result.games);
+      setAccess('open');
+      return;
+    }
+    // Te veel foute pogingen (van wie dan ook): het vorige overzicht blijft staan.
+    if (result.problem === 'locked') return;
+    setGames([]);
+    setAccess(result.problem === 'off' ? 'off' : 'locked');
+    if (result.problem === 'wrong') {
+      saveLiveKey(null);
+      setKey('');
+    }
+  }, []);
+
   useEffect(() => {
     let alive = true;
     const refresh = async () => {
       if (document.visibilityState === 'hidden') return;
-      const fresh = await fetchLiveGames();
-      if (alive && fresh) setGames(fresh);
+      const result = await fetchLiveGames(keyRef.current);
+      if (alive) apply(result);
     };
     void refresh();
     const timer = setInterval(() => void refresh(), LIVE_REFRESH_MS);
@@ -70,6 +152,30 @@ export function useLiveGames(): LiveGame[] {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };
+  }, [apply]);
+
+  const unlock = useCallback(
+    async (draft: string): Promise<LiveProblem | null> => {
+      const result = await fetchLiveGames(draft);
+      if (!result) return 'offline';
+      if ('games' in result) {
+        saveLiveKey(draft);
+        setKey(draft);
+        apply(result);
+        return null;
+      }
+      if (result.problem === 'off') apply(result);
+      return result.problem === 'locked' ? 'locked' : 'wrong';
+    },
+    [apply],
+  );
+
+  const lock = useCallback(() => {
+    saveLiveKey(null);
+    setKey('');
+    setGames([]);
+    setAccess('locked');
   }, []);
-  return games;
+
+  return { games, access, unlocked: key !== '' && access === 'open', unlock, lock };
 }

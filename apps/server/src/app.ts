@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { ADMIN_ROOMS_PATH, cleanPin, cleanRoomCode, cleanSeatKeys, LIVE_GAMES_PATH, MY_GAMES_PATH, TURN_PARAM, type ClaimResult, type MyGamesResult, type SeatLookupResult } from '@catan-online/protocol';
-import { createAdminGate } from './admin.js';
+import { createKeyGate } from './admin.js';
 import { clientAddress, createLookupLimiter, publicOrigin, renderLinkPreview } from './invite.js';
 import { RoomManager, type RoomManagerOptions } from './rooms.js';
 import { attachSockets, type SocketOptions } from './sockets.js';
@@ -17,6 +17,11 @@ export interface AppOptions extends SocketOptions {
   health?: Record<string, string | number | boolean>;
   /** Beheersleutel (`ADMIN_KEY`): wie hem heeft, ziet alle kamers en kan ze hard stoppen. Leeg = uit. */
   adminKey?: string | null;
+  /**
+   * Wachtwoord voor *Nu bezig* (`LIVE_GAMES_KEY`): alleen wie het heeft, ziet de lopende spellen. Leeg = voor
+   * iedereen zichtbaar; te kort (minder dan 8 tekens) = voor niemand.
+   */
+  liveGamesKey?: string | null;
 }
 
 const SECURITY_HEADERS: Record<string, string> = {
@@ -106,7 +111,9 @@ export function createApp(options: AppOptions): { server: Server; manager: RoomM
     return renderLinkPreview(html, { origin: publicOrigin(req), path: url.pathname + url.search, preview, turn });
   });
   const startedAt = Date.now();
-  const admin = createAdminGate(options.adminKey);
+  const admin = createKeyGate(options.adminKey);
+  const liveKey = options.liveGamesKey?.trim() || null;
+  const live = createKeyGate(liveKey);
 
   const server = createServer((req, res) => {
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
@@ -145,8 +152,15 @@ export function createApp(options: AppOptions): { server: Server; manager: RoomM
       return;
     }
     if (path === LIVE_GAMES_PATH) {
-      // Openbaar (het startscherm toont het aan iedereen): alleen wat toeschouwers ook zien.
+      // Alleen wat toeschouwers ook zien. Openbaar, tenzij er een wachtwoord is (`LIVE_GAMES_KEY`).
       if (req.method !== 'GET') return sendJson(res, 405, { error: 'Alleen GET.' });
+      if (liveKey) {
+        if (!live) return sendJson(res, 404, { error: 'Nu bezig staat uit op deze server.', reason: 'off' });
+        const access = live(req.headers.authorization);
+        if (access === 'missing') return sendJson(res, 401, { error: 'Nu bezig is afgeschermd met een wachtwoord.', reason: 'needed' });
+        if (access === 'locked') return sendJson(res, 429, { error: 'Te veel foute pogingen. Probeer het over een minuut opnieuw.', reason: 'locked' });
+        if (access === 'wrong') return sendJson(res, 401, { error: 'Dat wachtwoord klopt niet.', reason: 'wrong' });
+      }
       return sendJson(res, 200, { games: manager.liveGames() });
     }
     if (path === MY_GAMES_PATH) {
@@ -174,7 +188,7 @@ export function createApp(options: AppOptions): { server: Server; manager: RoomM
       if (!admin) return sendJson(res, 404, { error: 'Beheer staat uit op deze server.', reason: 'off' });
       const access = admin(req.headers.authorization);
       if (access === 'locked') return sendJson(res, 429, { error: 'Te veel foute pogingen. Probeer het over een minuut opnieuw.', reason: 'locked' });
-      if (access === 'wrong') return sendJson(res, 401, { error: 'Die beheersleutel klopt niet.', reason: 'wrong' });
+      if (access !== 'ok') return sendJson(res, 401, { error: 'Die beheersleutel klopt niet.', reason: 'wrong' });
       if (path === ADMIN_ROOMS_PATH) {
         if (req.method !== 'GET') return sendJson(res, 405, { error: 'Alleen GET.' });
         return sendJson(res, 200, { rooms: manager.adminRooms() });

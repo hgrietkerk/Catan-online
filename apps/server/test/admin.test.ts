@@ -13,7 +13,7 @@ import {
 } from '@catan-online/protocol';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
-import { createAdminGate } from '../src/admin.js';
+import { createKeyGate } from '../src/admin.js';
 import { createApp } from '../src/app.js';
 import { RoomManager, type Connection } from '../src/rooms.js';
 import { MemoryStore } from '../src/store.js';
@@ -37,16 +37,16 @@ const KEY = 'zeven-zeemeeuwen-op-een-rij';
 
 describe('beheersleutel', () => {
   it('zonder sleutel, of met een te korte, staat beheer uit', () => {
-    expect(createAdminGate(undefined)).toBeNull();
-    expect(createAdminGate('   ')).toBeNull();
-    expect(createAdminGate('zeemeeu')).toBeNull(); // 7 tekens
-    expect(createAdminGate(' zeemeeu ')).toBeNull(); // spaties tellen niet
-    expect(createAdminGate('zeemeeuw')).not.toBeNull(); // 8 tekens
+    expect(createKeyGate(undefined)).toBeNull();
+    expect(createKeyGate('   ')).toBeNull();
+    expect(createKeyGate('zeemeeu')).toBeNull(); // 7 tekens
+    expect(createKeyGate(' zeemeeu ')).toBeNull(); // spaties tellen niet
+    expect(createKeyGate('zeemeeuw')).not.toBeNull(); // 8 tekens
   });
 
   it('alleen de goede sleutel als Bearer; na te veel fouten even helemaal dicht, daarna weer open', () => {
     const clock = { t: 0 };
-    const check = createAdminGate(`  ${KEY} `, {
+    const check = createKeyGate(`  ${KEY} `, {
       burst: 3,
       refillMs: 1000,
       now: () => clock.t,
@@ -54,8 +54,11 @@ describe('beheersleutel', () => {
     expect(check(`Bearer ${KEY}`)).toBe('ok');
     expect(check(`bearer ${KEY}`)).toBe('ok');
     expect(check(KEY)).toBe('wrong'); // zonder "Bearer"
-    expect(check(undefined)).toBe('wrong');
+    // Niets meegestuurd: geen poging, telt niet mee.
+    expect(check(undefined)).toBe('missing');
+    expect(check('  ')).toBe('missing');
     expect(check(`Bearer ${KEY}x`)).toBe('wrong');
+    expect(check('Bearer ')).toBe('wrong');
     // Drie fouten op: ook de goede sleutel wacht nu even.
     expect(check(`Bearer ${KEY}`)).toBe('locked');
     clock.t += 1000;

@@ -339,6 +339,8 @@ function Online({ context }: { context: GuideContext }) {
         <li>
           Is het spel al begonnen, dan kun je met de link meekijken. Op het startscherm staan bij <strong>Nu bezig</strong> alle
           spellen die lopen, met wanneer er voor het laatst iets gebeurde: tik op <strong>Meekijken</strong>. Je ziet het bord, de punten en het gesprek, maar niemands kaarten.
+          Staat er een slotje bij Nu bezig, dan heeft de beheerder het afgeschermd: tik erop en vul het wachtwoord in. Het blijft op
+          je telefoon bewaard tot je op <strong>Op slot</strong> tikt.
           Meepraten in de chat mag; achter je naam staat dan <strong>kijker</strong>, zodat iedereen ziet dat je niet meespeelt.
         </li>
       </ul>
@@ -633,7 +635,7 @@ function Leave() {
         </li>
         <li>
           Het spel verdwijnt uit je lijst bij Verder spelen en terugkomen kan niet meer, ook niet met je pincode. Meekijken kan
-          wel, via <strong>Nu bezig</strong> op het startscherm.
+          wel, met de link van het spel of via <strong>Nu bezig</strong> op het startscherm.
         </li>
         <li>De anderen zien in het gesprek dat je bent uitgestapt.</li>
       </ul>

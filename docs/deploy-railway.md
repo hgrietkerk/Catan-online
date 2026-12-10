@@ -57,6 +57,7 @@ De tabellen (`rooms`, `room_events`, `room_actions`, `app_config`) maakt de serv
 | `BOT_CHAT_PER_DAY` | `300` | Zoveel chatberichten mogen alle bots samen per dag sturen (begrenst de kosten). |
 | `BOT_CHAT_PER_HOUR` | `30` | Zoveel chatberichten mogen de bots per kamer per uur sturen. |
 | `ADMIN_KEY` | leeg | Beheersleutel (minstens 8 tekens). Daarmee zie je op `/?beheer` alle kamers en kun je ze hard stoppen. Zonder sleutel staat beheer uit. Zie [Beheer](#beheer-kamers-hard-stoppen). |
+| `LIVE_GAMES_KEY` | leeg | Wachtwoord voor *Nu bezig* (minstens 8 tekens). Dan is dat blok ingeklapt en ziet alleen wie het wachtwoord invult de lopende spellen. Zonder wachtwoord ziet iedereen ze. Zie [Nu bezig afschermen](#nu-bezig-afschermen). |
 
 ### Seintjes (pushmeldingen)
 
@@ -86,6 +87,16 @@ Voor de eigenaar van de server: alle kamers zien (ook wachtkamers en vergeten sp
 4. **Uitloggen** haalt de sleutel van het apparaat. Een andere sleutel instellen in Railway logt overal uit.
 
 Na 20 foute pogingen gaat beheer even dicht (daarna één poging per 30 seconden), ook voor de goede sleutel. Zonder `ADMIN_KEY`, of met een kortere sleutel, staat beheer uit en antwoordt `/api/beheer/…` met 404.
+
+### Nu bezig afschermen
+
+Op het startscherm staat bij *Nu bezig* een lijst met alle spellen die lopen (naam, spelers, punten), met een knop om mee te kijken. Wil je dat niet iedereen die de site opent dat ziet, zet er dan een wachtwoord op:
+
+1. Bedenk een wachtwoord van minstens 8 tekens. Zet het bij de spelservice → **Variables** → **New Variable**: naam `LIVE_GAMES_KEY`, waarde het wachtwoord. Sla op en rol uit. In de log staat daarna "Nu bezig alleen met wachtwoord (LIVE_GAMES_KEY)".
+2. *Nu bezig* is nu voor iedereen ingeklapt, met een slotje. Wie erop tikt en het wachtwoord invult, ziet de lijst. Het wachtwoord blijft op dat apparaat bewaard tot je op **Op slot** tikt.
+3. Een ander wachtwoord instellen in Railway doet *Nu bezig* overal weer op slot; wie het nieuwe wachtwoord heeft, vult het opnieuw in.
+
+Ook de server zelf geeft de lijst (`/api/spellen`) alleen met het wachtwoord, dus om het blok heen werken kan niet. Meekijken met de link van een spel en *Verder spelen* met je eigen spellen werken gewoon. Na 20 foute pogingen gaat het even dicht (daarna één poging per 30 seconden), ook voor het goede wachtwoord; dat staat los van beheer. Is het wachtwoord korter dan 8 tekens, dan staat *Nu bezig* voor iedereen uit (nooit per ongeluk open). Haal je `LIVE_GAMES_KEY` weg, dan ziet iedereen de lijst weer.
 
 ### Spraak en video: wanneer heb je een TURN-server nodig?
 

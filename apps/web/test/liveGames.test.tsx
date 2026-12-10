@@ -1,7 +1,7 @@
 import type { LiveGame } from '@catan-online/protocol';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LiveGames } from '../src/components/StartScreen';
+import { LiveGames, LiveLocked } from '../src/components/StartScreen';
 import { activityTime, activityTitle, fetchLiveGames, liveSummary } from '../src/online/liveGames';
 
 const noop = () => {};
@@ -101,13 +101,71 @@ describe('nu bezig: lopende spellen op het startscherm', () => {
   });
 
   it('ophalen bij de server; bij een fout blijft het vorige overzicht staan', async () => {
-    const fetch = vi.fn(async () => new Response(JSON.stringify({ games: [game()] }), { status: 200 }));
+    const fetch = vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify({ games: [game()] }), { status: 200 }));
     vi.stubGlobal('fetch', fetch);
-    expect(await fetchLiveGames()).toEqual([game()]);
+    expect(await fetchLiveGames()).toEqual({ games: [game()] });
     expect(fetch).toHaveBeenCalledWith('/api/spellen', expect.anything());
+    expect(fetch.mock.calls[0]![1]!.headers).toEqual({ accept: 'application/json' });
     vi.stubGlobal('fetch', vi.fn(async () => new Response('kapot', { status: 500 })));
     expect(await fetchLiveGames()).toBeNull();
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new Error('offline'))));
     expect(await fetchLiveGames()).toBeNull();
+  });
+});
+
+describe('nu bezig met een wachtwoord', () => {
+  const answer = (status: number, body: unknown) => vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify(body), { status }));
+
+  it('het wachtwoord gaat mee als Bearer; de server zegt waarom het niet lukt', async () => {
+    const ok = answer(200, { games: [game()] });
+    vi.stubGlobal('fetch', ok);
+    expect(await fetchLiveGames('kijken-mag')).toEqual({ games: [game()] });
+    expect(ok.mock.calls[0]![1]!.headers).toEqual({ accept: 'application/json', authorization: 'Bearer kijken-mag' });
+    vi.stubGlobal('fetch', answer(401, { error: '…', reason: 'needed' }));
+    expect(await fetchLiveGames()).toEqual({ problem: 'needed' });
+    vi.stubGlobal('fetch', answer(401, { error: '…', reason: 'wrong' }));
+    expect(await fetchLiveGames('fout-fout')).toEqual({ problem: 'wrong' });
+    vi.stubGlobal('fetch', answer(429, { error: '…', reason: 'locked' }));
+    expect(await fetchLiveGames('kijken-mag')).toEqual({ problem: 'locked' });
+    vi.stubGlobal('fetch', answer(404, { error: '…', reason: 'off' }));
+    expect(await fetchLiveGames()).toEqual({ problem: 'off' });
+    // Een 404 zonder reden (bijv. een oude server): gewoon een fout.
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('Niet gevonden', { status: 404 })));
+    expect(await fetchLiveGames()).toBeNull();
+  });
+
+  it('op slot: alleen een ingeklapte kop, geen spellen en nog geen wachtwoordveld', () => {
+    const html = renderToStaticMarkup(<LiveGames games={[game({ title: 'Familie' })]} access="locked" sessions={[]} onOnline={noop} />);
+    expect(html).toContain('Nu bezig');
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('Met wachtwoord');
+    expect(html).not.toContain('Familie');
+    expect(html).not.toContain('Meekijken');
+    expect(html).not.toContain('type="password"');
+  });
+
+  it('uitgeklapt: het wachtwoordveld met uitleg', () => {
+    const html = renderToStaticMarkup(<LiveLocked initialOpen />);
+    expect(html).toContain('aria-expanded="true"');
+    expect(html).toContain('Inklappen');
+    expect(html).toContain('type="password"');
+    expect(html).toContain('autoComplete="current-password"');
+    expect(html).toContain('>Openen<');
+    expect(html).toContain('Meekijken met de link van een speler kan altijd.');
+  });
+
+  it('geopend met het wachtwoord: de spellen met Op slot; ook als er niets loopt', () => {
+    const html = renderToStaticMarkup(<LiveGames games={[game({ title: 'Familie' })]} unlocked onLock={noop} sessions={[]} onOnline={noop} />);
+    expect(html).toContain('Familie');
+    expect(html).toContain('Op slot');
+    const empty = renderToStaticMarkup(<LiveGames games={[]} unlocked onLock={noop} sessions={[]} onOnline={noop} />);
+    expect(empty).toContain('Er is nu geen spel bezig.');
+    expect(empty).toContain('Op slot');
+    // Zonder wachtwoord op de server: geen Op slot.
+    expect(renderToStaticMarkup(<LiveGames games={[game()]} sessions={[]} onOnline={noop} />)).not.toContain('Op slot');
+  });
+
+  it('wachtwoord op de server te kort: Nu bezig staat uit, geen blok', () => {
+    expect(renderToStaticMarkup(<LiveGames games={[]} access="off" sessions={[]} onOnline={noop} />)).toBe('');
   });
 });
