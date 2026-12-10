@@ -25,6 +25,7 @@ import {
   DEFAULT_SETTINGS,
   filterProfanity,
   isAsyncGame,
+  type AdminRoom,
   type Banner,
   type BannerHours,
   type BotMode,
@@ -794,13 +795,21 @@ export class RoomManager {
         ? `${member.name} heeft de wachtkamer opgeheven.`
         : `${member.name} heeft ${room.settings.name ? `het spel ${room.settings.name}` : 'het spel'} gestopt.`;
     this.sessions.delete(conn);
+    this.closeRoom(room, message, member);
+    this.opts.log(`kamer ${room.code} gestopt door de host`);
+  }
+
+  /**
+   * Een kamer weghalen (ook uit de database) en iedereen erin laten weten waarom: wie verbonden is
+   * krijgt `ROOM_CLOSED`, wie niet online is een seintje (als dat aan staat). `skip` (wie stopt) niet.
+   */
+  private closeRoom(room: Room, message: string, skip?: Member) {
     for (const m of room.members) {
-      if (m === member || m.bot) continue;
+      if (m === skip || m.bot) continue;
       if (m.conn) {
         this.sessions.delete(m.conn);
         m.conn.send({ type: 'error', code: 'ROOM_CLOSED', message });
       } else if (m.push && this.opts.notify) {
-        // Wie niet online is, hoort het via een seintje (als dat aan staat).
         void this.opts.notify(m.push, { title: pushTitle(room), body: message, url: '/', tag: `eiland-${room.code}` }).catch(() => {});
       }
     }
@@ -810,7 +819,42 @@ export class RoomManager {
     }
     room.spectators.clear();
     this.deleteRoom(room);
-    this.opts.log(`kamer ${room.code} gestopt door de host`);
+  }
+
+  /**
+   * Beheer: een kamer hard stoppen, wat er ook speelt (bijv. een vergeten spel van vóór de pincodes).
+   * Net als bij de host verdwijnt de kamer voor iedereen. `false` als de kamer niet (meer) bestaat.
+   */
+  adminStop(code: string): boolean {
+    const room = this.rooms.get(code);
+    if (!room) return false;
+    const message =
+      room.status === 'lobby'
+        ? 'De beheerder heeft de wachtkamer opgeheven.'
+        : `De beheerder heeft ${room.settings.name ? `het spel ${room.settings.name}` : 'het spel'} gestopt.`;
+    this.closeRoom(room, message);
+    this.opts.log(`kamer ${room.code} gestopt door de beheerder`);
+    return true;
+  }
+
+  /** Beheer: alle kamers (wachtkamer, bezig of afgelopen), de laatst actieve eerst. Geen tokens of pincodes. */
+  adminRooms(): AdminRoom[] {
+    return [...this.rooms.values()]
+      .map((room): AdminRoom => ({
+        code: room.code,
+        ...(room.settings.name ? { title: room.settings.name } : {}),
+        ...(room.host ? { host: room.host.name } : {}),
+        status: room.status,
+        players: [...room.members]
+          .sort((a, b) => a.id - b.id)
+          .map((m) => ({ name: m.name, bot: m.bot, online: !m.bot && Boolean(m.conn), pin: !m.bot && Boolean(m.pin) })),
+        watchers: room.spectators.size,
+        turn: room.status === 'lobby' ? null : (room.game?.turn ?? null),
+        async: isAsyncGame(room.settings),
+        created: room.createdAt,
+        at: room.lastActivity,
+      }))
+      .sort((a, b) => b.at - a.at);
   }
 
   /**

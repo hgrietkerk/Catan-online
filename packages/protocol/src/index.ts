@@ -172,6 +172,40 @@ export interface LiveGame {
 }
 
 // ---------------------------------------------------------------------------
+// Beheer (alleen met de beheersleutel uit `ADMIN_KEY` op de server)
+// ---------------------------------------------------------------------------
+
+/**
+ * Alle kamers (`GET`), en een kamer hard stoppen (`DELETE <pad>/<code>`). De sleutel gaat mee als
+ * `Authorization: Bearer <sleutel>`. Staat beheer uit op de server, dan is het antwoord 404.
+ */
+export const ADMIN_ROOMS_PATH = '/api/beheer/kamers';
+
+/** Zo lang moet de beheersleutel minstens zijn; korter en beheer blijft uit. */
+export const ADMIN_KEY_MIN_LENGTH = 16;
+
+/** Een kamer zoals de beheerder hem ziet: wat er speelt en wie er zijn, zonder tokens of pincodes. */
+export interface AdminRoom {
+  code: string;
+  /** Eigen naam van het spel (als de host er een koos). */
+  title?: string;
+  /** Naam van de host. */
+  host?: string;
+  status: RoomStatus;
+  /** Op volgorde van de plekken. `online`: nu verbonden; `pin`: heeft een pincode (geen bot). */
+  players: { name: string; bot: boolean; online: boolean; pin: boolean }[];
+  /** Hoeveel mensen er nu meekijken. */
+  watchers: number;
+  /** Beurtnummer (0 = opbouwronde), of `null` in de wachtkamer. */
+  turn: number | null;
+  /** Op je gemak (over dagen verspreid) of samen online. */
+  async: boolean;
+  /** Aangemaakt en laatst iets gebeurd (ms sinds 1970). */
+  created: number;
+  at: number;
+}
+
+// ---------------------------------------------------------------------------
 // Client → server
 // ---------------------------------------------------------------------------
 

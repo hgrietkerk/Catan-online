@@ -7886,3 +7886,60 @@ button.advice-link[aria-expanded='true'] {
   padding: 0 0.7rem;
   font-size: 0.85rem;
 }
+
+/* Beheer (alleen met /?beheer en de beheersleutel): alle kamers, met een knop om ze hard te stoppen. */
+.admin-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+}
+
+.admin-panel h2 {
+  font-size: 19px;
+}
+
+.admin-panel p {
+  margin: 0;
+}
+
+.admin-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.admin-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.admin-login {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.admin-login .field {
+  flex: 1 1 14em;
+}
+
+.admin-notice {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.admin-room .live-head .code {
+  font-size: 13px;
+}
+
+.badge.online-badge {
+  background: #dff1e1;
+  color: #1f5e2b;
+}

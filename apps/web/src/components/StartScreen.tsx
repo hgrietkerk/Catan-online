@@ -7,6 +7,7 @@ import type { Intent } from '../online/client';
 import { liveSummary, useLiveGames } from '../online/liveGames';
 import { gameSummary, refreshSeats } from '../online/myRooms';
 import { loadName, loadPin, loadSessions, rememberSessions, saveName, savePin, type StoredSession } from '../online/session';
+import { AdminPanel } from './AdminPanel';
 import { GuideButton } from './Guide';
 import { DEFAULT_RULES, HouseRules, type HouseRulesValue } from './HouseRules';
 import { findMyGames, myGamesMessage, PIN_HINT, PinInput } from './Pin';
@@ -59,6 +60,8 @@ export function StartScreen(props: Props) {
   const [known, setKnown] = useState<MyGame[]>([]);
   const resumeRef = useRef<HTMLElement>(null);
   const live = useLiveGames();
+  /** Net door de beheerder gestopt: meteen uit Nu bezig (de lijst ververst pas elke 30 seconden). */
+  const [stopped, setStopped] = useState<string[]>([]);
 
   // Bij het openen: kamers die niet meer bestaan (opgeheven, gestopt, opgeruimd) uit Verder spelen halen.
   useEffect(() => {
@@ -104,7 +107,18 @@ export function StartScreen(props: Props) {
           }}
         />
       )}
-      <LiveGames games={live} sessions={sessions} onOnline={props.onOnline} />
+      <LiveGames games={live.filter((g) => !stopped.includes(g.code))} sessions={sessions} onOnline={props.onOnline} />
+      <AdminPanel
+        onStopped={(code) => {
+          setStopped((list) => [...list, code]);
+          // Zat je er zelf in, dan verdwijnt hij ook uit Verder spelen.
+          void refreshSeats(loadSessions()).then((games) => {
+            if (!games) return;
+            setSessions(loadSessions());
+            setKnown(games);
+          });
+        }}
+      />
       <nav className="wood-links" aria-label="Meer">
         <button type="button" onClick={() => setHotseat(!hotseat)}>
           {hotseat ? 'Online spelen' : 'Aan één scherm spelen'}

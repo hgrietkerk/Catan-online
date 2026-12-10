@@ -56,6 +56,7 @@ De tabellen (`rooms`, `room_events`, `room_actions`, `app_config`) maakt de serv
 | `BOT_CHAT_MODEL` | `claude-opus-5-5` | Het model dat de bots laat praten. |
 | `BOT_CHAT_PER_DAY` | `300` | Zoveel chatberichten mogen alle bots samen per dag sturen (begrenst de kosten). |
 | `BOT_CHAT_PER_HOUR` | `30` | Zoveel chatberichten mogen de bots per kamer per uur sturen. |
+| `ADMIN_KEY` | leeg | Beheersleutel (minstens 16 tekens). Daarmee zie je op `/?beheer` alle kamers en kun je ze hard stoppen. Zonder sleutel staat beheer uit. Zie [Beheer](#beheer-kamers-hard-stoppen). |
 
 ### Seintjes (pushmeldingen)
 
@@ -74,6 +75,17 @@ Met een API-sleutel van Anthropic praten de bots mee in de chat: noem een bot bi
 - **Kosten.** Een antwoord kost met het standaardmodel ongeveer 1 à 2 cent (de bot leest de stand, de laatste gebeurtenissen en de laatste 20 chatberichten). Met `BOT_CHAT_PER_DAY` (standaard 300 berichten per dag, dus hooguit een paar euro) en `BOT_CHAT_PER_HOUR` (30 per kamer) begrens je dat; daarboven zwijgen de bots tot de volgende dag (of het volgende uur). Stel in de Console ook een bestedingslimiet in.
 - **Wat de bot weet**: wat iedereen op tafel ziet (punten, aantal kaarten, gespeelde ridders, de laatste gebeurtenissen), zijn eigen kaarten (die hij niet precies verklapt) en de chat. Kaarten van anderen en wat er bij een diefstal tussen anderen gestolen werd, ziet hij niet.
 - Gaat er iets mis (sleutel ongeldig, limiet bij Anthropic, storing), dan zegt de bot niets en staat de reden in de log (`bot-chat: …`).
+
+### Beheer: kamers hard stoppen
+
+Voor de eigenaar van de server: alle kamers zien (ook wachtkamers en vergeten spellen van vóór de pincodes) en ze voor iedereen stoppen.
+
+1. Bedenk een lange, geheime sleutel van minstens 16 tekens, bijvoorbeeld vier of vijf willekeurige woorden achter elkaar. Zet hem bij de spelservice → **Variables** → **New Variable**: naam `ADMIN_KEY`, waarde je sleutel. Sla op en rol uit. In de log staat daarna "beheer staat aan (ADMIN_KEY)".
+2. Open `https://<jouw-domein>/?beheer`, vul de sleutel in en tik op **Inloggen**. De sleutel blijft op dat apparaat bewaard; op het startscherm staat dan het blok **Beheer**.
+3. Per kamer zie je de naam en code, de stand, wanneer er voor het laatst iets gebeurde, wie er online is, of er pincodes zijn en wie er meedoen. **Stoppen** (na een bevestiging) haalt de kamer weg, ook uit de database. Wie verbonden is ziet "De beheerder heeft het spel gestopt.", wie weg is en seintjes aan heeft krijgt dat als melding. Bij de spelers verdwijnt de kamer ook uit *Verder spelen*.
+4. **Uitloggen** haalt de sleutel van het apparaat. Een andere sleutel instellen in Railway logt overal uit.
+
+Na 20 foute pogingen gaat beheer even dicht (daarna één poging per 30 seconden), ook voor de goede sleutel. Zonder `ADMIN_KEY`, of met een kortere sleutel, staat beheer uit en antwoordt `/api/beheer/…` met 404.
 
 ### Spraak en video: wanneer heb je een TURN-server nodig?
 

@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { cleanPin, cleanRoomCode, cleanSeatKeys, LIVE_GAMES_PATH, MY_GAMES_PATH, TURN_PARAM, type ClaimResult, type MyGamesResult, type SeatLookupResult } from '@catan-online/protocol';
+import { ADMIN_ROOMS_PATH, cleanPin, cleanRoomCode, cleanSeatKeys, LIVE_GAMES_PATH, MY_GAMES_PATH, TURN_PARAM, type ClaimResult, type MyGamesResult, type SeatLookupResult } from '@catan-online/protocol';
+import { createAdminGate } from './admin.js';
 import { clientAddress, createLookupLimiter, publicOrigin, renderLinkPreview } from './invite.js';
 import { RoomManager, type RoomManagerOptions } from './rooms.js';
 import { attachSockets, type SocketOptions } from './sockets.js';
@@ -14,6 +15,8 @@ export interface AppOptions extends SocketOptions {
   tickMs?: number;
   /** Extra (niet-geheime) informatie voor `/health`, bijv. of er een database is ingesteld. */
   health?: Record<string, string | number | boolean>;
+  /** Beheersleutel (`ADMIN_KEY`): wie hem heeft, ziet alle kamers en kan ze hard stoppen. Leeg = uit. */
+  adminKey?: string | null;
 }
 
 const SECURITY_HEADERS: Record<string, string> = {
@@ -103,6 +106,7 @@ export function createApp(options: AppOptions): { server: Server; manager: RoomM
     return renderLinkPreview(html, { origin: publicOrigin(req), path: url.pathname + url.search, preview, turn });
   });
   const startedAt = Date.now();
+  const admin = createAdminGate(options.adminKey);
 
   const server = createServer((req, res) => {
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
@@ -164,6 +168,21 @@ export function createApp(options: AppOptions): { server: Server; manager: RoomM
         sendJson(res, 'games' in result ? 200 : MY_GAMES_STATUS[result.reason], result);
       });
       return;
+    }
+    if (path === ADMIN_ROOMS_PATH || path?.startsWith(`${ADMIN_ROOMS_PATH}/`)) {
+      // Eerst de sleutel, dan pas de rest: zonder sleutel verraadt het antwoord niets over kamers.
+      if (!admin) return sendJson(res, 404, { error: 'Beheer staat uit op deze server.', reason: 'off' });
+      const access = admin(req.headers.authorization);
+      if (access === 'locked') return sendJson(res, 429, { error: 'Te veel foute pogingen. Probeer het over een minuut opnieuw.', reason: 'locked' });
+      if (access === 'wrong') return sendJson(res, 401, { error: 'Die beheersleutel klopt niet.', reason: 'wrong' });
+      if (path === ADMIN_ROOMS_PATH) {
+        if (req.method !== 'GET') return sendJson(res, 405, { error: 'Alleen GET.' });
+        return sendJson(res, 200, { rooms: manager.adminRooms() });
+      }
+      if (req.method !== 'DELETE') return sendJson(res, 405, { error: 'Alleen DELETE.' });
+      const code = cleanRoomCode(path.slice(ADMIN_ROOMS_PATH.length + 1));
+      if (!code || !manager.adminStop(code)) return sendJson(res, 404, { error: 'Deze kamer bestaat niet (meer).', reason: 'not-found' });
+      return sendJson(res, 200, { ok: true });
     }
     if (serveStatic(req, res)) return;
     res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
