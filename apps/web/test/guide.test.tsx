@@ -23,6 +23,8 @@ describe('uitleg', () => {
     expect(standard).toContain('Wie als eerste 10 punten heeft, wint.');
     expect(standard).toContain('Wie meer dan 7 kaarten heeft, legt de helft af');
     expect(standard).not.toContain('Vriendelijke rover');
+    expect(standard).toContain('Eerlijk gegooid.');
+    expect(standard).toContain('valt niets af te leiden over de volgende worp');
     const house = text(renderToStaticMarkup(<GuideDialog topic="rules" context={{ victoryPoints: 12, discardLimit: 9 }} onClose={noop} />));
     expect(house).toContain('Wie als eerste 12 punten heeft, wint.');
     expect(house).toContain('Wie meer dan 9 kaarten heeft');

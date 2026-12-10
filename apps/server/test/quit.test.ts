@@ -151,6 +151,7 @@ describe('lopende spellen voor het startscherm', () => {
     expect(games[1]).toEqual({
       code,
       title: 'Familie',
+      host: 'Hans',
       players: names.map((name) => ({ name, bot: false, points: 0 })),
       current: room().game!.currentPlayer,
       turn: 0,
@@ -159,7 +160,9 @@ describe('lopende spellen voor het startscherm', () => {
       at: expect.any(Number),
     });
     expect(games[0]).toMatchObject({ async: false, watchers: 0 });
+    // Zonder eigen naam: de host, zodat het startscherm "Spel van Eva" kan tonen in plaats van de code.
     expect(games[0]!.title).toBeUndefined();
+    expect(games[0]!.host).toBe('Eva');
     expect(games[0]!.players.filter((p) => p.bot)).toHaveLength(1);
   });
 

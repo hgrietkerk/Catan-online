@@ -7,6 +7,7 @@ import {
   isAsyncGame,
   MAX_PLAYERS,
   MIN_PLAYERS,
+  gameName,
   roomLabel,
   type BotLevelSetting,
   type BotSpeedSetting,
@@ -42,6 +43,15 @@ import { GameTable } from './GameTable';
 import { PlayerDot } from './Panels';
 import type { SocialProps } from './SocialLayer';
 import type { SeatMedia } from './TableSeats';
+
+/** Naam van de host, voor "Spel van …" als het spel geen eigen naam heeft. */
+const hostOf = (room: RoomInfo): string | undefined => room.players.find((p) => p.isHost)?.name;
+
+/** Hoe dit spel heet als kop: "Familie" of "Spel van Hans". */
+const nameOf = (room: RoomInfo): string => gameName(room.code, room.settings.name, hostOf(room));
+
+/** Hoe dit spel heet midden in een zin: "Familie" of "het spel van Hans". */
+const labelOf = (room: RoomInfo): string => roomLabel(room.code, room.settings.name, hostOf(room));
 
 /** Na zoveel ms zonder zet mag je iemand porren (de server controleert dit ook). */
 const POKE_AFTER_MS = 15_000;
@@ -148,14 +158,14 @@ export function OnlineScreen({ intent, onExit, onResume }: Props) {
     const room = snapshot.room;
     client.end();
     setRoomInUrl(null);
-    onExit(`Je hebt het spel in ${room ? roomLabel(room.code, room.settings.name) : 'deze kamer'} gestopt.`);
+    onExit(`Je hebt ${room?.settings.name ? `het spel ${room.settings.name}` : 'je spel'} gestopt.`);
   };
   /** Uit het spel stappen (niet de host): een bot neemt je plek voorgoed over. */
   const quit = () => {
     const room = snapshot.room;
     client.quit();
     setRoomInUrl(null);
-    onExit(quitMessage(room ? roomLabel(room.code, room.settings.name) : 'dit spel'));
+    onExit(quitMessage(room ? labelOf(room) : 'dit spel'));
   };
   /** Tijdens een spel naar het startscherm: alleen de verbinding sluiten; de plek blijft en je kunt terugkomen. */
   const pause = () => {
@@ -163,7 +173,7 @@ export function OnlineScreen({ intent, onExit, onResume }: Props) {
     const othersOnline = room?.players.some((p) => p.id !== room.you && !p.bot && p.connected) ?? false;
     client.dispose();
     setRoomInUrl(null);
-    onExit(room ? homeMessage(roomLabel(room.code, room.settings.name), isAsyncGame(room.settings), othersOnline) : undefined);
+    onExit(room ? homeMessage(labelOf(room), isAsyncGame(room.settings), othersOnline) : undefined);
   };
 
   if (!snapshot.room) {
@@ -326,24 +336,18 @@ function Lobby({ snapshot, room, client, call, push, onLeave, onSwitch }: Screen
       <div className="lobby-col">
         <div className="lobby-head">
           <span className="wordmark small">Eiland</span>
-          <RoomTabs rooms={otherRooms} onSwitch={onSwitch} />
+          <RoomTabs rooms={otherRooms} current={nameOf(room)} onSwitch={onSwitch} />
         </div>
         <ConnectionBanner snapshot={snapshot} client={client} />
-        <section className="panel lobby-panel" aria-label={`Wachtkamer van ${roomLabel(room.code, settings.name)}`}>
+        <section className="panel lobby-panel" aria-label={`Wachtkamer van ${labelOf(room)}`}>
           <div className="lobby-top">
-            <h1 className="lobby-code">
-              {settings.name ? (
-                <>
-                  <strong>{settings.name}</strong> <span>
-                    kamer <span className="code">{room.code}</span>
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span>Kamer</span> <strong className="code">{room.code}</strong>
-                </>
-              )}
-            </h1>
+            {/* De naam voorop; de code staat klein eronder, voor wie op het startscherm met een code meedoet. */}
+            <div className="lobby-title">
+              <h1>{nameOf(room)}</h1>
+              <p className="lobby-code-note">
+                Code <span className="code">{room.code}</span>
+              </p>
+            </div>
             <button
               type="button"
               onClick={() => {
@@ -418,7 +422,7 @@ function Lobby({ snapshot, room, client, call, push, onLeave, onSwitch }: Screen
               <h2 className="lobby-h">Instellingen</h2>
               {isHost ? (
                 <>
-                  <RoomNameField name={settings.name} onSave={(name) => update({ name })} />
+                  <RoomNameField name={settings.name} host={hostName} onSave={(name) => update({ name })} />
                   <SettingRow
                     label="Spelers"
                     options={[
@@ -633,7 +637,7 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
     async && offline !== undefined && view.phase !== 'gameOver'
       ? {
           label: `Seintje aan ${names[offline]} via WhatsApp`,
-          text: `${names[offline]}, je bent aan de beurt in Eiland (${roomLabel(room.code, room.settings.name)})! ${turnLink(room.code, offline)}`,
+          text: `${names[offline]}, je bent aan de beurt in Eiland (${labelOf(room)})! ${turnLink(room.code, offline)}`,
         }
       : null;
 
@@ -688,14 +692,14 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
         autopilot={autopilot}
         timer={snapshot.timer}
         turnSeconds={room.settings.turnSeconds}
-        subtitle={<RoomTitle code={room.code} name={room.settings.name} />}
-        barExtra={!phoneBar && <RoomTabs rooms={otherRooms} onSwitch={onSwitch} />}
+        subtitle={<RoomTitle code={room.code} name={room.settings.name} host={hostOf(room)} />}
+        barExtra={!phoneBar && <RoomTabs rooms={otherRooms} current={nameOf(room)} onSwitch={onSwitch} />}
         menuExtra={
           <>
             {me !== null && view.phase !== 'gameOver' && (
               <BotModePicker mode={botModeOf(onAutopilot, room.tradeBot === true)} onChange={(mode) => client.botMode(mode)} />
             )}
-            {phoneBar && otherRooms.length > 0 && <MenuRooms rooms={otherRooms} onSwitch={onSwitch} />}
+            {phoneBar && otherRooms.length > 0 && <MenuRooms rooms={otherRooms} current={nameOf(room)} onSwitch={onSwitch} />}
           </>
         }
         info={
@@ -766,7 +770,7 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
       />
       {ending && <EndGameDialog others={others} onEnd={() => onEnd?.()} onClose={() => setEnding(false)} />}
       {quitting && (
-        <QuitGameDialog label={roomLabel(room.code, room.settings.name)} onQuit={() => onQuit?.()} onClose={() => setQuitting(false)} />
+        <QuitGameDialog label={labelOf(room)} onQuit={() => onQuit?.()} onClose={() => setQuitting(false)} />
       )}
       {bannerOpen && me !== null && (
         <BannerDialog

@@ -200,6 +200,11 @@ function Rules({ context }: { context: GuideContext }) {
           <strong>Beurt beëindigen.</strong>
         </li>
       </ol>
+      <p>
+        <strong>Eerlijk gegooid.</strong> De dobbelstenen draaien op dezelfde soort versleuteling als beveiligde websites,
+        met een geheime sleutel per spel. Elk getal is even waarschijnlijk, en uit het bord of eerdere worpen valt niets af te
+        leiden over de volgende worp.
+      </p>
 
       <h3>Bouwen</h3>
       <ul className="guide-costs">
@@ -325,9 +330,10 @@ function Online({ context }: { context: GuideContext }) {
           <strong>Open</strong> kunnen er 2 tot 6 spelers in.
         </li>
         <li>
-          Geef het spel een eigen naam bij <strong>Naam van het spel</strong> (hooguit 8 tekens, bijvoorbeeld Familie). Die staat
-          dan bij iedereen in plaats van de kamercode: bovenin, bij je andere kamers, bij Verder spelen en in de seintjes. De link
-          blijft hetzelfde.
+          Elk spel heet <strong>Spel van</strong> en dan de naam van de host. Een eigen naam kiezen kan bij{' '}
+          <strong>Naam van het spel</strong> (hooguit 8 tekens, bijvoorbeeld Familie). Die naam zie je overal: bovenin, bij je
+          andere kamers, bij Verder spelen, bij Nu bezig en in de seintjes. De link blijft hetzelfde; de code staat alleen nog
+          klein in de wachtkamer, voor wie op het startscherm met een code meedoet.
         </li>
         <li>Te weinig mensen? De host kan bots toevoegen, van makkelijk tot sterk.</li>
         <li>
@@ -534,7 +540,7 @@ function Leave() {
           beginscherm.
         </li>
         <li>
-          Zit je in meer kamers? Dan staan de andere naast <strong>Kamer …</strong> bovenin (op de telefoon in het Menu). Een
+          Zit je in meer kamers? Dan staan de andere naast de naam van dit spel bovenin (op de telefoon in het Menu). Een
           gele stip: daar ben jij aan zet. Tik erop om te wisselen. In een spel samen online neemt de bot na 30 seconden je
           beurt over, net als wanneer je naar het startscherm gaat; tik op de knop van die kamer om terug te gaan.
         </li>

@@ -1850,7 +1850,13 @@ details.group summary h3 {
   background: rgb(255 255 255 / 0.1);
 }
 
+/* Hoe dit spel heet ("Familie" of "Spel van Hans"); een lange naam loopt weg in plaats van de balk te breken. */
 .room-pill {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 16em;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 13px;
   color: var(--on-wood-muted);
   border: 1px solid rgb(251 246 233 / 0.3);
@@ -1860,21 +1866,22 @@ details.group summary h3 {
 }
 
 .room-pill strong {
-  letter-spacing: 0.1em;
   color: var(--on-wood);
-}
-
-/* Een eigen naam van het spel: gewone letterafstand, de code klein erachter. */
-.room-pill strong.room-name {
-  letter-spacing: normal;
 }
 
 .room-name {
   font-weight: 700;
 }
 
+/* Alleen als twee spellen hetzelfde heten: de code klein achter de naam. */
+.room-code-hint {
+  font-size: 0.85em;
+  font-weight: 400;
+  opacity: 0.75;
+}
 
-/* Je andere kamers naast "Kamer ABCDE" (kopbalk en wachtkamer). In de kopbalk vult de rij de ruimte
+
+/* Je andere kamers naast de naam van dit spel (kopbalk en wachtkamer). In de kopbalk vult de rij de ruimte
    tussen de kamer en de knoppen; past het niet, dan schuif je opzij in plaats van dat de balk breekt. */
 .room-tabs {
   display: flex;
@@ -1918,8 +1925,12 @@ details.group summary h3 {
   outline-color: var(--turn);
 }
 
-.room-tab .code {
-  letter-spacing: 0.1em;
+/* "Spel van Hans Guido" kan lang zijn: niet de hele kopbalk opeisen. */
+.room-tab .room-name {
+  max-width: 14em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .room-tab.your-turn {
@@ -5210,30 +5221,31 @@ button.claim-toggle:hover:not(:disabled) {
   gap: 10px 16px;
 }
 
-.lobby-code {
+/* De naam van het spel voorop; de code (voor wie op het startscherm met een code meedoet) klein eronder. */
+.lobby-title {
   display: flex;
-  align-items: baseline;
-  gap: 10px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
   margin-right: auto;
 }
 
-.lobby-code span {
-  font: 400 15px var(--sans);
+.lobby-title h1 {
+  margin: 0;
+  font: 400 clamp(26px, 5vw, 34px)/1.1 var(--serif);
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+}
+
+.lobby-code-note {
+  margin: 0;
+  font-size: 13px;
   color: var(--text-muted);
 }
 
-.lobby-code strong {
-  font: 400 36px/1 var(--serif);
-  letter-spacing: 0.08em;
-}
-
-.lobby-code strong:not(.code) {
-  letter-spacing: 0.01em;
-}
-
-.lobby-code span .code {
-  font: inherit;
-  letter-spacing: 0.12em;
+.lobby-code-note .code {
+  font-size: inherit;
+  letter-spacing: 0.1em;
 }
 
 /* Naam van het spel (host, wachtkamer): een kort tekstveld rechts, de uitleg eronder. */

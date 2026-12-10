@@ -1,4 +1,4 @@
-import { cleanName, cleanPin, cleanRoomCode, MAX_NAME_LENGTH, ROOM_CODE_LENGTH, type LiveGame, type MyGame } from '@catan-online/protocol';
+import { cleanName, cleanPin, cleanRoomCode, gameName, MAX_NAME_LENGTH, roomLabel, ROOM_CODE_LENGTH, type LiveGame, type MyGame } from '@catan-online/protocol';
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { PLAYER_COLORS } from '../game/labels';
 import { TRAINING_NOTE } from '../game/settings';
@@ -10,6 +10,7 @@ import { loadName, loadPin, loadSessions, rememberSessions, saveName, savePin, t
 import { GuideButton } from './Guide';
 import { DEFAULT_RULES, HouseRules, type HouseRulesValue } from './HouseRules';
 import { findMyGames, myGamesMessage, PIN_HINT, PinInput } from './Pin';
+import { GameLabel, sameNames } from './RoomName';
 import { StartBackdrop } from './StartBackdrop';
 
 interface Props {
@@ -106,6 +107,13 @@ function Resume({
   sectionRef,
 }: Props & { found: Found | null; sectionRef: Ref<HTMLElement> }) {
   if (savedSessions.length === 0 && !savedHotseat) return null;
+  // Twee spellen met dezelfde naam (bijv. twee keer "Spel van Hans"): dan de code erbij.
+  const twice = sameNames(
+    savedSessions.map((s) => {
+      const game = found?.games.find((g) => g.code === s.code);
+      return gameName(s.code, game?.title ?? s.title, game?.host ?? s.host);
+    }),
+  );
   return (
     <section className="panel resume" aria-label="Verder spelen" ref={sectionRef}>
       <h2>Verder spelen</h2>
@@ -118,6 +126,8 @@ function Resume({
         {savedSessions.map((s, i) => {
           const game = found?.games.find((g) => g.code === s.code);
           const title = game?.title ?? s.title;
+          const host = game?.host ?? s.host;
+          const name = gameName(s.code, title, host);
           return (
             <button
               key={s.code}
@@ -126,10 +136,10 @@ function Resume({
               onClick={() => onOnline({ kind: 'resume', code: s.code, token: s.token })}
             >
               <span>
-                {title ? (
+                {title || host ? (
                   <>
                     {savedSessions.length === 1 ? 'Terug naar ' : ''}
-                    <span className="room-name">{title}</span>
+                    <GameLabel name={name} code={s.code} withCode={twice.has(name)} />
                   </>
                 ) : (
                   <>
@@ -172,6 +182,7 @@ export function LiveGames({
   onOnline: (intent: Intent) => void;
 }) {
   if (games.length === 0) return null;
+  const twice = sameNames(games.map((g) => gameName(g.code, g.title, g.host)));
   return (
     <section className="panel live-games" aria-labelledby="live-title">
       <h2 id="live-title">Nu bezig</h2>
@@ -179,11 +190,14 @@ export function LiveGames({
       <ul className="live-list">
         {games.map((game) => {
           const mine = sessions.find((s) => s.code === game.code);
-          const label = game.title ?? `kamer ${game.code}`;
+          const name = gameName(game.code, game.title, game.host);
+          const label = `${roomLabel(game.code, game.title, game.host)}${twice.has(name) ? ` (${game.code})` : ''}`;
           return (
             <li key={game.code} className="live-game">
               <div className="live-head">
-                <span className="room-name">{game.title ?? <>Kamer <span className="code">{game.code}</span></>}</span>
+                <span>
+                  <GameLabel name={name} code={game.code} withCode={twice.has(name)} />
+                </span>
                 <span className="live-info">{liveSummary(game)}</span>
               </div>
               <ul className="live-players" aria-label={`Spelers in ${label}`}>

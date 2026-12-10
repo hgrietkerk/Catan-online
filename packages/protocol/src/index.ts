@@ -120,6 +120,8 @@ export interface MyGame {
   at: number;
   /** Eigen naam van het spel (als de host er een koos). */
   title?: string;
+  /** Naam van de host: zonder eigen naam heet het spel "Spel van <host>". */
+  host?: string;
 }
 
 /**
@@ -143,6 +145,8 @@ export interface LiveGame {
   code: string;
   /** Eigen naam van het spel (als de host er een koos). */
   title?: string;
+  /** Naam van de host: zonder eigen naam heet het spel "Spel van <host>". */
+  host?: string;
   /** In beurtvolgorde (index = speler-id), met de punten die iedereen kan zien. */
   players: { name: string; bot: boolean; points: number }[];
   /** Wie er nu aan zet is (speler-id). */
@@ -524,8 +528,8 @@ export function turnNudgeTitle(name: string): string {
 }
 
 /** Beschrijving bij een seintje. */
-export function turnNudgeDescription(code: string): string {
-  return `Kamer ${code}: het spel wacht op jou. Tik op de link om verder te spelen.`;
+export function turnNudgeDescription(preview: Pick<RoomPreview, 'code' | 'host' | 'settings'>): string {
+  return `${gameName(preview.code, preview.settings.name, preview.host)}: het spel wacht op jou. Tik op de link om verder te spelen.`;
 }
 
 /** De instellingen in één regel, voor het voorbeeld van de link in WhatsApp en andere apps. */
@@ -713,9 +717,17 @@ function graphemes(text: string): string[] {
   return Array.from(text);
 }
 
-/** Hoe een spel heet: de eigen naam, of anders "kamer ABCDE". */
-export function roomLabel(code: string, name?: string | null): string {
-  return name ? name : `kamer ${code}`;
+/**
+ * Hoe een spel heet, als kop of knop: de eigen naam ("Familie"), anders "Spel van Hans" (de host).
+ * Alleen als de host onbekend is (oude opslag): "Kamer ABCDE". De code zelf blijft op de achtergrond.
+ */
+export function gameName(code: string, name?: string | null, host?: string | null): string {
+  return name ? name : host ? `Spel van ${host}` : `Kamer ${code}`;
+}
+
+/** Hoe een spel heet midden in een zin: "Familie", "het spel van Hans" of (host onbekend) "kamer ABCDE". */
+export function roomLabel(code: string, name?: string | null, host?: string | null): string {
+  return name ? name : host ? `het spel van ${host}` : `kamer ${code}`;
 }
 
 export function cleanRoomCode(value: unknown): string | null {

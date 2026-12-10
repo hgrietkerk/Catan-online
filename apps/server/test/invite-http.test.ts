@@ -124,7 +124,7 @@ describe('uitnodiging via http', () => {
     const res = await get(`/?kamer=${code}&beurt=${seat}`, { host: 'eiland.example.com', 'x-forwarded-proto': 'https' });
     expect(res.body).toContain('<meta property="og:title" content="Hermen, je bent aan zet in Eiland" />');
     expect(res.body).toContain(
-      `<meta property="og:description" content="Kamer ${code}: het spel wacht op jou. Tik op de link om verder te spelen." />`,
+      '<meta property="og:description" content="Spel van Hermen: het spel wacht op jou. Tik op de link om verder te spelen." />',
     );
     expect(res.body).toContain(`<meta property="og:url" content="https://eiland.example.com/?kamer=${code}&amp;beurt=${seat}" />`);
 
@@ -192,7 +192,7 @@ describe('al je spellen ophalen via http', () => {
     expect(ok.status).toBe(200);
     expect(ok.headers['cache-control']).toBe('no-store');
     expect(JSON.parse(ok.body)).toEqual({
-      games: [{ code: welcome.code, token: welcome.token, status: 'lobby', name: 'Wieteke', others: [], yourTurn: false, turn: null, at: expect.any(Number) }],
+      games: [{ code: welcome.code, token: welcome.token, status: 'lobby', name: 'Wieteke', others: [], yourTurn: false, turn: null, at: expect.any(Number), host: 'Wieteke' }],
     });
 
     const wrong = await post('/api/mijn-spellen', JSON.stringify({ name: 'Wieteke', pin: '2468' }));

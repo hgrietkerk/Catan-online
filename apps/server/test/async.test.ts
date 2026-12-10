@@ -175,7 +175,7 @@ describe('seintjes (pushmeldingen)', () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]!.to).toBe(room().members.find((m) => m.id === second)!.name);
     expect(sent[0]!.payload).toEqual({
-      title: `Eiland · kamer ${code}`,
+      title: 'Eiland · Spel van Anna',
       body: 'Jij mag je dorp en weg plaatsen. Je hebt nog 24 uur.',
       url: `/?kamer=${code}`,
       tag: `eiland-${code}`,
@@ -275,7 +275,7 @@ describe('seintjes (pushmeldingen)', () => {
     expect(sent[0]!.to).toBe(name(me));
     // Nog wachten op de ander: jouw klok staat stil, dus geen "je hebt nog …".
     expect(sent[0]!.payload).toEqual({
-      title: `Eiland · kamer ${code}`,
+      title: 'Eiland · Spel van Anna',
       body: `Je ruilvoorstel: ${name(first)} zegt nee. Nog 1 antwoord open.`,
       url: `/?kamer=${code}`,
       tag: `eiland-${code}`,
@@ -471,7 +471,7 @@ describe('seintjes (pushmeldingen)', () => {
     expect(sent).toEqual([
       {
         to: 'Anna',
-        payload: { title: `Eiland · kamer ${code}`, body: 'Iedereen is er (Bram, Cem): start het spel.', url: `/?kamer=${code}`, tag: `eiland-${code}` },
+        payload: { title: 'Eiland · Spel van Anna', body: 'Iedereen is er (Bram, Cem): start het spel.', url: `/?kamer=${code}`, tag: `eiland-${code}` },
       },
     ]);
   });
@@ -501,7 +501,7 @@ describe('naam van het spel', () => {
     expect(conns[1]!.last('error')!.code).toBe('NOT_HOST');
     send(conns[0]!, { type: 'settings', settings: { name: '  Familie Jansen ' } });
     expect(conns[1]!.last('room')!.room.settings.name).toBe('Familie');
-    expect(manager.gamesForSeats([{ code, token: conns[1]!.last('welcome')!.token! }])[0]!.title).toBe('Familie');
+    expect(manager.gamesForSeats([{ code, token: conns[1]!.last('welcome')!.token! }])[0]).toMatchObject({ title: 'Familie', host: 'Anna' });
 
     for (const c of conns) send(c, { type: 'push', subscription: sub(nameOf(c)) });
     send(conns[0]!, { type: 'start' });

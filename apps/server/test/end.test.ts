@@ -52,11 +52,11 @@ describe('spel helemaal stoppen', () => {
     send(hans, { type: 'end' });
     expect(manager.rooms.has(code)).toBe(false);
     expect(await store.load()).toEqual([]);
-    expect(anna.last('error')).toMatchObject({ code: 'ROOM_CLOSED', message: `Hans heeft het spel in kamer ${code} gestopt.` });
+    expect(anna.last('error')).toMatchObject({ code: 'ROOM_CLOSED', message: 'Hans heeft het spel gestopt.' });
     expect(kijker.last('error')!.code).toBe('ROOM_CLOSED');
     expect(hans.last('error')).toBeUndefined();
     expect(sent).toEqual([
-      { to: 'https://push.example.com/bram', payload: { title: `Eiland · kamer ${code}`, body: `Hans heeft het spel in kamer ${code} gestopt.`, url: '/', tag: `eiland-${code}` } },
+      { to: 'https://push.example.com/bram', payload: { title: 'Eiland · Spel van Hans', body: 'Hans heeft het spel gestopt.', url: '/', tag: `eiland-${code}` } },
     ]);
     // Daarna kan niemand de kamer meer in.
     send(anna, { type: 'action', seq: 1, action: { type: 'endTurn' } });

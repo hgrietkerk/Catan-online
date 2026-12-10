@@ -48,11 +48,15 @@ function save(game: HotseatGame | null) {
   }
 }
 
-/** Kies een seed met een veilige bron, zodat bord en dobbelstenen niet te voorspellen zijn. */
+/**
+ * Kies een seed met een veilige bron: 32 willekeurige bytes (64 hextekens) zijn
+ * direct de geheime sleutel van de dobbelsteengenerator, zodat bord, worpen en
+ * kaarten niet te voorspellen zijn.
+ */
 export function randomSeed(): string {
-  const bytes = new Uint32Array(2);
+  const bytes = new Uint8Array(32);
   crypto.getRandomValues(bytes);
-  return Array.from(bytes, (b) => b.toString(36)).join('');
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 export interface HouseRules {

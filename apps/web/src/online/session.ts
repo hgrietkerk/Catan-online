@@ -14,7 +14,15 @@ export interface StoredSession {
   at?: number;
   /** Eigen naam van het spel, als de host er een koos (zodat "Verder spelen" die kan tonen). */
   title?: string;
+  /** Naam van de host: zonder eigen naam heet het spel "Spel van <host>". */
+  host?: string;
 }
+
+/** Naam en host van een spel, zoals "Verder spelen" ze toont. */
+type GameInfo = Pick<StoredSession, 'title' | 'host'>;
+
+/** Alleen de velden die er zijn (geen lege `title: undefined` in de opslag). */
+const infoOf = ({ title, host }: GameInfo): GameInfo => ({ ...(title ? { title } : {}), ...(host ? { host } : {}) });
 
 function read<T>(key: string): T | null {
   try {
@@ -54,19 +62,21 @@ export const sessionFor = (code: string): StoredSession | null => loadSessions()
 
 export function saveSession(s: StoredSession) {
   const all = loadSessions();
-  const title = s.title ?? all.find((x) => x.code === s.code && x.token === s.token)?.title;
+  const known = all.find((x) => x.code === s.code && x.token === s.token);
+  const info = infoOf({ title: s.title ?? known?.title, host: s.host ?? known?.host });
   const others = all.filter((x) => x.code !== s.code);
-  write(SESSIONS_KEY, [{ code: s.code, token: s.token, at: Date.now(), ...(title ? { title } : {}) }, ...others].slice(0, MAX_SESSIONS));
+  write(SESSIONS_KEY, [{ code: s.code, token: s.token, at: Date.now(), ...info }, ...others].slice(0, MAX_SESSIONS));
   write(SESSION_KEY, null);
 }
 
-/** De naam van een spel bijwerken (of weghalen), zonder de volgorde te veranderen. */
-export function setSessionTitle(code: string, title: string | undefined) {
+/** Naam en host van een spel bijwerken (een lege naam haalt hem weg), zonder de volgorde te veranderen. */
+export function setSessionInfo(code: string, info: GameInfo) {
   const all = loadSessions();
   const s = all.find((x) => x.code === code);
-  if (!s || s.title === title) return;
-  if (title) s.title = title;
-  else delete s.title;
+  if (!s || (s.title === info.title && s.host === info.host)) return;
+  delete s.title;
+  delete s.host;
+  Object.assign(s, infoOf(info));
   write(SESSIONS_KEY, all);
 }
 
@@ -74,11 +84,11 @@ export function setSessionTitle(code: string, title: string | undefined) {
  * Spellen die je met naam en pincode hebt opgehaald (zie `MY_GAMES_PATH`) bij je bewaarde kamers
  * zetten, bovenaan en in de volgorde van de server (laatst actief eerst). Andere kamers blijven staan.
  */
-export function rememberSessions(found: { code: string; token: string; title?: string }[]) {
+export function rememberSessions(found: { code: string; token: string; title?: string; host?: string }[]) {
   const others = loadSessions().filter((s) => !found.some((f) => f.code === s.code));
   // Altijd later dan wat er al stond, ook binnen dezelfde milliseconde.
   const top = Math.max(Date.now(), ...others.map((s) => (s.at ?? 0) + found.length));
-  const fresh = found.map(({ code, token, title }, i) => ({ code, token, at: top - i, ...(title ? { title } : {}) }));
+  const fresh = found.map(({ code, token, title, host }, i) => ({ code, token, at: top - i, ...infoOf({ title, host }) }));
   write(SESSIONS_KEY, [...fresh, ...others].slice(0, MAX_SESSIONS));
   write(SESSION_KEY, null);
 }
