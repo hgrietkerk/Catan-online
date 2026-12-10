@@ -8,6 +8,7 @@ import {
   eventsFor,
   legalActions,
   reviewGame,
+  tradeHelperAnswer,
   viewFor,
   type Action,
   type GameEvent,
@@ -25,6 +26,7 @@ import {
   isAsyncGame,
   type Banner,
   type BannerHours,
+  type BotMode,
   MAX_NAME_LENGTH,
   MAX_PLAYERS,
   MIN_PLAYERS,
@@ -80,6 +82,8 @@ interface Member {
   away: boolean;
   /** `away` omdat de speler daar zelf voor koos (de bot aangezet). */
   selfBot?: boolean;
+  /** De bot beantwoordt ruilvoorstellen voor deze speler (alleen hij/zij ziet dat). */
+  tradeBot?: boolean;
   timeouts: number;
   /** Na afloop: wil nog een potje. */
   rematch?: boolean;
@@ -130,6 +134,8 @@ export class Room {
   /** Sinds wanneer het spel stilstaat omdat niemand online is (samen online). */
   pausedAt = 0;
   autopilotKey = '';
+  /** Het open ruilvoorstel en sinds wanneer (voor de bot die alleen ruilvoorstellen beantwoordt). */
+  offerSince: { id: number; at: number } | null = null;
 
   // Pratende bots
   /** Welke bot straks antwoordt (na wat bedenktijd), op wie. */
@@ -188,6 +194,9 @@ export interface RoomManagerOptions {
   botDelayMs?: number;
   /** Hoe lang een bot op (menselijke) reacties op zijn ruilvoorstel wacht (ms). */
   offerPatienceMs?: number;
+  /** Bot voor mij bij ruilen: na zoveel ms ja (levert een dorp of stad op) of nee. */
+  tradeBotYesMs?: number;
+  tradeBotNoMs?: number;
   /** STUN/TURN-servers voor spraak en video (gaan mee in `welcome`). */
   iceServers?: IceServerConfig[];
   /** Kamers die je "op je gemak" speelt, blijven zo lang bewaard zonder dat iemand iets doet (ms). */
@@ -320,6 +329,8 @@ export class RoomManager {
       autopilotGraceMs: 30_000,
       botDelayMs: 1000,
       offerPatienceMs: 15_000,
+      tradeBotYesMs: 6_000,
+      tradeBotNoMs: 60_000,
       iceServers: [],
       idleAsyncMs: 21 * 24 * 60 * 60_000,
       notify: null,
@@ -405,22 +416,10 @@ export class RoomManager {
         this.persist(session.room);
         return;
       }
-      case 'away': {
-        // Even niet meedoen: de bot speelt meteen voor je, ook op je gemak en zonder tijdslimiet.
-        const member = session?.member;
-        if (!session || !member) return this.error(conn, 'SPECTATOR', 'Alleen spelers kunnen een bot voor zich laten spelen.');
-        const { room } = session;
-        if (room.status !== 'playing' || !room.game || room.game.phase === 'gameOver') {
-          return this.error(conn, 'GAME_NOT_STARTED', 'De bot kan alleen tijdens het spel voor je spelen.');
-        }
-        if (member.away && member.selfBot) return;
-        member.away = true;
-        member.selfBot = true;
-        this.refreshAutopilot(room, this.opts.now());
-        this.broadcastRoom(room);
-        this.persist(room);
-        return;
-      }
+      case 'away':
+        return this.botMode(conn, 'all');
+      case 'botMode':
+        return this.botMode(conn, msg.mode);
       case 'react':
         return this.react(conn, msg.emoji);
       case 'poke':
@@ -500,6 +499,7 @@ export class RoomManager {
       }
 
       this.refreshAutopilot(room, now);
+      if (this.tradeBotStep(room, now)) continue;
       if (now - room.lastChange >= this.botDelay(room) && this.botStep(room, now)) continue;
       if (room.deadline !== null && now >= room.deadline) this.timeout(room);
     }
@@ -869,6 +869,37 @@ export class RoomManager {
   // Spel
   // -------------------------------------------------------------------------
 
+  /**
+   * Bot voor mij. `all`: even niet meedoen, de bot speelt meteen alles voor je (ook op je gemak en zonder
+   * tijdslimiet). `trade`: je speelt zelf, de bot beantwoordt alleen ruilvoorstellen (zie `tradeBotStep`).
+   * `off`: alles zelf. Na `all` en weer zelf spelen geldt de ruilhulp weer zoals hij stond.
+   */
+  private botMode(conn: Connection, mode: BotMode) {
+    const session = this.sessions.get(conn);
+    const member = session?.member;
+    if (!session || !member) return this.error(conn, 'SPECTATOR', 'Alleen spelers kunnen een bot voor zich laten spelen.');
+    const { room } = session;
+    if (room.status !== 'playing' || !room.game || room.game.phase === 'gameOver') {
+      return this.error(conn, 'GAME_NOT_STARTED', 'De bot kan alleen tijdens het spel voor je spelen.');
+    }
+    if (mode === 'all') {
+      if (member.away && member.selfBot) return;
+      member.away = true;
+      member.selfBot = true;
+      this.refreshAutopilot(room, this.opts.now());
+    } else {
+      member.tradeBot = mode === 'trade';
+      // Zelf weer spelen (ook als de bot het overnam omdat de tijd verliep).
+      if (member.away) {
+        member.away = false;
+        member.selfBot = false;
+        member.timeouts = 0;
+      }
+    }
+    this.broadcastRoom(room);
+    this.persist(room);
+  }
+
   private humanAction(conn: Connection, seq: number, action: Action) {
     const session = this.sessions.get(conn);
     if (!session) return this.error(conn, 'NOT_IN_ROOM', 'Je zit niet in een kamer.');
@@ -971,6 +1002,29 @@ export class RoomManager {
       if (!action && game.tradeOffer?.from === p && now - room.lastChange > this.opts.offerPatienceMs) {
         if (this.apply(room, member, { type: 'cancelTrade' }, 'bot')) return true;
       }
+    }
+    return false;
+  }
+
+  /**
+   * Bot voor mij, alleen bij ruilen: op een ruilvoorstel zegt de bot voor wie dat aanzette na een paar
+   * tellen ja als het een dorp of stad oplevert, en anders pas na een minuut nee (meteen nee verraadt dat
+   * er een bot antwoordt). Wie eerder zelf antwoordt, gaat voor; speelt de bot al alles, dan doet die het.
+   */
+  private tradeBotStep(room: Room, now: number): boolean {
+    const game = room.game!;
+    const offer = game.phase === 'main' ? game.tradeOffer : null;
+    if (!offer) {
+      room.offerSince = null;
+      return false;
+    }
+    if (room.offerSince?.id !== offer.id) room.offerSince = { id: offer.id, at: now };
+    const waited = now - room.offerSince.at;
+    for (const m of room.members) {
+      if (!m.tradeBot || m.bot || this.isAutopilot(room, m, now)) continue;
+      const yes = tradeHelperAnswer(game, m.id);
+      if (yes === null || waited < (yes ? this.opts.tradeBotYesMs : this.opts.tradeBotNoMs)) continue;
+      if (this.apply(room, m, { type: 'respondTrade', offerId: offer.id, accept: yes }, 'bot')) return true;
     }
     return false;
   }
@@ -1354,8 +1408,9 @@ export class RoomManager {
           messages.set(m, { key: `${turnKey}|afleggen`, body: `Er is een 7 gegooid: leg ${n} kaarten af.${left}` });
         } else if (p !== game.currentPlayer && offer) {
           // Een bot trekt zijn voorstel na een paar seconden in: daar is een seintje te laat voor.
+          // En wie de bot laat antwoorden op ruilvoorstellen, hoeft er niet voor te komen kijken.
           const from = room.member(offer.from);
-          if (!from || this.isAutopilot(room, from, now)) continue;
+          if (!from || this.isAutopilot(room, from, now) || m.tradeBot) continue;
           messages.set(m, {
             key: `${turnKey}|ruil|${offer.id}`,
             body: `${names[offer.from] ?? 'Iemand'} doet je een ruilvoorstel.${left}`,
@@ -1415,6 +1470,7 @@ export class RoomManager {
       m.rematch = false;
       m.away = false;
       m.selfBot = false;
+      m.tradeBot = false;
       m.timeouts = 0;
     }
     this.broadcastRoom(room);
@@ -1547,6 +1603,7 @@ export class RoomManager {
       you,
       settings: room.settings,
       banners: room.banners.filter((b) => b.until > now),
+      ...(you !== null && room.member(you)?.tradeBot ? { tradeBot: true } : {}),
     };
   }
 
@@ -1610,13 +1667,14 @@ export class RoomManager {
       status: room.status,
       hostToken: room.hostToken,
       settings: room.settings,
-      members: room.members.map(({ token, name, id, bot, away, selfBot, push, notified, replied, pin, pinFails, pinLastFail }) => ({
+      members: room.members.map(({ token, name, id, bot, away, selfBot, tradeBot, push, notified, replied, pin, pinFails, pinLastFail }) => ({
         token,
         name,
         id,
         bot,
         away,
         ...(away && selfBot ? { selfBot } : {}),
+        ...(tradeBot ? { tradeBot } : {}),
         ...(push ? { push } : {}),
         ...(notified ? { notified } : {}),
         ...(replied ? { replied } : {}),

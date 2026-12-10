@@ -12,6 +12,8 @@ describe('parseClientMessage', () => {
     expect(parse({ type: 'addBot' })).toEqual({ type: 'addBot' });
     expect(parse({ type: 'back' })).toEqual({ type: 'back' });
     expect(parse({ type: 'away' })).toEqual({ type: 'away' });
+    for (const mode of ['off', 'trade', 'all'] as const) expect(parse({ type: 'botMode', mode })).toEqual({ type: 'botMode', mode });
+    expect(parse({ type: 'botMode', mode: 'half' })).toBeNull();
     expect(parse({ type: 'settings', settings: { turnSeconds: 90 } })).toEqual({ type: 'settings', settings: { turnSeconds: 90 } });
     expect(parse({ type: 'settings', settings: { botLevel: 'hard' } })).toEqual({ type: 'settings', settings: { botLevel: 'hard' } });
     expect(parse({ type: 'settings', settings: { turnSeconds: null, victoryPoints: 12, discardLimit: 9 } })).toEqual({

@@ -94,11 +94,13 @@ describe('uitleg', () => {
     expect(online).toContain('Ben je 30 seconden de verbinding kwijt');
     expect(online).toContain('Wacht je op anderen, dan staat jouw klok stil');
     expect(online).toContain('Laat je twee beurten achter elkaar de tijd verlopen');
-    // Leven op zee: wat er gebeurt en hoe je het uitzet.
+    // Leven op zee: wat er gebeurt (altijd aan, behalve met minder beweging); geen Sfeer of Zeeleven in het menu.
     expect(online).toContain('Ook op zee gebeurt af en toe iets: een vliegtuigje met een spandoek');
     expect(online).toContain('springende dolfijnen en flessenpost');
-    expect(online).toContain('zet het dan uit onder Menu → Zeeleven');
-    expect(online).toContain('Zelf iets op het spandoek? Kies Menu → ✈️ Spandoek');
+    expect(online).toContain('met minder beweging blijft het weg');
+    expect(online).not.toContain('Menu → Zeeleven');
+    expect(online).not.toContain('Menu → Sfeer');
+    expect(online).toContain('Zelf iets op het spandoek? Tik op ✈️ in de kopbalk');
     expect(online).toContain('1, 2, 4 of 8 uur');
     expect(online).toContain('Het bericht staat ook in de chat.');
     const leave = text(renderToStaticMarkup(<GuideDialog topic="leave" onClose={noop} />));
@@ -107,6 +109,9 @@ describe('uitleg', () => {
     expect(leave).toContain('21 dagen bij een spel op je gemak');
     expect(leave).toContain('24 uur in de wachtkamer');
     expect(leave).toContain('houdt zijn plek, ook met het scherm dicht');
+    expect(leave).toContain('Bot voor mij op Alles');
+    expect(leave).toContain('Kies Ruilen: je speelt zelf, en de bot beantwoordt de ruilvoorstellen van de anderen.');
+    expect(leave).toContain('Anders zegt hij na een minuut nee');
   });
 
   it('zegt alleen iets over "dit spel" als er een online spel is', () => {

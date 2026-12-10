@@ -11,3 +11,4 @@ export * from './bots/random.js';
 export * from './bots/simple.js';
 export * from './bots/advice.js';
 export * from './bots/review.js';
+export * from './bots/tradeHelper.js';

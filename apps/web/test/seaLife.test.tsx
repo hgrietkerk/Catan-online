@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SceneView, SeaLife, SeaLifeToggle, type Shown } from '../src/components/SeaLife';
+import { describe, expect, it } from 'vitest';
+import { SceneView, SeaLife, type Shown } from '../src/components/SeaLife';
 import {
   BANNERS,
   bannerText,
@@ -9,12 +9,10 @@ import {
   findSpot,
   flightPath,
   forcedScene,
-  loadSeaLife,
   measureCells,
   nextGap,
   openGrid,
   RAFT_CALLS,
-  saveSeaLife,
   SCENE_KINDS,
   SCENES,
   sizeFor,
@@ -203,41 +201,3 @@ describe('leven op zee: tekeningen', () => {
   });
 });
 
-describe('leven op zee: aan of uit', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  it('in het menu: Zeeleven aan of uit', () => {
-    const html = renderToStaticMarkup(<SeaLifeToggle />);
-    expect(html).toContain('aria-label="Leven op zee"');
-    expect(html).toContain('Zeeleven');
-    expect(html).toMatch(/aria-pressed="true"[^>]*>Aan</);
-    expect(html).toMatch(/aria-pressed="false"[^>]*>Uit</);
-  });
-
-  it('standaard aan; uit wordt per apparaat onthouden', () => {
-    const store = new Map<string, string>();
-    vi.stubGlobal('localStorage', {
-      getItem: (k: string) => store.get(k) ?? null,
-      setItem: (k: string, v: string) => void store.set(k, v),
-      removeItem: (k: string) => void store.delete(k),
-    });
-    expect(loadSeaLife()).toBe(true);
-    saveSeaLife(false);
-    expect(store.get('eiland.seaLife')).toBe('off');
-    expect(loadSeaLife()).toBe(false);
-    saveSeaLife(true);
-    expect(store.has('eiland.seaLife')).toBe(false);
-    expect(loadSeaLife()).toBe(true);
-  });
-
-  it('zonder opslag (privévenster): gewoon aan', () => {
-    vi.stubGlobal('localStorage', {
-      getItem: () => {
-        throw new Error('geblokkeerd');
-      },
-    });
-    expect(loadSeaLife()).toBe(true);
-  });
-});

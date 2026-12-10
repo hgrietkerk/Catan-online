@@ -2,6 +2,7 @@ import type { Action, Advice, GameEvent, PlayerView } from '@catan-online/engine
 import {
   WS_PATH,
   type BannerHours,
+  type BotMode,
   type ChatMessage,
   type ClientMessage,
   type IceServerConfig,
@@ -229,7 +230,12 @@ export class OnlineClient {
 
   /** Even niet meedoen: de bot speelt meteen voor je, tot je zelf weer speelt. */
   away() {
-    this.send({ type: 'away' });
+    this.botMode('all');
+  }
+
+  /** "Bot voor mij": uit, alleen bij ruilvoorstellen, of alles. */
+  botMode(mode: BotMode) {
+    this.send({ type: 'botMode', mode });
   }
 
   /** Het spel voor iedereen stoppen (alleen de host); de kamer verdwijnt. */

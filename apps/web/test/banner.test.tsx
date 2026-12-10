@@ -121,8 +121,7 @@ describe('chat', () => {
     expect(html).toContain('Wie ruilt er erts?</span>');
   });
 
-  it('de knop ✈️ alleen als je een spandoek kunt laten vliegen', () => {
-    expect(renderToStaticMarkup(<Chat messages={[]} onSend={() => {}} onBanner={() => {}} />)).toContain('aria-label="Spandoek laten vliegen"');
+  it('in de chat geen knop ✈️ (die staat in de kopbalk)', () => {
     expect(renderToStaticMarkup(<Chat messages={[]} onSend={() => {}} />)).not.toContain('Spandoek');
   });
 });

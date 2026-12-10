@@ -418,6 +418,27 @@ describe('seintjes (pushmeldingen)', () => {
     expect(sent.filter((x) => x.to === name(second)).map((x) => x.payload.body)).toEqual([expect.stringMatching(/^Jij mag je dorp en weg plaatsen\./)]);
   });
 
+  it('wie de bot ruilvoorstellen laat beantwoorden, krijgt daarover geen seintje', () => {
+    const { manager, conns, send, room, connFor, nameOf, sent } = setup({ humans: 3 });
+    for (const c of conns) send(c, { type: 'push', subscription: sub(nameOf(c)) });
+    send(conns[0]!, { type: 'start' });
+    const g = room().game!;
+    const me = g.currentPlayer;
+    const [helped, other] = [1, 2].map((i) => (me + i) % 3) as [number, number];
+    g.phase = 'main';
+    g.turn = 3;
+    g.setupIndex = g.setupOrder.length;
+    g.hasRolled = true;
+    g.players[me]!.hand.wood += 1;
+    g.bank.wood -= 1;
+    send(connFor(helped), { type: 'botMode', mode: 'trade' });
+    manager.disconnect(connFor(helped));
+    manager.disconnect(connFor(other));
+    sent.length = 0;
+    send(connFor(me), { type: 'action', seq: 1, action: { type: 'offerTrade', give: { wood: 1 }, receive: { brick: 1 } } });
+    expect(sent.map((m) => m.to)).toEqual([room().members.find((m) => m.id === other)!.name]);
+  });
+
   it('een ruilvoorstel van een bot geeft geen seintje (hij trekt het na een paar seconden in)', () => {
     const { manager, conns, send, room, connFor, nameOf, sent } = setup({ humans: 1 });
     send(conns[0]!, { type: 'addBot' });

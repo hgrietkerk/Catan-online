@@ -2,7 +2,7 @@
  * Leven op zee: af en toe een klein tafereel in open water (onder het bord) of in de lucht (boven het bord,
  * onder de panelen). Welk tafereel, wanneer en waar staat in `game/seaLife.ts`; hier de tekeningen (eigen
  * werk) en het afspelen. Puur versiering: klikken gaan erdoorheen, en het staat uit bij *verminderde
- * beweging* of via Menu → Zeeleven.
+ * beweging*.
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import {
@@ -19,7 +19,6 @@ import {
   RAFT_CALLS,
   SCENES,
   sizeFor,
-  useSeaLife,
   type Flight,
   type Rng,
   type SceneKind,
@@ -714,7 +713,6 @@ interface Props {
 /** De twee lagen (water en lucht) en de planning: één tafereel tegelijk, met rust ertussen. */
 export function SeaLife({ names, messages = [] }: Props) {
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
-  const { on } = useSeaLife();
   const [shown, setShown] = useState<Shown | null>(null);
   const nameRef = useRef(names);
   nameRef.current = names;
@@ -724,7 +722,7 @@ export function SeaLife({ names, messages = [] }: Props) {
   const nudgeRef = useRef<() => void>(() => {});
 
   useEffect(() => {
-    if (reduced || !on) return;
+    if (reduced) return;
     const forced = forcedScene(window.location.search);
     const rng = Math.random;
     let bag: SceneKind[] = [];
@@ -785,7 +783,7 @@ export function SeaLife({ names, messages = [] }: Props) {
       clearTimeout(timer);
       setShown(null);
     };
-  }, [reduced, on]);
+  }, [reduced]);
 
   // Een nieuw bericht (ook je eigen, net verstuurd): binnen een paar tellen in de lucht.
   const messageKey = messages.map((m) => m.id).join(' ');
@@ -801,23 +799,5 @@ export function SeaLife({ names, messages = [] }: Props) {
         {shown && layer === 'lucht' && <SceneView key={shown.id} s={shown} />}
       </div>
     </>
-  );
-}
-
-/** In het menu: het leven op zee aan of uit (bewaard op dit apparaat). */
-export function SeaLifeToggle() {
-  const { on, setOn } = useSeaLife();
-  return (
-    <div className="menu-tilt" role="group" aria-label="Leven op zee">
-      <span className="menu-tilt-label">Zeeleven</span>
-      <div className="seg">
-        <button type="button" aria-pressed={on} onClick={() => setOn(true)}>
-          Aan
-        </button>
-        <button type="button" aria-pressed={!on} onClick={() => setOn(false)}>
-          Uit
-        </button>
-      </div>
-    </div>
   );
 }
