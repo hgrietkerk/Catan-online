@@ -82,8 +82,13 @@ export interface GameTableProps {
   info?: ReactNode;
   /** Onderaan het tabblad Spelers (bijv. "Verder op je telefoon"). */
   playersExtra?: ReactNode;
-  /** De duidelijke knop onderaan het menu: "Verlaten" (online) of "Nieuw spel" (aan één scherm). */
+  /**
+   * De knop onderaan het menu: "Naar startscherm" (online) of "Nieuw spel" (aan één scherm). Tikken op het
+   * logo Eiland doet hetzelfde.
+   */
   leave: { label: string; onClick: () => void };
+  /** Alleen de host, online: het spel voor iedereen stoppen (klein, onder die knop). */
+  end?: { label: string; onClick: () => void };
   /** Extra in het menu, boven die knop (bijv. "Handen afschermen"). */
   menuExtra?: ReactNode;
   /** Naast "Kamer ABCDE" in de kopbalk, bijv. knoppen naar je andere kamers. */
@@ -409,7 +414,10 @@ export function GameTable(props: GameTableProps) {
   return (
     <div className="game" style={{ ['--actor' as string]: PLAYER_COLORS[actor] }}>
       <header className="gamebar">
-        <span className="wordmark">Eiland</span>
+        <button type="button" className="wordmark wordmark-home" title={props.leave.label} onClick={props.leave.onClick}>
+          Eiland
+          <span className="visually-hidden"> — {props.leave.label}</span>
+        </button>
         <span className="room-pill">{props.subtitle}</span>
         {props.barExtra}
         <div className="gamebar-actions">
@@ -483,6 +491,7 @@ export function GameTable(props: GameTableProps) {
               </>
             }
             leave={props.leave}
+            end={props.end}
           />
         </div>
       </header>

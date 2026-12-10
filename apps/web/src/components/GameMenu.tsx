@@ -13,17 +13,19 @@ interface Props {
   items: MenuItem[];
   /** Instellingen die je aan- of uitzet (bijv. "Handen afschermen"); het menu blijft dan open. */
   extra?: ReactNode;
-  /** De duidelijke knop onderaan: "Verlaten" (online) of "Nieuw spel" (aan één scherm). */
+  /** De knop onderaan: "Naar startscherm" (online) of "Nieuw spel" (aan één scherm). */
   leave: { label: string; onClick: () => void };
+  /** Alleen de host, online: het spel voor iedereen stoppen (klein, onder de knop; vraagt nog om bevestiging). */
+  end?: { label: string; onClick: () => void };
   /** Begint opengeklapt (voor tests). */
   defaultOpen?: boolean;
 }
 
 /**
  * De knop "Menu" in de kopbalk met een uitklapmenu: spelers, gesprek en logboek (de zijlade), en onderaan
- * verlaten. Sluit met Escape, met een tik ernaast of na een keuze.
+ * naar het startscherm. Sluit met Escape, met een tik ernaast of na een keuze.
  */
-export function GameMenu({ items, extra, leave, defaultOpen = false }: Props) {
+export function GameMenu({ items, extra, leave, end, defaultOpen = false }: Props) {
   const [open, setOpen] = useState(defaultOpen);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -94,6 +96,11 @@ export function GameMenu({ items, extra, leave, defaultOpen = false }: Props) {
           <button type="button" className="menu-leave" onClick={pick(leave.onClick)}>
             {leave.label}
           </button>
+          {end && (
+            <button type="button" className="menu-end" onClick={pick(end.onClick)}>
+              {end.label}
+            </button>
+          )}
         </div>
       )}
     </div>

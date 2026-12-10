@@ -104,8 +104,11 @@ describe('uitleg', () => {
     expect(online).toContain('1, 2, 4 of 8 uur');
     expect(online).toContain('Het bericht staat ook in de chat.');
     const leave = text(renderToStaticMarkup(<GuideDialog topic="leave" onClose={noop} />));
-    expect(leave).toContain('Even weg — plek bewaren');
-    expect(leave).toContain('Alleen de host kan dat.');
+    expect(leave).toContain('Tik tijdens het spel op Eiland linksboven of op Menu → Naar startscherm.');
+    expect(leave).toContain('Naar het startscherm — plek bewaren');
+    expect(leave).toContain('Menu → Spel stoppen voor iedereen');
+    expect(leave).not.toContain('Verlaten');
+    expect(leave).toContain('Alleen de host kan dat:');
     expect(leave).toContain('21 dagen bij een spel op je gemak');
     expect(leave).toContain('24 uur in de wachtkamer');
     expect(leave).toContain('houdt zijn plek, ook met het scherm dicht');

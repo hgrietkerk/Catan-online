@@ -1,7 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { encode } from 'uqr';
-import { LeaveDialog } from '../src/components/LeaveDialog';
 import { OtherDeviceDialog, QrCode } from '../src/components/OtherDevice';
 import { clearSeatFromUrl, clearTurnFromUrl, roomFromUrl, seatFromUrl, seatLink, turnLink } from '../src/online/session';
 
@@ -79,15 +78,6 @@ describe('verder op je telefoon', () => {
     expect(html).toContain('Hier verder spelen');
     // De sleutel zelf staat niet als tekst in beeld, alleen in de QR-code.
     expect(html).not.toContain(TOKEN);
-  });
-
-  it('staat als keuze bij "Verlaten", alleen voor spelers', () => {
-    const withDevice = renderToStaticMarkup(
-      <LeaveDialog async={false} isHost={false} hostName="Hans" others={['Hans']} onPause={noop} onEnd={noop} onOtherDevice={noop} onClose={noop} />,
-    );
-    expect(withDevice).toContain('Verder op je telefoon');
-    const without = renderToStaticMarkup(<LeaveDialog async={false} isHost={false} hostName="Hans" others={['Hans']} onPause={noop} onEnd={noop} onClose={noop} />);
-    expect(without).not.toContain('Verder op je telefoon');
   });
 });
 

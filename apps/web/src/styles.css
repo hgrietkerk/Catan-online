@@ -1835,6 +1835,21 @@ details.group summary h3 {
   text-shadow: none;
 }
 
+/* Het logo in de kopbalk is een knop: terug naar het startscherm. */
+.wordmark-home {
+  min-height: 0;
+  margin: -3px -6px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--title);
+}
+
+.wordmark-home:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.1);
+}
+
 .room-pill {
   font-size: 13px;
   color: var(--on-wood-muted);
@@ -2193,19 +2208,29 @@ details.group summary h3 {
   accent-color: var(--accent);
 }
 
+/* Naar het startscherm (of aan één scherm: nieuw spel): een gewone knop, je plek blijft bewaard. */
 .menu-leave {
   width: 100%;
   min-height: 48px;
-  border-color: var(--danger-text);
-  background: var(--danger-bg);
-  color: var(--danger-text);
   font-size: 15px;
   font-weight: 600;
 }
 
-.menu-leave:hover:not(:disabled) {
-  background: var(--danger-text);
-  color: #fff;
+/* Alleen de host: het spel stoppen. Klein en onopvallend; bevestigen gebeurt in een venster. */
+.menu-end {
+  align-self: center;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--danger-text);
+  font-size: 13.5px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.menu-end:hover:not(:disabled) {
+  background: var(--danger-bg);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -5521,7 +5546,7 @@ button.device-open {
   align-self: flex-start;
 }
 
-/* Verlaten: even weg of het spel stoppen. */
+/* Het spel stoppen (host): nog één keer bevestigen. */
 .leave-dialog {
   width: min(28rem, 100%);
 }
