@@ -47,7 +47,7 @@ export type AdminProblem = 'wrong' | 'locked' | 'off' | 'offline';
 export const ADMIN_PROBLEMS: Record<AdminProblem, string> = {
   wrong: 'Die beheersleutel klopt niet.',
   locked: 'Te veel foute pogingen. Probeer het over een minuut opnieuw.',
-  off: 'Beheer staat uit op de server. Zet ADMIN_KEY (minstens 16 tekens) bij de variabelen van de server in Railway.',
+  off: 'Beheer staat uit op de server. Zet ADMIN_KEY (minstens 8 tekens) bij de variabelen van de server in Railway.',
   offline: 'De server is niet bereikbaar. Probeer het zo opnieuw.',
 };
 

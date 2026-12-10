@@ -182,7 +182,7 @@ export interface LiveGame {
 export const ADMIN_ROOMS_PATH = '/api/beheer/kamers';
 
 /** Zo lang moet de beheersleutel minstens zijn; korter en beheer blijft uit. */
-export const ADMIN_KEY_MIN_LENGTH = 16;
+export const ADMIN_KEY_MIN_LENGTH = 8;
 
 /** Een kamer zoals de beheerder hem ziet: wat er speelt en wie er zijn, zonder tokens of pincodes. */
 export interface AdminRoom {
