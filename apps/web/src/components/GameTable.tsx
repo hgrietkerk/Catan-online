@@ -609,7 +609,7 @@ export function GameTable(props: GameTableProps) {
         </main>
 
         <FxLayer events={props.events} board={view} me={me} stage={stageRef} paused={!!cover} />
-        <SeaLife names={names} messages={props.skyMessages} />
+        <SeaLife names={names} messages={props.skyMessages} sound={soundOn} />
 
         {drawer.open && (
           <aside className="drawer" id="zijlade" aria-label="Spelers, gesprek en logboek">

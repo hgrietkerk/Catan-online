@@ -98,6 +98,7 @@ describe('uitleg', () => {
     expect(online).toContain('Laat je twee beurten achter elkaar de tijd verlopen');
     // Leven op zee: wat er gebeurt (altijd aan, behalve met minder beweging); geen Sfeer of Zeeleven in het menu.
     expect(online).toContain('Ook op zee gebeurt af en toe iets: een vliegtuigje met een spandoek');
+    expect(online).toContain('Komt het vliegtuigje over, dan hoor je zijn motor aanzwellen en weer wegsterven');
     expect(online).toContain('springende dolfijnen en flessenpost');
     expect(online).toContain('met minder beweging blijft het weg');
     expect(online).not.toContain('Menu → Zeeleven');

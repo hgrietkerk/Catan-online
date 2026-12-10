@@ -24,6 +24,7 @@ import {
   type SceneKind,
   type SkyMessage,
 } from '../game/seaLife';
+import { playPlane } from '../game/sound';
 import { useMediaQuery } from '../game/useMediaQuery';
 
 /** Wat er nu te zien is. */
@@ -708,10 +709,12 @@ interface Props {
   names: string[];
   /** Berichten van spelers op het spandoek (online): die vliegen meteen en daarna geregeld langs. */
   messages?: SkyMessage[];
+  /** Geluid aan: dan hoor je het vliegtuigje overkomen. */
+  sound?: boolean;
 }
 
 /** De twee lagen (water en lucht) en de planning: één tafereel tegelijk, met rust ertussen. */
-export function SeaLife({ names, messages = [] }: Props) {
+export function SeaLife({ names, messages = [], sound = false }: Props) {
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
   const [shown, setShown] = useState<Shown | null>(null);
   const nameRef = useRef(names);
@@ -784,6 +787,32 @@ export function SeaLife({ names, messages = [] }: Props) {
       setShown(null);
     };
   }, [reduced]);
+
+  // Het vliegtuigje komt over: zijn motor, zolang het vliegt. Geluid uit of de tab weg: meteen stil. Wordt het
+  // geluid halverwege aangezet, dan wacht het op het volgende vliegtuigje (anders klopt de plek niet).
+  const soundRef = useRef(sound);
+  soundRef.current = sound;
+  const stopPlaneRef = useRef<() => void>(() => {});
+  const plane = shown?.kind === 'vliegtuig' ? shown : null;
+  useEffect(() => {
+    if (!plane?.flight || !soundRef.current) return;
+    const stop = playPlane(plane.flight, window.innerWidth);
+    stopPlaneRef.current = stop;
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') stop();
+    };
+    document.addEventListener('visibilitychange', onHide);
+    return () => {
+      stop();
+      stopPlaneRef.current = () => {};
+      document.removeEventListener('visibilitychange', onHide);
+    };
+    // Eén keer per vlucht.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plane?.id]);
+  useEffect(() => {
+    if (!sound) stopPlaneRef.current();
+  }, [sound]);
 
   // Een nieuw bericht (ook je eigen, net verstuurd): binnen een paar tellen in de lucht.
   const messageKey = messages.map((m) => m.id).join(' ');

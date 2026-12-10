@@ -112,16 +112,17 @@ export function sfxPlan(cues: FxCue[], me: PlayerId | null, graph?: BoardGraph):
 // ---------- Afspelen ----------
 
 /** De bouwstenen die de geluiden nodig hebben (een echte of een nep-AudioContext in de tests). */
-type Ctx = Pick<
+export type SfxContext = Pick<
   BaseAudioContext,
   'currentTime' | 'sampleRate' | 'createOscillator' | 'createGain' | 'createBiquadFilter' | 'createBufferSource' | 'createBuffer'
 > &
   Partial<Pick<BaseAudioContext, 'createStereoPanner'>>;
+type Ctx = SfxContext;
 
 const noiseBuffers = new WeakMap<object, AudioBuffer>();
 
 /** Twee seconden witte ruis, één keer gemaakt per context. */
-function noiseBuffer(ctx: Ctx): AudioBuffer {
+export function noiseBuffer(ctx: Ctx): AudioBuffer {
   let buffer = noiseBuffers.get(ctx);
   if (!buffer) {
     buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 2), ctx.sampleRate);
