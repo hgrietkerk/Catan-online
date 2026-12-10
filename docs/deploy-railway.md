@@ -56,7 +56,7 @@ De tabellen (`rooms`, `room_events`, `room_actions`, `app_config`) maakt de serv
 | `BOT_CHAT_MODEL` | `claude-opus-5-5` | Het model dat de bots laat praten. |
 | `BOT_CHAT_PER_DAY` | `300` | Zoveel chatberichten mogen alle bots samen per dag sturen (begrenst de kosten). |
 | `BOT_CHAT_PER_HOUR` | `30` | Zoveel chatberichten mogen de bots per kamer per uur sturen. |
-| `ADMIN_KEY` | leeg | Beheersleutel (minstens 16 tekens). Daarmee zie je op `/?beheer` alle kamers en kun je ze hard stoppen. Zonder sleutel staat beheer uit. Zie [Beheer](#beheer-kamers-hard-stoppen). |
+| `ADMIN_KEY` | leeg | Beheersleutel (minstens 8 tekens). Daarmee zie je op `/?beheer` alle kamers en kun je ze hard stoppen. Zonder sleutel staat beheer uit. Zie [Beheer](#beheer-kamers-hard-stoppen). |
 
 ### Seintjes (pushmeldingen)
 
@@ -80,7 +80,7 @@ Met een API-sleutel van Anthropic praten de bots mee in de chat: noem een bot bi
 
 Voor de eigenaar van de server: alle kamers zien (ook wachtkamers en vergeten spellen van vóór de pincodes) en ze voor iedereen stoppen.
 
-1. Bedenk een lange, geheime sleutel van minstens 16 tekens, bijvoorbeeld vier of vijf willekeurige woorden achter elkaar. Zet hem bij de spelservice → **Variables** → **New Variable**: naam `ADMIN_KEY`, waarde je sleutel. Sla op en rol uit. In de log staat daarna "beheer staat aan (ADMIN_KEY)".
+1. Bedenk een geheime sleutel van minstens 8 tekens, die niemand raadt (dus geen gewoon woord of je naam; een paar woorden achter elkaar of letters met cijfers gaat prima). Zet hem bij de spelservice → **Variables** → **New Variable**: naam `ADMIN_KEY`, waarde je sleutel. Sla op en rol uit. In de log staat daarna "beheer staat aan (ADMIN_KEY)".
 2. Open `https://<jouw-domein>/?beheer`, vul de sleutel in en tik op **Inloggen**. De sleutel blijft op dat apparaat bewaard; op het startscherm staat dan het blok **Beheer**.
 3. Per kamer zie je de naam en code, de stand, wanneer er voor het laatst iets gebeurde, wie er online is, of er pincodes zijn en wie er meedoen. **Stoppen** (na een bevestiging) haalt de kamer weg, ook uit de database. Wie verbonden is ziet "De beheerder heeft het spel gestopt.", wie weg is en seintjes aan heeft krijgt dat als melding. Bij de spelers verdwijnt de kamer ook uit *Verder spelen*.
 4. **Uitloggen** haalt de sleutel van het apparaat. Een andere sleutel instellen in Railway logt overal uit.

@@ -39,8 +39,9 @@ describe('beheersleutel', () => {
   it('zonder sleutel, of met een te korte, staat beheer uit', () => {
     expect(createAdminGate(undefined)).toBeNull();
     expect(createAdminGate('   ')).toBeNull();
-    expect(createAdminGate('kort-wachtwoord')).toBeNull(); // 15 tekens
-    expect(createAdminGate('lang-genoeg-woord')).not.toBeNull();
+    expect(createAdminGate('zeemeeu')).toBeNull(); // 7 tekens
+    expect(createAdminGate(' zeemeeu ')).toBeNull(); // spaties tellen niet
+    expect(createAdminGate('zeemeeuw')).not.toBeNull(); // 8 tekens
   });
 
   it('alleen de goede sleutel als Bearer; na te veel fouten even helemaal dicht, daarna weer open', () => {

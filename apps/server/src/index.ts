@@ -90,7 +90,7 @@ log(
     : 'geen ANTHROPIC_API_KEY: bots zwijgen in de chat',
 );
 
-/** Beheer: met `ADMIN_KEY` (minstens 16 tekens) zie je op `/?beheer` alle kamers en kun je ze hard stoppen. */
+/** Beheer: met `ADMIN_KEY` (minstens 8 tekens) zie je op `/?beheer` alle kamers en kun je ze hard stoppen. */
 const adminKey = process.env.ADMIN_KEY?.trim() || null;
 log(
   !adminKey
