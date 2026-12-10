@@ -288,6 +288,24 @@ describe('je kamers bijwerken met de bewaarde plekken (zonder pincode)', () => {
     expect(manager.gamesForSeats(seats).map((g) => g.code)).toEqual([tweede]);
   });
 
+  it('meldt welke plekken niet meer bestaan (kamer weg of plek kwijt), maar niet een afgelopen spel', () => {
+    const { manager, anna, bram, send, code } = setup();
+    send(anna, { type: 'start' });
+    const seats = [
+      { code, token: bram.last('welcome')!.token! },
+      { code, token: 'x'.repeat(32) },
+      { code: 'ZZZZZ', token: 'y'.repeat(32) },
+    ];
+    expect(manager.goneSeats(seats)).toEqual([code, 'ZZZZZ']);
+    // Een afgelopen spel is niet verdwenen: dan kun je de uitslag nog zien.
+    manager.rooms.get(code)!.status = 'finished';
+    expect(manager.goneSeats(seats.slice(0, 1))).toEqual([]);
+    // Uit het spel gestapt (een bot nam de plek over): wel verdwenen.
+    manager.rooms.get(code)!.status = 'playing';
+    send(bram, { type: 'quit' });
+    expect(manager.goneSeats(seats.slice(0, 1))).toEqual([code]);
+  });
+
   it('de lijst wordt streng gecontroleerd', () => {
     const token = 'a'.repeat(32);
     expect(cleanSeatKeys([{ code: 'k7m2p', token }])).toEqual([{ code: 'K7M2P', token }]);

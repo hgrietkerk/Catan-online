@@ -108,11 +108,14 @@ describe('meekijken vanaf het startscherm', () => {
     expect(kijker.last('room')!.room).toMatchObject({ you: null, spectators: 1 });
     expect(kijker.last('game')!.legal).toEqual([]);
     send(kijker, { type: 'chat', text: 'Succes!' });
-    expect(hans.last('chat')!.messages[0]).toMatchObject({ from: 'Oma', player: null, text: 'Succes!' });
+    expect(hans.last('chat')!.messages[0]).toEqual({ from: 'Oma', player: null, text: 'Succes!', at: expect.any(Number), watcher: true });
+    // Een speler krijgt dat kenmerk niet.
+    send(hans, { type: 'chat', text: 'Dank je!' });
+    expect(hans.last('chat')!.messages[0]).not.toHaveProperty('watcher');
     const naamloos = new FakeConn();
     send(naamloos, { type: 'watch', code });
     send(naamloos, { type: 'chat', text: 'Hoi' });
-    expect(hans.last('chat')!.messages[0]).toMatchObject({ from: 'Toeschouwer', text: 'Hoi' });
+    expect(hans.last('chat')!.messages[0]).toMatchObject({ from: 'Toeschouwer', text: 'Hoi', watcher: true });
   });
 
   it('nooit meedoen: in de wachtkamer kan meekijken niet, en een onbekende kamer geeft een fout', () => {

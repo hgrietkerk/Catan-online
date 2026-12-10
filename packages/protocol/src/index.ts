@@ -87,6 +87,16 @@ export interface SeatKey {
 /** Zoveel plekken tegelijk opvragen (`MY_GAMES_PATH` met `seats`). */
 export const MAX_SEAT_LOOKUP = 12;
 
+/**
+ * Antwoord op `MY_GAMES_PATH` met `seats`: de lopende spellen (wachtkamer of bezig), en in `gone` de
+ * codes van plekken die niet meer bestaan (kamer opgeheven of opgeruimd, of je plek is weg). Een
+ * afgelopen spel staat in geen van beide: daar kun je nog terug voor de uitslag en de terugblik.
+ */
+export interface SeatLookupResult {
+  games: MyGame[];
+  gone: string[];
+}
+
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
 
 /** Een geldige lijst plekken (hooguit `MAX_SEAT_LOOKUP`), of `null`. */
@@ -575,6 +585,8 @@ export interface ChatMessage {
   at: number;
   /** Dit bericht vloog als spandoek (in de chat blijft het staan, ook als het spandoek weg is). */
   banner?: boolean;
+  /** Van een toeschouwer (meekijken): de chat zet er "kijker" bij, zodat niemand een speler of Eiland nadoet. */
+  watcher?: boolean;
 }
 
 export type ServerErrorCode =

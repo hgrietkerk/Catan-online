@@ -672,6 +672,14 @@ export class RoomManager {
     });
   }
 
+  /** Plekken die niet meer bestaan: de kamer is weg, of dit token hoort er niet (meer) bij. */
+  goneSeats(seats: SeatKey[]): string[] {
+    return seats.flatMap(({ code, token }) => {
+      const room = this.rooms.get(code);
+      return room?.members.some((m) => m.token === token && !m.bot) ? [] : [code];
+    });
+  }
+
   /**
    * Al je lopende spellen (wachtkamer of bezig) met deze naam en pincode, bijvoorbeeld op een nieuw
    * apparaat of vanaf het icoon op je beginscherm. Dezelfde bescherming als bij `claim`: een plek
@@ -1227,11 +1235,13 @@ export class RoomManager {
     const session = this.sessions.get(conn);
     if (!session) return this.error(conn, 'NOT_IN_ROOM', 'Je zit niet in een kamer.');
     const { room, member } = session;
+    // Toeschouwers mogen meepraten; hun berichten krijgen een kenmerk, zodat ze niet als speler of als Eiland lijken.
     const message: ChatMessage = {
       from: member?.name ?? room.spectators.get(conn)?.name ?? 'Toeschouwer',
       player: member ? member.id : null,
       text: room.settings.chatFilter ? filterProfanity(text) : text,
       at: this.opts.now(),
+      ...(member ? {} : { watcher: true }),
     };
     this.addChat(room, message);
     this.persist(room);

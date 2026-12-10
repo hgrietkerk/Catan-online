@@ -339,6 +339,7 @@ function Online({ context }: { context: GuideContext }) {
         <li>
           Is het spel al begonnen, dan kun je met de link meekijken. Op het startscherm staan bij <strong>Nu bezig</strong> alle
           spellen die lopen: tik op <strong>Meekijken</strong>. Je ziet het bord, de punten en het gesprek, maar niemands kaarten.
+          Meepraten in de chat mag; achter je naam staat dan <strong>kijker</strong>, zodat iedereen ziet dat je niet meespeelt.
         </li>
       </ul>
 
@@ -537,7 +538,7 @@ function Leave() {
         </li>
         <li>
           Terugkomen: open dezelfde link op hetzelfde apparaat, of kies je kamer bij <strong>Verder spelen</strong> op het
-          beginscherm.
+          beginscherm. Is een kamer intussen opgeheven (of ben je eruit gestapt), dan verdwijnt hij daar meteen.
         </li>
         <li>
           Zit je in meer kamers? Dan staan de andere naast de naam van dit spel bovenin (op de telefoon in het Menu). Een
