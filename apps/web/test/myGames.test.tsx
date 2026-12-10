@@ -5,7 +5,7 @@ import { findMyGames, myGamesMessage } from '../src/components/Pin';
 import { StartScreen } from '../src/components/StartScreen';
 import { MenuRooms, RoomTabs } from '../src/components/RoomSwitch';
 import { fetchSeatGames, gameSummary, otherRooms } from '../src/online/myRooms';
-import { loadSessions, rememberSessions, saveSession, setSessionTitle } from '../src/online/session';
+import { loadSessions, rememberSessions, saveSession, setSessionInfo } from '../src/online/session';
 import { RoomTitle } from '../src/components/RoomName';
 
 // Eenvoudige localStorage voor de tests (vitest draait hier zonder browser).
@@ -138,35 +138,75 @@ describe('naam van het spel', () => {
   beforeEach(() => store.clear());
   const seat = (code: string) => ({ code, token: `${code}-token-1234567890` });
 
-  it('kopbalk en menu: de naam in plaats van de code', () => {
-    const rooms = [{ ...seat('AAAAA'), game: game({ code: 'AAAAA', title: 'Familie' }) }];
+  it('kopbalk en menu: de naam in plaats van de code, of anders "Spel van <host>"', () => {
+    const rooms = [
+      { ...seat('AAAAA'), game: game({ code: 'AAAAA', title: 'Familie', host: 'Hans' }) },
+      { ...seat('BBBBB'), game: game({ code: 'BBBBB', host: 'Hans Guido' }) },
+    ];
     const tabs = renderToStaticMarkup(<RoomTabs rooms={rooms} onSwitch={noop} />);
     expect(tabs).toContain('>Familie<');
-    expect(tabs).toContain('title="Naar Familie (kamer AAAAA): beurt 12');
-    expect(renderToStaticMarkup(<MenuRooms rooms={rooms} onSwitch={noop} />)).toContain('>Familie<');
+    expect(tabs).toContain('title="Naar Familie: beurt 12');
+    expect(tabs).toContain('title="Naar het spel van Hans Guido: beurt 12');
+    expect(tabs).toContain('<span class="room-name">Spel van Hans Guido</span>');
+    expect(tabs).not.toContain('BBBBB');
+    const menu = renderToStaticMarkup(<MenuRooms rooms={rooms} onSwitch={noop} />);
+    expect(menu).toContain('>Familie<');
+    expect(menu).toContain('>Spel van Hans Guido<');
     // Kopbalk: alleen de naam; de code alleen nog in de tooltip.
-    expect(renderToStaticMarkup(<RoomTitle code="AAAAA" name="Familie" />)).toBe('<strong class="room-name" title="Kamer AAAAA">Familie</strong>');
-    expect(renderToStaticMarkup(<RoomTitle code="AAAAA" name={undefined} />)).toContain('Kamer <strong class="code">AAAAA</strong>');
+    expect(renderToStaticMarkup(<RoomTitle code="AAAAA" name="Familie" host="Hans" />)).toBe(
+      '<strong class="room-name" title="Code AAAAA">Familie</strong>',
+    );
+    expect(renderToStaticMarkup(<RoomTitle code="AAAAA" name={undefined} host="Hans" />)).toBe(
+      '<strong class="room-name" title="Code AAAAA">Spel van Hans</strong>',
+    );
+  });
+
+  it('heten twee spellen hetzelfde ("Spel van Hans"), dan staat de code klein erachter; anders niet', () => {
+    const rooms = [
+      { ...seat('AAAAA'), game: game({ code: 'AAAAA', host: 'Hans' }) },
+      { ...seat('BBBBB'), game: game({ code: 'BBBBB', title: 'Familie', host: 'Hans' }) },
+    ];
+    // Hier ben je in een ander spel van Hans: AAAAA heet net zo, Familie niet.
+    const tabs = renderToStaticMarkup(<RoomTabs rooms={rooms} current="Spel van Hans" onSwitch={noop} />);
+    expect(tabs).toContain('<span class="room-name">Spel van Hans</span><span class="code room-code-hint"> AAAAA</span>');
+    expect(tabs).not.toContain('BBBBB');
+    expect(renderToStaticMarkup(<MenuRooms rooms={rooms} current="Spel van Hans" onSwitch={noop} />)).toContain('room-code-hint"> AAAAA');
+    // In een spel met een eigen naam: niets dubbel, geen code.
+    expect(renderToStaticMarkup(<RoomTabs rooms={rooms} current="Club" onSwitch={noop} />)).not.toContain('room-code-hint');
+
+    saveSession(seat('CCCCC'));
+    setSessionInfo('CCCCC', { title: undefined, host: 'Hans' });
+    saveSession(seat('DDDDD'));
+    setSessionInfo('DDDDD', { title: undefined, host: 'Hans' });
+    const html = renderToStaticMarkup(
+      <StartScreen savedHotseat={null} savedSessions={loadSessions()} initialCode={null} onHotseat={noop} onResumeHotseat={noop} onOnline={noop} onInvite={noop} />,
+    );
+    expect(html).toContain('<span class="room-name">Spel van Hans</span><span class="code room-code-hint"> CCCCC</span>');
+    expect(html).toContain('<span class="room-name">Spel van Hans</span><span class="code room-code-hint"> DDDDD</span>');
   });
 
   it('wordt onthouden voor "Verder spelen", ook na opnieuw opslaan of ophalen', () => {
     saveSession(seat('AAAAA'));
-    setSessionTitle('AAAAA', 'Familie');
+    setSessionInfo('AAAAA', { title: 'Familie', host: 'Hans' });
     saveSession(seat('BBBBB'));
     saveSession(seat('AAAAA'));
-    expect(loadSessions().map((s) => [s.code, s.title])).toEqual([
-      ['AAAAA', 'Familie'],
-      ['BBBBB', undefined],
+    expect(loadSessions().map((s) => [s.code, s.title, s.host])).toEqual([
+      ['AAAAA', 'Familie', 'Hans'],
+      ['BBBBB', undefined, undefined],
     ]);
-    rememberSessions([game({ code: 'BBBBB', token: 'b'.repeat(20), title: 'Club' })]);
-    expect(loadSessions()[0]).toMatchObject({ code: 'BBBBB', title: 'Club' });
-    setSessionTitle('AAAAA', undefined);
+    rememberSessions([game({ code: 'BBBBB', token: 'b'.repeat(20), title: 'Club', host: 'Anna' })]);
+    expect(loadSessions()[0]).toMatchObject({ code: 'BBBBB', title: 'Club', host: 'Anna' });
+    setSessionInfo('AAAAA', { title: undefined, host: 'Hans' });
+    expect(loadSessions().find((s) => s.code === 'AAAAA')).toEqual(expect.objectContaining({ host: 'Hans' }));
     expect(loadSessions().find((s) => s.code === 'AAAAA')!.title).toBeUndefined();
+    saveSession(seat('CCCCC')); // oude opslag: geen naam en geen host bekend
 
     const html = renderToStaticMarkup(
       <StartScreen savedHotseat={null} savedSessions={loadSessions()} initialCode={null} onHotseat={noop} onResumeHotseat={noop} onOnline={noop} onInvite={noop} />,
     );
     expect(html).toContain('<span class="room-name">Club</span>');
-    expect(html).toContain('Kamer <span class="code">AAAAA</span>');
+    expect(html).toContain('<span class="room-name">Spel van Hans</span>');
+    expect(html).not.toContain('AAAAA');
+    expect(html).toContain('Kamer <span class="code">CCCCC</span>');
   });
 });

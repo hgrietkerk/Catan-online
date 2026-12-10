@@ -5,13 +5,16 @@ Pure, deterministische regelengine voor 3–6 spelers (2 technisch mogelijk; 5�
 - **Geen I/O, geen klok, geen `Math.random()`** — dezelfde status + dezelfde actie geeft altijd hetzelfde resultaat.
 - Draait zowel op de server (autoritatieve validatie) als in de browser (legale opties tonen).
 - Begintoestand + seed + actielog = volledig reproduceerbaar spel (replays, herstel na crash).
+- **Dobbelstenen, bord, kaartenstapel en stelen** komen uit ChaCha20 (RFC 8439), een cryptografisch veilige generator. Een seed van 64 hextekens (32 willekeurige bytes) is direct de geheime sleutel: zonder die sleutel valt uit wat je ziet niets te voorspellen. Elke uitkomst is precies even waarschijnlijk (geen afrondingsvoorkeur). Andere seeds (een getal of tekst) worden tot een sleutel gemengd; dezelfde seed geeft hetzelfde spel. Spellen die nog met de oude generator (sfc32) begonnen, lopen daarmee ongewijzigd verder.
 
 ## Gebruik
 
 ```ts
+import { randomBytes } from 'node:crypto';
 import { createGame, applyAction, legalActions, viewFor, eventsFor } from '@catan-online/engine';
 
-let state = createGame({ playerCount: 4, seed: crypto.randomUUID() });
+// 32 willekeurige bytes als hex: de geheime sleutel voor bord, worpen en kaarten.
+let state = createGame({ playerCount: 4, seed: randomBytes(32).toString('hex') });
 
 const result = applyAction(state, 0, { type: 'placeSettlement', vertex: 12 });
 if (result.ok) {

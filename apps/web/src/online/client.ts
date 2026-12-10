@@ -16,7 +16,7 @@ import {
 } from '@catan-online/protocol';
 import type { PlayerId } from '@catan-online/engine';
 import type { ReviewState } from '../game/review';
-import { forgetSession, saveSession, setSessionTitle } from './session';
+import { forgetSession, saveSession, setSessionInfo } from './session';
 
 /** Hoe deze client de kamer binnenkomt. */
 export type Intent =
@@ -316,7 +316,9 @@ export class OnlineClient {
         return;
       case 'room':
         // De naam van het spel onthouden voor "Verder spelen" op het beginscherm.
-        if (msg.room.you !== null) setSessionTitle(msg.room.code, msg.room.settings.name);
+        if (msg.room.you !== null) {
+          setSessionInfo(msg.room.code, { title: msg.room.settings.name, host: msg.room.players.find((p) => p.isHost)?.name });
+        }
         // Een nieuw spel (of terug naar de wachtkamer): de oude terugblik hoort er niet meer bij.
         this.update({ room: msg.room, ...(msg.room.status !== 'finished' && this.snapshot.review ? { review: null } : {}) });
         return;

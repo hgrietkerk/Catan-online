@@ -21,7 +21,7 @@ import {
 import {
   cleanName,
   cleanRoomName,
-  roomLabel,
+  gameName,
   DEFAULT_SETTINGS,
   filterProfanity,
   isAsyncGame,
@@ -173,6 +173,16 @@ export class Room {
     return this.members.find((m) => m.id === id);
   }
 
+  /** Wie de kamer heeft ingesteld. */
+  get host(): Member | undefined {
+    return this.members.find((m) => m.token === this.hostToken);
+  }
+
+  /** Zo heet het spel bij iedereen: de eigen naam of "Spel van <host>" (zie `gameName`). */
+  get name(): string {
+    return gameName(this.code, this.settings.name, this.host?.name);
+  }
+
   /** Einde van wat de klok nu telt (de beurt, of een wachtstap voor anderen). */
   get deadline(): number | null {
     return this.clock?.deadline ?? null;
@@ -300,6 +310,7 @@ function myGame(room: Room, member: Member): MyGame {
     turn: game ? game.turn : null,
     at: room.lastActivity,
     ...(room.settings.name ? { title: room.settings.name } : {}),
+    ...(room.host ? { host: room.host.name } : {}),
   };
 }
 
@@ -767,10 +778,13 @@ export class RoomManager {
     if (!session?.member) return this.error(conn, 'NOT_IN_ROOM', 'Je zit niet in een kamer.');
     const { room, member } = session;
     if (room.hostToken !== member.token) {
-      const host = room.members.find((m) => m.token === room.hostToken);
+      const host = room.host;
       return this.error(conn, 'NOT_HOST', `Alleen ${host?.name ?? 'de host'} kan het spel voor iedereen stoppen.`);
     }
-    const message = `${member.name} heeft het spel in kamer ${room.code} gestopt.`;
+    const message =
+      room.status === 'lobby'
+        ? `${member.name} heeft de wachtkamer opgeheven.`
+        : `${member.name} heeft ${room.settings.name ? `het spel ${room.settings.name}` : 'het spel'} gestopt.`;
     this.sessions.delete(conn);
     for (const m of room.members) {
       if (m === member || m.bot) continue;
@@ -851,7 +865,7 @@ export class RoomManager {
     const target = room.settings.playerCount;
     const notify = this.opts.notify;
     if (!notify || room.status !== 'lobby' || target === null || room.members.length < target) return;
-    const host = room.members.find((m) => m.token === room.hostToken);
+    const host = room.host;
     const subscription = host?.push;
     if (!host || !subscription || (host.conn && host.visible !== false)) return;
     const key = `vol|${room.members.map((m) => m.key).join(',')}`;
@@ -873,7 +887,7 @@ export class RoomManager {
   }
 
   private startGame(room: Room) {
-    // Willekeurige beurtvolgorde en een geheime, onvoorspelbare seed.
+    // Willekeurige beurtvolgorde en een geheime sleutel van 256 bits voor bord, worpen en kaarten.
     const lobbyIds = new Map(room.members.map((m) => [m, m.id]));
     for (let i = room.members.length - 1; i > 0; i--) {
       const j = randomInt(i + 1);
@@ -888,7 +902,7 @@ export class RoomManager {
     const now = this.opts.now();
     room.game = createGame({
       playerCount: room.members.length,
-      seed: randomBytes(16).toString('hex'),
+      seed: randomBytes(32).toString('hex'),
       victoryPointsToWin: room.settings.victoryPoints,
       discardLimit: room.settings.discardLimit,
       // Op je gemak geen bouwronde: anders wacht iedere beurt op iedereen.
@@ -1633,6 +1647,7 @@ export class RoomManager {
       games.push({
         code: room.code,
         ...(room.settings.name ? { title: room.settings.name } : {}),
+        ...(room.host ? { host: room.host.name } : {}),
         players,
         current: game.currentPlayer,
         turn: game.turn,
@@ -1656,7 +1671,7 @@ export class RoomManager {
   preview(code: string): RoomPreview | null {
     const room = this.rooms.get(code);
     if (!room) return null;
-    const host = room.members.find((m) => m.token === room.hostToken) ?? room.members.find((m) => !m.bot);
+    const host = room.host ?? room.members.find((m) => !m.bot);
     return {
       code: room.code,
       status: room.status,
@@ -1822,7 +1837,7 @@ export function restoredSettings(stored: Partial<RoomSettings>): RoomSettings {
 
 /** Kop van een pushmelding: "Eiland · Familie" of "Eiland · kamer ABCDE". */
 function pushTitle(room: Room): string {
-  return `Eiland · ${roomLabel(room.code, room.settings.name)}`;
+  return `Eiland · ${room.name}`;
 }
 
 function restoredClock(room: Room, stored: StoredRoom, now: number): TurnClock | null {

@@ -34,19 +34,34 @@ describe('nu bezig: lopende spellen op het startscherm', () => {
     expect(liveSummary(game({ watchers: 3 }))).toContain('3\u00a0kijkers');
   });
 
-  it('per spel de naam, de spelers met punten (wie aan zet is vet) en Meekijken', () => {
+  it('per spel de naam (nooit de code), de spelers met punten (wie aan zet is vet) en Meekijken', () => {
     const html = renderToStaticMarkup(
-      <LiveGames games={[game({ title: 'Familie' }), game({ code: 'ABCDE' })]} sessions={[]} onOnline={noop} />,
+      <LiveGames
+        games={[game({ title: 'Familie', host: 'Hermen' }), game({ code: 'ABCDE', host: 'Hans Guido' })]}
+        sessions={[]}
+        onOnline={noop}
+      />,
     );
     expect(html).toContain('Nu bezig');
     expect(html).toContain('niemands kaarten');
-    expect(html).toContain('Familie');
-    expect(html).toContain('Kamer <span class="code">ABCDE</span>');
+    expect(html).toContain('<span class="room-name">Familie</span>');
+    expect(html).toContain('<span class="room-name">Spel van Hans Guido</span>');
+    expect(html).not.toContain('ABCDE');
+    expect(html).not.toContain('K7M2P');
     expect(html).toContain('Hermen<span class="live-points">6 ★</span>');
     expect(html).toMatch(/<li class="is-current">[^]*?Erik/);
     expect(html).toContain('Bot Bo<span class="badge muted-badge">bot</span>');
     expect(html).toContain('aria-label="Meekijken in Familie"');
-    expect(html).toContain('aria-label="Meekijken in kamer ABCDE"');
+    expect(html).toContain('aria-label="Meekijken in het spel van Hans Guido"');
+  });
+
+  it('twee spellen van dezelfde host zonder eigen naam: de code klein erachter', () => {
+    const html = renderToStaticMarkup(
+      <LiveGames games={[game({ host: 'Hans' }), game({ code: 'ABCDE', host: 'Hans' })]} sessions={[]} onOnline={noop} />,
+    );
+    expect(html).toContain('<span class="room-name">Spel van Hans</span><span class="code room-code-hint"> K7M2P</span>');
+    expect(html).toContain('<span class="room-name">Spel van Hans</span><span class="code room-code-hint"> ABCDE</span>');
+    expect(html).toContain('aria-label="Meekijken in het spel van Hans (ABCDE)"');
   });
 
   it('in je eigen spel: Verder spelen in plaats van Meekijken', () => {

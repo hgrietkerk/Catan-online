@@ -200,6 +200,11 @@ function Rules({ context }: { context: GuideContext }) {
           <strong>Beurt beëindigen.</strong>
         </li>
       </ol>
+      <p>
+        <strong>Eerlijk gegooid.</strong> De dobbelstenen draaien op dezelfde soort versleuteling als beveiligde websites,
+        met een geheime sleutel per spel. Elk getal is even waarschijnlijk, en uit het bord of eerdere worpen valt niets af te
+        leiden over de volgende worp.
+      </p>
 
       <h3>Bouwen</h3>
       <ul className="guide-costs">
@@ -325,9 +330,10 @@ function Online({ context }: { context: GuideContext }) {
           <strong>Open</strong> kunnen er 2 tot 6 spelers in.
         </li>
         <li>
-          Geef het spel een eigen naam bij <strong>Naam van het spel</strong> (hooguit 8 tekens, bijvoorbeeld Familie). Die staat
-          dan bij iedereen in plaats van de kamercode: bovenin, bij je andere kamers, bij Verder spelen en in de seintjes. De link
-          blijft hetzelfde.
+          Elk spel heet <strong>Spel van</strong> en dan de naam van de host. Een eigen naam kiezen kan bij{' '}
+          <strong>Naam van het spel</strong> (hooguit 8 tekens, bijvoorbeeld Familie). Die naam zie je overal: bovenin, bij je
+          andere kamers, bij Verder spelen, bij Nu bezig en in de seintjes. De link blijft hetzelfde; de code staat alleen nog
+          klein in de wachtkamer, voor wie op het startscherm met een code meedoet.
         </li>
         <li>Te weinig mensen? De host kan bots toevoegen, van makkelijk tot sterk.</li>
         <li>
@@ -534,7 +540,7 @@ function Leave() {
           beginscherm.
         </li>
         <li>
-          Zit je in meer kamers? Dan staan de andere naast <strong>Kamer …</strong> bovenin (op de telefoon in het Menu). Een
+          Zit je in meer kamers? Dan staan de andere naast de naam van dit spel bovenin (op de telefoon in het Menu). Een
           gele stip: daar ben jij aan zet. Tik erop om te wisselen. In een spel samen online neemt de bot na 30 seconden je
           beurt over, net als wanneer je naar het startscherm gaat; tik op de knop van die kamer om terug te gaan.
         </li>
@@ -591,6 +597,22 @@ function Leave() {
         </li>
         <li>Je telefoon neemt je plek over, met dezelfde kaarten. Op het andere scherm kun je hem terugnemen met <strong>Hier verder spelen</strong>.</li>
         <li>De code en de link zijn je persoonlijke sleutel: wie ze heeft, speelt op jouw plek. Deel ze niet met anderen.</li>
+      </ul>
+
+      <h3>Uit de wachtkamer</h3>
+      <ul>
+        <li>
+          Tik op <strong>Eiland</strong> linksboven: je gaat naar het startscherm en je plek blijft bewaard. Terug via{' '}
+          <strong>Verder spelen</strong>.
+        </li>
+        <li>
+          Doe je toch niet mee? Tik onderin op <strong>Kamer verlaten</strong>: je plek komt vrij.
+        </li>
+        <li>
+          De host tikt onderin op <strong>Annuleren</strong>: de wachtkamer verdwijnt. Zitten er al anderen aan tafel, dan vraagt
+          Eiland eerst of je hem opheft (iedereen moet weg) of dat <strong>alleen jij weggaat</strong>; de volgende aan tafel
+          wordt dan host.
+        </li>
       </ul>
 
       <h3>Spel stoppen voor iedereen</h3>

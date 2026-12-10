@@ -38,7 +38,7 @@ export function renderLinkPreview(
   if (preview && preview.status !== 'finished') {
     const nudge = turn !== null && preview.status === 'playing';
     const title = nudge ? turnNudgeTitle(turn) : inviteTitle(preview.host);
-    const description = nudge ? turnNudgeDescription(preview.code) : inviteDescription(preview);
+    const description = nudge ? turnNudgeDescription(preview) : inviteDescription(preview);
     out = setMeta(out, 'property', 'og:title', title);
     out = setMeta(out, 'property', 'og:description', description);
     out = setMeta(out, 'name', 'description', description);

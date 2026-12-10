@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BANNER_HOURS, cleanBannerText, cleanRoomName, clipRoomName, roomLabel, DEFAULT_BANNER_HOURS, MAX_BANNER_LENGTH, cleanName, cleanPushSubscription, cleanRoomCode, cleanSettings, cleanSignal, DEFAULT_SETTINGS, filterProfanity, isAsyncGame, isValidTurnSeconds, MAX_CHAT_LENGTH, MAX_TURN_SECONDS, MIN_TURN_SECONDS, parseClientMessage, TURN_SECONDS_STEPS } from '../src/index.js';
+import { BANNER_HOURS, cleanBannerText, cleanRoomName, clipRoomName, gameName, roomLabel, DEFAULT_BANNER_HOURS, MAX_BANNER_LENGTH, cleanName, cleanPushSubscription, cleanRoomCode, cleanSettings, cleanSignal, DEFAULT_SETTINGS, filterProfanity, isAsyncGame, isValidTurnSeconds, MAX_CHAT_LENGTH, MAX_TURN_SECONDS, MIN_TURN_SECONDS, parseClientMessage, TURN_SECONDS_STEPS } from '../src/index.js';
 
 const parse = (v: unknown) => parseClientMessage(JSON.stringify(v));
 
@@ -189,8 +189,17 @@ describe('naam van het spel', () => {
     expect(parse({ type: 'settings', settings: { name: 'Familie' } })).toEqual({ type: 'settings', settings: { name: 'Familie' } });
   });
 
-  it('roomLabel: de naam, of anders "kamer ABCDE"', () => {
+  it('gameName: de naam, anders "Spel van <host>", en alleen zonder host de code', () => {
+    expect(gameName('ABCDE', 'Familie', 'Hans')).toBe('Familie');
+    expect(gameName('ABCDE', undefined, 'Hans Guido')).toBe('Spel van Hans Guido');
+    expect(gameName('ABCDE', '', 'Hans')).toBe('Spel van Hans');
+    expect(gameName('ABCDE')).toBe('Kamer ABCDE');
+  });
+
+  it('roomLabel: de naam, anders "het spel van <host>", of anders "kamer ABCDE"', () => {
     expect(roomLabel('ABCDE', 'Familie')).toBe('Familie');
+    expect(roomLabel('ABCDE', 'Familie', 'Hans')).toBe('Familie');
+    expect(roomLabel('ABCDE', null, 'Hans')).toBe('het spel van Hans');
     expect(roomLabel('ABCDE')).toBe('kamer ABCDE');
     expect(roomLabel('ABCDE', '')).toBe('kamer ABCDE');
   });

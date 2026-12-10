@@ -23,6 +23,8 @@ describe('uitleg', () => {
     expect(standard).toContain('Wie als eerste 10 punten heeft, wint.');
     expect(standard).toContain('Wie meer dan 7 kaarten heeft, legt de helft af');
     expect(standard).not.toContain('Vriendelijke rover');
+    expect(standard).toContain('Eerlijk gegooid.');
+    expect(standard).toContain('valt niets af te leiden over de volgende worp');
     const house = text(renderToStaticMarkup(<GuideDialog topic="rules" context={{ victoryPoints: 12, discardLimit: 9 }} onClose={noop} />));
     expect(house).toContain('Wie als eerste 12 punten heeft, wint.');
     expect(house).toContain('Wie meer dan 9 kaarten heeft');
@@ -117,6 +119,11 @@ describe('uitleg', () => {
     expect(leave).toContain('Anders zegt hij na een minuut nee');
     // Uitstappen (geen host) en meekijken; geen Pincode-knop meer.
     expect(leave).toContain('Menu → Uit dit spel stappen');
+    // Uit de wachtkamer: logo, Kamer verlaten, en Annuleren voor de host.
+    expect(leave).toContain('Uit de wachtkamer');
+    expect(leave).toContain('Tik onderin op Kamer verlaten: je plek komt vrij.');
+    expect(leave).toContain('De host tikt onderin op Annuleren: de wachtkamer verdwijnt.');
+    expect(leave).toContain('of dat alleen jij weggaat; de volgende aan tafel wordt dan host.');
     expect(leave).toContain('neemt een bot je plek voorgoed over');
     expect(leave).toContain('Meekijken kan wel, via Nu bezig op het startscherm.');
     expect(leave).not.toContain('🔑');

@@ -52,11 +52,11 @@ describe('spel helemaal stoppen', () => {
     send(hans, { type: 'end' });
     expect(manager.rooms.has(code)).toBe(false);
     expect(await store.load()).toEqual([]);
-    expect(anna.last('error')).toMatchObject({ code: 'ROOM_CLOSED', message: `Hans heeft het spel in kamer ${code} gestopt.` });
+    expect(anna.last('error')).toMatchObject({ code: 'ROOM_CLOSED', message: 'Hans heeft het spel gestopt.' });
     expect(kijker.last('error')!.code).toBe('ROOM_CLOSED');
     expect(hans.last('error')).toBeUndefined();
     expect(sent).toEqual([
-      { to: 'https://push.example.com/bram', payload: { title: `Eiland · kamer ${code}`, body: `Hans heeft het spel in kamer ${code} gestopt.`, url: '/', tag: `eiland-${code}` } },
+      { to: 'https://push.example.com/bram', payload: { title: 'Eiland · Spel van Hans', body: 'Hans heeft het spel gestopt.', url: '/', tag: `eiland-${code}` } },
     ]);
     // Daarna kan niemand de kamer meer in.
     send(anna, { type: 'action', seq: 1, action: { type: 'endTurn' } });
@@ -71,6 +71,24 @@ describe('spel helemaal stoppen', () => {
     send(anna, { type: 'end' });
     expect(anna.last('error')).toMatchObject({ code: 'NOT_HOST', message: 'Alleen Hans kan het spel voor iedereen stoppen.' });
     expect(manager.rooms.has(code)).toBe(true);
+  });
+
+  it('in de wachtkamer: de host heft hem op (iedereen weg), of gaat alleen zelf weg (de volgende wordt host)', async () => {
+    const { manager, send, hans, code, store } = setup();
+    const anna = new FakeConn();
+    send(anna, { type: 'join', code, name: 'Anna' });
+    send(hans, { type: 'end' });
+    expect(manager.rooms.has(code)).toBe(false);
+    expect(await store.load()).toEqual([]);
+    expect(anna.last('error')).toMatchObject({ code: 'ROOM_CLOSED', message: 'Hans heeft de wachtkamer opgeheven.' });
+
+    const second = setup();
+    const bram = new FakeConn();
+    second.send(bram, { type: 'join', code: second.code, name: 'Bram' });
+    second.send(second.hans, { type: 'leave' });
+    const room = second.manager.rooms.get(second.code)!;
+    expect(room.members.map((m) => m.name)).toEqual(['Bram']);
+    expect(bram.last('room')!.room.players[0]).toMatchObject({ name: 'Bram', isHost: true });
   });
 
   it('alleen tegen bots: stoppen ruimt de kamer op', () => {

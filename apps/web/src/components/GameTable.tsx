@@ -76,7 +76,7 @@ export interface GameTableProps {
   cover?: ReactNode;
   /** Meldingen onder de beurtbalk (fouten, verbindingsstatus). */
   banner?: ReactNode;
-  /** In de pil naast de titel, bijv. de kamercode. */
+  /** In de pil naast de titel, bijv. hoe het spel heet ("Familie" of "Spel van Hans"). */
   subtitle: ReactNode;
   /** Extra regel bovenaan het tabblad Spelers (bijv. "op je gemak", kijkers). */
   info?: ReactNode;
@@ -91,7 +91,7 @@ export interface GameTableProps {
   end?: { label: string; onClick: () => void };
   /** Extra in het menu, boven die knop (bijv. "Handen afschermen"). */
   menuExtra?: ReactNode;
-  /** Naast "Kamer ABCDE" in de kopbalk, bijv. knoppen naar je andere kamers. */
+  /** Naast de naam van het spel in de kopbalk, bijv. knoppen naar je andere kamers. */
   barExtra?: ReactNode;
   /** Tabblad Gesprek in de zijlade (online: spraak en video, seintjes). */
   sideExtra?: ReactNode;

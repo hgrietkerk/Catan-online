@@ -147,6 +147,10 @@ describe('seintje aan wie aan zet is', () => {
     expect(manager.playerName(code, 3)).toBeNull();
     expect(manager.playerName('ZZZZZ', 0)).toBeNull();
     expect(turnNudgeTitle('Anna')).toBe('Anna, je bent aan zet in Eiland');
-    expect(turnNudgeDescription(code)).toBe(`Kamer ${code}: het spel wacht op jou. Tik op de link om verder te spelen.`);
+    const preview = manager.preview(code)!;
+    expect(turnNudgeDescription(preview)).toBe('Spel van Hans Guido: het spel wacht op jou. Tik op de link om verder te spelen.');
+    expect(turnNudgeDescription({ ...preview, settings: { ...preview.settings, name: 'Familie' } })).toBe(
+      'Familie: het spel wacht op jou. Tik op de link om verder te spelen.',
+    );
   });
 });

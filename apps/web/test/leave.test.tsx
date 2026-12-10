@@ -1,9 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { EndGameDialog, homeMessage, QuitGameDialog, quitMessage } from '../src/components/EndGameDialog';
+import { EndGameDialog, homeMessage, LobbyCancelDialog, lobbyHomeMessage, QuitGameDialog, quitMessage } from '../src/components/EndGameDialog';
 import { BotModePicker, botModeOf, selfBotMessage } from '../src/components/SelfBot';
 
 const noop = () => {};
+/** Zichtbare tekst, zonder tags en met gewone spaties. */
+const text = (html: string) => html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
 
 describe('naar het startscherm of het spel stoppen', () => {
   it('op het startscherm staat wat er met je plek gebeurt', () => {
@@ -43,6 +45,30 @@ describe('uit het spel stappen (wie geen host is)', () => {
 
   it('op het startscherm staat dat de bot verder speelt', () => {
     expect(quitMessage('kamer ABCDE')).toBe('Je bent uit kamer ABCDE gestapt. Een bot speelt je plek verder.');
+  });
+});
+
+describe('uit de wachtkamer', () => {
+  it('naar het startscherm: je plek blijft', () => {
+    expect(lobbyHomeMessage('het spel van Hans')).toBe('Je plek in het spel van Hans blijft bewaard. Je gaat terug via Verder spelen.');
+  });
+
+  it('de host annuleert met anderen aan tafel: opheffen of alleen zelf weg', () => {
+    const one = text(
+      renderToStaticMarkup(<LobbyCancelDialog others={['Anna']} successor="Anna" onEnd={noop} onLeave={noop} onClose={noop} />),
+    );
+    expect(one).toContain('Wachtkamer opheffen?');
+    expect(one).toContain('Anna zit al aan tafel. Hef je de wachtkamer op, dan moet die ook weg en werkt de uitnodiging niet meer.');
+    expect(one).toContain('Kies Alleen ik ga weg: dan wordt Anna host.');
+    const many = text(
+      renderToStaticMarkup(<LobbyCancelDialog others={['Anna', 'Bram', 'Cem']} successor="Anna" onEnd={noop} onLeave={noop} onClose={noop} />),
+    );
+    expect(many).toContain('Anna, Bram en Cem zitten al aan tafel.');
+    expect(many).toContain('dan moeten zij ook weg');
+    const html = renderToStaticMarkup(<LobbyCancelDialog others={['Anna']} successor="Anna" onEnd={noop} onLeave={noop} onClose={noop} />);
+    expect(html).toContain('class="danger">Ja, opheffen<');
+    expect(html).toContain('>Alleen ik ga weg<');
+    expect(html).toContain('>Nee<');
   });
 });
 
