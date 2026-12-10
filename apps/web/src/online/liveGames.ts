@@ -4,6 +4,29 @@ import { useEffect, useState } from 'react';
 /** Zo vaak het overzicht met lopende spellen bijwerken (ms). */
 export const LIVE_REFRESH_MS = 30_000;
 
+const DAY = 24 * 60 * 60 * 1000;
+
+/** Middernacht (lokale tijd) van de dag waarin `at` valt. */
+const dayStart = (at: number) => new Date(at).setHours(0, 0, 0, 0);
+
+/**
+ * Wanneer er voor het laatst iets gebeurde, met datum en tijd: "vandaag 14:32", "gisteren 09:05",
+ * "8 dec 14:32", en met het jaartal erbij als het een ander jaar was ("8 dec 2025 14:32").
+ */
+export function activityTime(at: number, now = Date.now()): string {
+  const d = new Date(at);
+  const time = d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+  const days = Math.round((dayStart(now) - dayStart(at)) / DAY);
+  if (days <= 0) return `vandaag ${time}`;
+  if (days === 1) return `gisteren ${time}`;
+  const year = d.getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' as const };
+  return `${d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', ...year }).replace('.', '')} ${time}`;
+}
+
+/** Voluit, voor bij het aanwijzen: "woensdag 10 december 2026 om 14:32". */
+export const activityTitle = (at: number): string =>
+  new Date(at).toLocaleString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
 /** "Beurt 12 · Hermen is aan zet · op je gemak · 2 kijkers" (getal en woord blijven bij elkaar op één regel). */
 export function liveSummary(game: LiveGame): string {
   const stage = game.turn === 0 ? 'Opbouwronde' : `Beurt\u00a0${game.turn}`;

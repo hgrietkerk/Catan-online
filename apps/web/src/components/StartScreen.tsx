@@ -4,7 +4,7 @@ import { PLAYER_COLORS } from '../game/labels';
 import { TRAINING_NOTE } from '../game/settings';
 import type { HotseatGame, HouseRules as HouseRulesOptions } from '../game/useHotseatGame';
 import type { Intent } from '../online/client';
-import { liveSummary, useLiveGames } from '../online/liveGames';
+import { activityTime, activityTitle, liveSummary, useLiveGames } from '../online/liveGames';
 import { gameSummary, refreshSeats } from '../online/myRooms';
 import { loadName, loadPin, loadSessions, rememberSessions, saveName, savePin, type StoredSession } from '../online/session';
 import { AdminPanel } from './AdminPanel';
@@ -212,10 +212,13 @@ export function LiveGames({
   games,
   sessions,
   onOnline,
+  now,
 }: {
   games: LiveGame[];
   sessions: StoredSession[];
   onOnline: (intent: Intent) => void;
+  /** Voor de tests; anders de huidige tijd. */
+  now?: number;
 }) {
   if (games.length === 0) return null;
   const twice = sameNames(games.map((g) => gameName(g.code, g.title, g.host)));
@@ -235,6 +238,12 @@ export function LiveGames({
                   <GameLabel name={name} code={game.code} withCode={twice.has(name)} />
                 </span>
                 <span className="live-info">{liveSummary(game)}</span>
+                <span className="live-when">
+                  Laatst actief{' '}
+                  <time dateTime={new Date(game.at).toISOString()} title={activityTitle(game.at)}>
+                    {activityTime(game.at, now)}
+                  </time>
+                </span>
               </div>
               <ul className="live-players" aria-label={`Spelers in ${label}`}>
                 {game.players.map((p, i) => (
