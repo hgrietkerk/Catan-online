@@ -73,6 +73,24 @@ describe('spel helemaal stoppen', () => {
     expect(manager.rooms.has(code)).toBe(true);
   });
 
+  it('in de wachtkamer: de host heft hem op (iedereen weg), of gaat alleen zelf weg (de volgende wordt host)', async () => {
+    const { manager, send, hans, code, store } = setup();
+    const anna = new FakeConn();
+    send(anna, { type: 'join', code, name: 'Anna' });
+    send(hans, { type: 'end' });
+    expect(manager.rooms.has(code)).toBe(false);
+    expect(await store.load()).toEqual([]);
+    expect(anna.last('error')).toMatchObject({ code: 'ROOM_CLOSED', message: 'Hans heeft de wachtkamer opgeheven.' });
+
+    const second = setup();
+    const bram = new FakeConn();
+    second.send(bram, { type: 'join', code: second.code, name: 'Bram' });
+    second.send(second.hans, { type: 'leave' });
+    const room = second.manager.rooms.get(second.code)!;
+    expect(room.members.map((m) => m.name)).toEqual(['Bram']);
+    expect(bram.last('room')!.room.players[0]).toMatchObject({ name: 'Bram', isHost: true });
+  });
+
   it('alleen tegen bots: stoppen ruimt de kamer op', () => {
     const { manager, send, hans, code } = setup();
     send(hans, { type: 'addBot' });

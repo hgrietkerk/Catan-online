@@ -599,6 +599,22 @@ function Leave() {
         <li>De code en de link zijn je persoonlijke sleutel: wie ze heeft, speelt op jouw plek. Deel ze niet met anderen.</li>
       </ul>
 
+      <h3>Uit de wachtkamer</h3>
+      <ul>
+        <li>
+          Tik op <strong>Eiland</strong> linksboven: je gaat naar het startscherm en je plek blijft bewaard. Terug via{' '}
+          <strong>Verder spelen</strong>.
+        </li>
+        <li>
+          Doe je toch niet mee? Tik onderin op <strong>Kamer verlaten</strong>: je plek komt vrij.
+        </li>
+        <li>
+          De host tikt onderin op <strong>Annuleren</strong>: de wachtkamer verdwijnt. Zitten er al anderen aan tafel, dan vraagt
+          Eiland eerst of je hem opheft (iedereen moet weg) of dat <strong>alleen jij weggaat</strong>; de volgende aan tafel
+          wordt dan host.
+        </li>
+      </ul>
+
       <h3>Spel stoppen voor iedereen</h3>
       <ul>
         <li>

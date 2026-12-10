@@ -781,7 +781,10 @@ export class RoomManager {
       const host = room.host;
       return this.error(conn, 'NOT_HOST', `Alleen ${host?.name ?? 'de host'} kan het spel voor iedereen stoppen.`);
     }
-    const message = `${member.name} heeft ${room.settings.name ? `het spel ${room.settings.name}` : 'het spel'} gestopt.`;
+    const message =
+      room.status === 'lobby'
+        ? `${member.name} heeft de wachtkamer opgeheven.`
+        : `${member.name} heeft ${room.settings.name ? `het spel ${room.settings.name}` : 'het spel'} gestopt.`;
     this.sessions.delete(conn);
     for (const m of room.members) {
       if (m === member || m.bot) continue;

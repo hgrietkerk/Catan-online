@@ -5451,6 +5451,13 @@ a.button.whatsapp,
   line-height: 1.4;
 }
 
+/* Annuleren (host) of Kamer verlaten: rustig naast Start het spel. */
+.lobby-cancel {
+  min-height: 56px;
+  padding: 0 20px;
+  font-size: 16px;
+}
+
 .lobby-start {
   min-height: 56px;
   padding: 0 26px;

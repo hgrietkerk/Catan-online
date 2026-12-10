@@ -42,6 +42,61 @@ export function EndGameDialog({ others, onEnd, onClose }: { others: string[]; on
   );
 }
 
+/** Op het startscherm, als je uit de wachtkamer naar het startscherm gaat: je plek blijft. */
+export function lobbyHomeMessage(label: string): string {
+  return `Je plek in ${label} blijft bewaard. Je gaat terug via Verder spelen.`;
+}
+
+/**
+ * De host annuleert de wachtkamer terwijl er al anderen aan tafel zitten: nog één keer vragen. Opheffen
+ * (iedereen weg, de uitnodiging werkt niet meer) of alleen zelf weggaan (`successor` wordt host).
+ */
+export function LobbyCancelDialog({
+  others,
+  successor,
+  onEnd,
+  onLeave,
+  onClose,
+}: {
+  others: string[];
+  successor: string;
+  onEnd: () => void;
+  onLeave: () => void;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  const names = others.length > 1 ? `${others.slice(0, -1).join(', ')} en ${others.at(-1)}` : others[0];
+  return (
+    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="cancel-title" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="dialog leave-dialog">
+        <h2 id="cancel-title">Wachtkamer opheffen?</h2>
+        <p>
+          {names} {others.length === 1 ? 'zit' : 'zitten'} al aan tafel. Hef je de wachtkamer op, dan {others.length === 1 ? 'moet' : 'moeten'}{' '}
+          {others.length === 1 ? 'die' : 'zij'} ook weg en werkt de uitnodiging niet meer.
+        </p>
+        <p className="muted small">
+          Wil je zelf niet meedoen, maar mogen de anderen wel verder? Kies <strong>Alleen ik ga weg</strong>: dan wordt {successor} host.
+        </p>
+        <div className="button-row">
+          <button type="button" className="danger" onClick={onEnd}>
+            Ja, opheffen
+          </button>
+          <button type="button" onClick={onLeave}>
+            Alleen ik ga weg
+          </button>
+          <button type="button" onClick={onClose} autoFocus>
+            Nee
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** Op het startscherm na het uitstappen. */
 export function quitMessage(label: string): string {
   return `Je bent uit ${label} gestapt. Een bot speelt je plek verder.`;
