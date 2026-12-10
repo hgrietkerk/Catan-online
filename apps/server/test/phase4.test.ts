@@ -1,4 +1,4 @@
-import { chooseBotAction, createRandom, mustDiscard, type GameState } from '@catan-online/engine';
+import { chooseBotAction, createRandom, mustDiscard, STANDARD_GRAPH, type GameState } from '@catan-online/engine';
 import { DEFAULT_SETTINGS, type ClientMessage, type RoomSettings, type ServerMessage } from '@catan-online/protocol';
 import { describe, expect, it } from 'vitest';
 import { restoredSettings, RoomManager, waitingFor, type Connection } from '../src/rooms.js';
@@ -263,6 +263,102 @@ describe('automatische piloot', () => {
     expect(member.away).toBe(false);
     expect(member.selfBot).toBe(false);
     expect(mine.last('room')!.room.players.find((p) => p.id === first)!.autopilot).toBe(false);
+  });
+
+  describe('bot voor mij: alleen bij ruilen', () => {
+    /** Drie mensen op je gemak, in de hoofdfase van `a`. `b` kan met graan een dorp bouwen; `c` heeft er niets aan. */
+    function tradeTable() {
+      const store = new MemoryStore();
+      const t = setup({ humans: 3, turnSeconds: null, store });
+      t.send(t.conns[0]!, { type: 'start' });
+      const g = t.room().game!;
+      const a = g.currentPlayer;
+      const [b, c] = [1, 2].map((i) => (a + i) % 3) as [number, number];
+      g.phase = 'main';
+      g.turn = 3;
+      g.setupIndex = g.setupOrder.length;
+      g.hasRolled = true;
+      g.edges[STANDARD_GRAPH.hexes[0]!.edges[0]!] = b; // een weg met plek voor een dorp
+      const give = (p: number, amount: Partial<Record<'wood' | 'brick' | 'wool' | 'grain' | 'ore', number>>) => {
+        for (const [r, n] of Object.entries(amount) as ['wood', number][]) {
+          g.bank[r] -= n;
+          g.players[p]!.hand[r] += n;
+        }
+      };
+      give(a, { grain: 1 });
+      give(b, { wood: 1, brick: 1, wool: 1, ore: 1 });
+      give(c, { ore: 1 });
+      const conn = (p: number) => connFor(t.conns, p)!;
+      const offer = () => {
+        t.send(conn(a), { type: 'action', seq: 1, action: { type: 'offerTrade', give: { grain: 1 }, receive: { ore: 1 } } });
+        t.manager.tick(); // de server ziet het voorstel
+        return t.room().game!.tradeOffer!;
+      };
+      const response = (p: number) => t.room().game!.tradeOffer?.responses[p];
+      return { ...t, store, a, b, c, conn, offer, response };
+    }
+
+    it('ja na een paar tellen als het een dorp oplevert, anders pas na een minuut nee', async () => {
+      const { manager, send, time, store, a, b, c, conn, offer, response } = tradeTable();
+      send(conn(b), { type: 'botMode', mode: 'trade' });
+      send(conn(c), { type: 'botMode', mode: 'trade' });
+      // Alleen jij ziet dat de bot je ruilvoorstellen beantwoordt.
+      expect(conn(b).last('room')!.room.tradeBot).toBe(true);
+      expect(conn(a).last('room')!.room.tradeBot).toBeUndefined();
+      expect(conn(a).last('room')!.room.players.find((p) => p.id === b)).toMatchObject({ autopilot: false });
+      expect(conn(a).last('room')!.room.players.find((p) => p.id === b)!.selfBot).toBeUndefined();
+
+      offer();
+      time.advance(4_000);
+      manager.tick();
+      expect(response(b)).toBe('pending'); // niet meteen: dan zie je dat het een bot is
+      time.advance(3_000);
+      manager.tick();
+      expect(response(b)).toBe('accepted');
+      expect(response(c)).toBe('pending');
+      time.advance(50_000);
+      manager.tick();
+      expect(response(c)).toBe('pending');
+      time.advance(4_000);
+      manager.tick();
+      expect(response(c)).toBe('rejected');
+      expect(manager.rooms.get(conn(a).last('room')!.room.code)!.game!.tradeOffer!.from).toBe(a);
+
+      // Bewaard (ook na een herstart), en weer uit te zetten.
+      const saved = (await store.load())[0]!.room.members;
+      expect(saved.find((m) => m.id === b)!.tradeBot).toBe(true);
+      send(conn(b), { type: 'botMode', mode: 'off' });
+      expect(conn(b).last('room')!.room.tradeBot).toBeUndefined();
+      expect((await store.load())[0]!.room.members.find((m) => m.id === b)!.tradeBot).toBeUndefined();
+    });
+
+    it('wie zelf eerder antwoordt, gaat voor; zonder ruilhulp antwoordt de bot niet', () => {
+      const { manager, send, time, b, c, conn, offer, response } = tradeTable();
+      send(conn(b), { type: 'botMode', mode: 'trade' });
+      const { id } = offer();
+      send(conn(b), { type: 'action', seq: 2, action: { type: 'respondTrade', offerId: id, accept: false } });
+      time.advance(120_000);
+      manager.tick();
+      expect(response(b)).toBe('rejected');
+      expect(response(c)).toBe('pending'); // c heeft de ruilhulp niet aan
+    });
+
+    it('Alles en weer zelf spelen: de ruilhulp blijft zoals hij stond; Uit of Ruilen haalt de bot ook weg', () => {
+      const { send, room, b, conn } = tradeTable();
+      const member = () => room().members.find((m) => m.id === b)!;
+      send(conn(b), { type: 'botMode', mode: 'trade' });
+      send(conn(b), { type: 'botMode', mode: 'all' });
+      expect(member()).toMatchObject({ away: true, selfBot: true, tradeBot: true });
+      send(conn(b), { type: 'back' });
+      expect(member()).toMatchObject({ away: false, tradeBot: true });
+      // De bot nam het over omdat de tijd verliep: Uit zet hem ook uit.
+      member().away = true;
+      send(conn(b), { type: 'botMode', mode: 'off' });
+      expect(member()).toMatchObject({ away: false, tradeBot: false });
+      send(conn(b), { type: 'botMode', mode: 'all' });
+      send(conn(b), { type: 'botMode', mode: 'trade' });
+      expect(member()).toMatchObject({ away: false, selfBot: false, tradeBot: true });
+    });
   });
 
   it('een bot met een ruilvoorstel wacht niet eeuwig op een mens', () => {

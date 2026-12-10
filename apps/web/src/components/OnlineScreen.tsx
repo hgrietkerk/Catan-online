@@ -24,7 +24,7 @@ import { useCall, type CallControls } from '../online/useCall';
 import { usePush, type PushControls } from '../online/usePush';
 import { GuideButton } from './Guide';
 import { LeaveDialog } from './LeaveDialog';
-import { selfBotMessage, SelfBotToggle } from './SelfBot';
+import { BotModePicker, botModeOf, selfBotMessage } from './SelfBot';
 import { RoomNameField, RoomTitle } from './RoomName';
 import { NotifyPanel, whatsappLink } from './NotifyPanel';
 import { OtherDeviceDialog } from './OtherDevice';
@@ -603,7 +603,6 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
   }, [room.players]);
   const onAutopilot = me !== null && autopilot[me] === true && view.phase !== 'gameOver';
   const selfBot = room.players.find((p) => p.id === me)?.selfBot === true;
-  const setSelfBot = (on: boolean) => (on ? client.away() : client.back());
   // De anderen rondom het bord, of (uit) alles in de zijbalk zodat het bord groter wordt.
   const [around, setAround] = useState(loadSeatsAround);
   const setSeatsAround = (next: boolean) => {
@@ -697,7 +696,9 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
         barExtra={!phoneBar && <RoomTabs rooms={otherRooms} onSwitch={onSwitch} />}
         menuExtra={
           <>
-            {me !== null && view.phase !== 'gameOver' && <SelfBotToggle on={onAutopilot} onChange={setSelfBot} />}
+            {me !== null && view.phase !== 'gameOver' && (
+              <BotModePicker mode={botModeOf(onAutopilot, room.tradeBot === true)} onChange={(mode) => client.botMode(mode)} />
+            )}
             {phoneBar && otherRooms.length > 0 && <MenuRooms rooms={otherRooms} onSwitch={onSwitch} />}
           </>
         }
@@ -762,7 +763,6 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
             muted={mutedNames}
             adult={!room.settings.chatFilter}
             bots={chatBots(snapshot, room)}
-            onBanner={openBanner}
           />
         }
         social={social}

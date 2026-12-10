@@ -11,8 +11,6 @@ interface Props {
   adult?: boolean;
   /** Bots die meepraten (als de server aan Claude gekoppeld is): voor de tip zolang de chat leeg is. */
   bots?: string[];
-  /** Een spandoek laten vliegen (alleen spelers, in het spel): de knop ✈️ naast "Stuur". */
-  onBanner?: () => void;
 }
 
 /** "Noem een bot bij naam, bijvoorbeeld „Hoi Ada”, en hij praat terug." */
@@ -50,7 +48,7 @@ function Stamp({ at }: { at: number }) {
   );
 }
 
-export function Chat({ messages: all, onSend, muted, adult, bots = [], onBanner }: Props) {
+export function Chat({ messages: all, onSend, muted, adult, bots = [] }: Props) {
   const [text, setText] = useState('');
   const messages = muted && muted.size > 0 ? all.filter((m) => m.player === null || !muted.has(m.from)) : all;
   const hidden = all.length - messages.length;
@@ -111,11 +109,6 @@ export function Chat({ messages: all, onSend, muted, adult, bots = [], onBanner 
         <button type="submit" disabled={!text.trim()}>
           Stuur
         </button>
-        {onBanner && (
-          <button type="button" className="chat-plane" onClick={onBanner} aria-label="Spandoek laten vliegen" title="Spandoek laten vliegen">
-            <span aria-hidden>✈️</span>
-          </button>
-        )}
       </form>
     </section>
   );

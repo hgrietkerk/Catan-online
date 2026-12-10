@@ -2,7 +2,6 @@ import type { PlayerId } from '@catan-online/engine';
 import { BANNER_HOURS, cleanBannerText, DEFAULT_BANNER_HOURS, MAX_BANNER_LENGTH, type Banner, type BannerHours } from '@catan-online/protocol';
 import { useEffect, useId, useRef, useState } from 'react';
 import { timeLeft } from '../game/banners';
-import { useSeaLife } from '../game/seaLife';
 import { useMediaQuery } from '../game/useMediaQuery';
 import { PlayerDot } from './Panels';
 import { TowPreview } from './SeaLife';
@@ -31,7 +30,6 @@ export function BannerDialog({ banners, me, myName, onSend, onRemove, onClose, n
   const now = fixedNow ?? clock;
   const ref = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const { on: seaLife } = useSeaLife();
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
 
   const closeRef = useRef(onClose);
@@ -109,11 +107,9 @@ export function BannerDialog({ banners, me, myName, onSend, onRemove, onClose, n
           {mine && <p className="muted small">Een nieuw spandoek vervangt het jouwe dat nu rondvliegt.</p>}
         </form>
 
-        {(reduced || !seaLife) && (
+        {reduced && (
           <p className="banner-note small">
-            {reduced
-              ? 'Dit apparaat staat op minder beweging, dus hier vliegt niets. De anderen zien je spandoek wel, en het staat in de chat.'
-              : 'Zeeleven staat uit op dit apparaat (Menu → Zeeleven), dus jij ziet het vliegtuigje niet. De anderen wel, en het staat in de chat.'}
+            Dit apparaat staat op minder beweging, dus hier vliegt niets. De anderen zien je spandoek wel, en het staat in de chat.
           </p>
         )}
 

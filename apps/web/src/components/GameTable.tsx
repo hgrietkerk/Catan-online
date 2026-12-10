@@ -29,7 +29,7 @@ import { DiceStats } from './DiceStats';
 import { DiceTray, lastRoll } from './DiceTray';
 import { FxLayer } from './FxLayer';
 import { GameMenu } from './GameMenu';
-import { SeaLife, SeaLifeToggle } from './SeaLife';
+import { SeaLife } from './SeaLife';
 import type { SkyMessage } from '../game/seaLife';
 import { GuideButton } from './Guide';
 import { describeRules } from './HouseRules';
@@ -48,7 +48,6 @@ import { WinnerDialog } from './WinnerDialog';
 import { useMediaQuery } from '../game/useMediaQuery';
 import { canTilt, loadTilt, saveTilt } from '../game/boardTilt';
 import { useMood } from '../game/dayPart';
-import { MoodPicker } from './MoodPicker';
 
 export interface GameTableProps {
   view: PlayerView;
@@ -111,7 +110,7 @@ export interface GameTableProps {
   review?: ReviewSource;
   /** Berichten van spelers op het spandoek (online): het vliegtuigje sleept ze geregeld over het eiland. */
   skyMessages?: SkyMessage[];
-  /** Het venster "Spandoek" openen (alleen spelers, online). */
+  /** Het venster "Spandoek" openen (alleen spelers, online): de knop ✈️ in de kopbalk. */
   onBanner?: () => void;
 }
 
@@ -436,6 +435,17 @@ export function GameTable(props: GameTableProps) {
               {tilt ? 'Plat bord' : '3D-bord'}
             </button>
           )}
+          {props.onBanner && (
+            <button
+              type="button"
+              className="bar-button icon"
+              aria-label="Spandoek laten vliegen"
+              title="Spandoek laten vliegen"
+              onClick={props.onBanner}
+            >
+              <span aria-hidden>✈️</span>
+            </button>
+          )}
           <GuideButton
             className="bar-button icon"
             topic={props.online && isAsyncGame({ turnSeconds: props.turnSeconds ?? null }) ? 'async' : 'rules'}
@@ -459,21 +469,16 @@ export function GameTable(props: GameTableProps) {
             <span aria-hidden>{soundOn ? '🔊' : '🔇'}</span>
           </button>
           <GameMenu
-            items={[
-              ...tabs.map(([id, label]) => ({
-                label,
-                icon: TAB_ICON[id],
-                open: drawer.open && tab === id,
-                // Nog een keer kiezen klapt de zijlade weer dicht.
-                onSelect: () => setDrawer({ open: !(drawer.open && tab === id), tab: id }),
-              })),
-              ...(props.onBanner ? [{ label: 'Spandoek', icon: '✈️', open: false, onSelect: props.onBanner }] : []),
-            ]}
+            items={tabs.map(([id, label]) => ({
+              label,
+              icon: TAB_ICON[id],
+              open: drawer.open && tab === id,
+              // Nog een keer kiezen klapt de zijlade weer dicht.
+              onSelect: () => setDrawer({ open: !(drawer.open && tab === id), tab: id }),
+            }))}
             extra={
               <>
                 {menuTilt}
-                <MoodPicker choice={mood.choice} part={mood.part} onChange={mood.setChoice} />
-                <SeaLifeToggle />
                 {props.menuExtra}
               </>
             }

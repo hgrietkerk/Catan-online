@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { BOT_EXPLANATION, LeaveDialog, pauseExplanation } from '../src/components/LeaveDialog';
-import { selfBotMessage, SelfBotToggle } from '../src/components/SelfBot';
+import { BotModePicker, botModeOf, selfBotMessage } from '../src/components/SelfBot';
 
 const noop = () => {};
 
@@ -49,12 +49,23 @@ describe('verlaten: even weg of het spel stoppen', () => {
 });
 
 describe('bot voor mij', () => {
-  it('de schakelaar in het menu staat aan of uit', () => {
-    const on = renderToStaticMarkup(<SelfBotToggle on onChange={noop} />);
-    expect(on).toContain('Bot voor mij');
-    expect(on).toMatch(/aria-pressed="true"[^>]*>Aan</);
-    const off = renderToStaticMarkup(<SelfBotToggle on={false} onChange={noop} />);
+  it('in het menu: uit, alleen ruilen of alles, met uitleg', () => {
+    const off = renderToStaticMarkup(<BotModePicker mode="off" onChange={noop} />);
+    expect(off).toContain('Bot voor mij');
+    expect(off.split('<button').length - 1).toBe(3);
     expect(off).toMatch(/aria-pressed="true"[^>]*>Uit</);
+    expect(off).toContain('Je speelt alles zelf.');
+    const trade = renderToStaticMarkup(<BotModePicker mode="trade" onChange={noop} />);
+    expect(trade).toMatch(/aria-pressed="true"[^>]*>Ruilen</);
+    expect(trade).toContain('ja als je er een dorp of stad mee kunt bouwen, anders na een minuut nee');
+    expect(trade).toContain('De anderen zien dit niet.');
+    expect(renderToStaticMarkup(<BotModePicker mode="all" onChange={noop} />)).toMatch(/aria-pressed="true"[^>]*>Alles</);
+  });
+
+  it('speelt de bot alles (ook als de tijd verliep), dan staat de keuze op Alles', () => {
+    expect(botModeOf(true, true)).toBe('all');
+    expect(botModeOf(false, true)).toBe('trade');
+    expect(botModeOf(false, false)).toBe('off');
   });
 
   it('de melding boven het bord zegt waarom de bot speelt', () => {

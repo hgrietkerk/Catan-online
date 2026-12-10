@@ -2,8 +2,7 @@ import { createGame, graphForBoard, type GameState } from '@catan-online/engine'
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { Board, type Highlights } from '../src/components/Board';
-import { MoodPicker } from '../src/components/MoodPicker';
-import { dayPartAt, loadMood, MOOD_CHOICES, nextDayPartChange, type DayPart } from '../src/game/dayPart';
+import { dayPartAt, nextDayPartChange, type DayPart } from '../src/game/dayPart';
 
 const at = (h: number, m = 0) => new Date(2026, 11, 4, h, m);
 const none: Highlights = { vertices: new Set(), edges: new Set(), hexes: new Set() };
@@ -55,11 +54,6 @@ describe('dagdelen: de klok', () => {
     expect(nextDayPartChange(at(3, 0))).toEqual(at(6));
     expect(nextDayPartChange(at(23, 15))).toEqual(new Date(2026, 11, 5, 6, 0));
   });
-
-  it('standaard volgt het eiland de klok (ook zonder opslag)', () => {
-    expect(loadMood()).toBe('klok');
-    expect(MOOD_CHOICES.map((c) => c.label)).toEqual(['Klok', 'Dag', 'Schemer', 'Nacht']);
-  });
 });
 
 describe('dagdelen: het bord', () => {
@@ -108,23 +102,5 @@ describe('dagdelen: het bord', () => {
     expect(html).toContain('class="board-scene tilted mood-nacht"');
     expect(html).toContain('class="stand-door"');
     expect(html).toContain('class="stand-window"');
-  });
-});
-
-describe('dagdelen: de keuze in het menu', () => {
-  it('klok: vier knoppen, wat het nu is en de tijden', () => {
-    const html = renderToStaticMarkup(<MoodPicker choice="klok" part="nacht" onChange={() => {}} />);
-    expect(html).toContain('aria-label="Sfeer op het eiland"');
-    expect(html).toContain('nu nacht');
-    expect(html).toContain('<button type="button" aria-pressed="true" title="Volgt de klok: dag 6–18 uur');
-    expect(html).toContain('Dag 6–18 uur, schemer 18–23 uur, nacht 23–6 uur.');
-    expect(html.split('<button').length - 1).toBe(4);
-  });
-
-  it('een vaste keuze: geen klokuitleg', () => {
-    const html = renderToStaticMarkup(<MoodPicker choice="schemer" part="schemer" onChange={() => {}} />);
-    expect(html).not.toContain('nu schemer');
-    expect(html).not.toContain('menu-mood-note');
-    expect(html).toContain('<button type="button" aria-pressed="true">Schemer</button>');
   });
 });

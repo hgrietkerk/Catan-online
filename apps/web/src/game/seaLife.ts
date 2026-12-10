@@ -1,4 +1,3 @@
-import { useSyncExternalStore } from 'react';
 
 /**
  * Leven op zee: af en toe gebeurt er iets in het open water rond het eiland of in de lucht erboven.
@@ -225,46 +224,4 @@ export const RAFT_CALLS = ['Hoi!', 'Help!', 'Land in zicht!', 'Iemand hout?', 'M
 export function forcedScene(search: string): SceneKind | null {
   const value = new URLSearchParams(search).get('zee');
   return SCENE_KINDS.includes(value as SceneKind) ? (value as SceneKind) : null;
-}
-
-const KEY = 'eiland.seaLife';
-
-/** Aan of uit, per apparaat bewaard. Standaard aan. */
-export function loadSeaLife(): boolean {
-  try {
-    return localStorage.getItem(KEY) !== 'off';
-  } catch {
-    return true;
-  }
-}
-
-export function saveSeaLife(on: boolean) {
-  try {
-    if (on) localStorage.removeItem(KEY);
-    else localStorage.setItem(KEY, 'off');
-  } catch {
-    // alleen een gemak
-  }
-}
-
-let current: boolean | null = null;
-const listeners = new Set<() => void>();
-const get = () => (current ??= loadSeaLife());
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-};
-
-/** Zet het leven op zee aan of uit (bewaard op dit apparaat); de zee volgt meteen. */
-export function setSeaLife(on: boolean) {
-  current = on;
-  saveSeaLife(on);
-  listeners.forEach((l) => l());
-}
-
-export function useSeaLife(): { on: boolean; setOn: (on: boolean) => void } {
-  const on = useSyncExternalStore(subscribe, get, () => true);
-  return { on, setOn: setSeaLife };
 }

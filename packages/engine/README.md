@@ -104,6 +104,13 @@ fouten naast elkaar passen.
 De server bewaart de zetten al (om te hervatten) en rekent de terugblik pas uit als iemand erom vraagt; aan één scherm
 bewaart de app zelf de beginstand en de zetten.
 
+### Ruilhulp: alleen ruilvoorstellen beantwoorden
+
+`tradeHelperAnswer` (`src/bots/tradeHelper.ts`) is het antwoord voor *Bot voor mij → Ruilen*: ja als de ruil je een dorp
+(met een vrije plek aan je eigen weg en een stuk in voorraad) of een stad (op een eigen dorp) oplevert die je nu nog
+niet kunt bouwen, en je niets inlevert wat je al kon bouwen (`tradeGain`); anders nee. `null` als er voor jou niets te
+beantwoorden is. Wanneer het antwoord gegeven wordt (een paar tellen, of een minuut voor nee), regelt de server.
+
 ## Acties
 
 `placeSettlement`, `placeRoad`, `buildCity`, `rollDice`, `discard`, `moveRobber`, `steal`, `buyDevCard`, `playKnight`, `playRoadBuilding`, `playYearOfPlenty`, `playMonopoly`, `bankTrade`, `offerTrade`, `respondTrade`, `counterTrade`, `confirmTrade`, `cancelTrade`, `endTurn` (in de bouwronde: "klaar") — zie `src/types.ts`.
@@ -136,3 +143,4 @@ npm run build
 ```
 
 De simulatietests controleren na de stappen o.a.: 19 kaarten per grondstof (bank + handen), 25 ontwikkelingskaarten in totaal, stukken op het bord + voorraad, afstandsregel, dat elke actie uit `legalActions` slaagt, en dat het opnieuw afspelen van de actielog exact dezelfde eindstatus geeft.
+

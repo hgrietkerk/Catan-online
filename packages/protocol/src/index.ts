@@ -272,6 +272,13 @@ export function cleanSettings(value: unknown): Partial<RoomSettings> | null {
   return Object.keys(result).length > 0 ? result : null;
 }
 
+/**
+ * "Bot voor mij": `off` (zelf spelen), `trade` (de bot beantwoordt alleen ruilvoorstellen: ja als het je
+ * een dorp of stad oplevert, anders na een minuut nee) of `all` (de bot speelt alles, zoals `away`).
+ */
+export type BotMode = 'off' | 'trade' | 'all';
+export const BOT_MODES: readonly BotMode[] = ['off', 'trade', 'all'];
+
 export type ClientMessage =
   /** `pin`: om later op een ander apparaat terug te komen (zie `PIN_LENGTH`). */
   | { type: 'create'; name: string; pin?: string }
@@ -292,6 +299,8 @@ export type ClientMessage =
   | { type: 'back' }
   /** Even niet meedoen: de bot speelt meteen voor je, tot je zelf weer speelt (`back` of een eigen zet). */
   | { type: 'away' }
+  /** "Bot voor mij" in het menu: uit, alleen ruilvoorstellen beantwoorden, of alles (zoals `away`). */
+  | { type: 'botMode'; mode: BotMode }
   /** Een emoji-reactie naar de hele kamer. */
   | { type: 'react'; emoji: Reaction }
   /** Een speler die lang nadenkt een seintje geven. */
@@ -418,6 +427,8 @@ export interface RoomInfo {
   settings: RoomSettings;
   /** Spandoeken die nu rondvliegen (hooguit één per speler). */
   banners?: Banner[];
+  /** Alleen voor jou (de anderen zien het niet): de bot beantwoordt je ruilvoorstellen (`botMode` `trade`). */
+  tradeBot?: boolean;
 }
 
 /**
@@ -743,6 +754,8 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return REACTIONS.includes(data.emoji as Reaction) ? { type: 'react', emoji: data.emoji as Reaction } : null;
     case 'rematch':
       return typeof data.ready === 'boolean' ? { type: 'rematch', ready: data.ready } : null;
+    case 'botMode':
+      return BOT_MODES.includes(data.mode as BotMode) ? { type: 'botMode', mode: data.mode as BotMode } : null;
     case 'presence':
       return typeof data.visible === 'boolean' ? { type: 'presence', visible: data.visible } : null;
     case 'call':

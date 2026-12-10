@@ -385,8 +385,7 @@ function Online({ context }: { context: GuideContext }) {
         </li>
         <li>
           Het eiland volgt de klok: overdag licht, van 18 tot 23 uur <strong>schemer</strong> en van 23 tot 6 uur{' '}
-          <strong>nacht</strong>, met lichtjes in de huizen en vuurvliegjes in het bos. Onder <strong>Menu → Sfeer</strong>{' '}
-          kies je de klok of altijd dag, schemer of nacht.
+          <strong>nacht</strong>, met lichtjes in de huizen en vuurvliegjes in het bos.
         </li>
         <li>
           Het eiland leeft: bomen wiegen, schapen grazen, molens draaien, uit de steenoven komt rook, golfjes rollen naar
@@ -396,12 +395,12 @@ function Online({ context }: { context: GuideContext }) {
           Ook op zee gebeurt af en toe iets: een <strong>vliegtuigje met een spandoek</strong> (soms met een aanmoediging
           voor een van jullie), meeuwen, een duikboot die boven komt en weer duikt, een haai die rondjes zwemt, een
           schipbreukeling op een vlot, een schip dat zinkt (de bemanning roeit weg), een walvis die blaast, springende
-          dolfijnen en flessenpost. Het blijft in open water, nooit over het bord of je kaarten; vind je het afleiden, zet
-          het dan uit onder <strong>Menu → Zeeleven</strong>.
+          dolfijnen en flessenpost. Het blijft in open water, nooit over het bord of je kaarten; met <em>minder beweging</em>{' '}
+          blijft het weg.
         </li>
         <li>
-          Zelf iets op het <strong>spandoek</strong>? Kies <strong>Menu → ✈️ Spandoek</strong> (of ✈️ naast Stuur in de
-          chat), typ een bericht van hooguit 40 tekens en kies hoe lang het rondvliegt: 1, 2, 4 of 8 uur. Het vliegtuigje
+          Zelf iets op het <strong>spandoek</strong>? Tik op <strong>✈️</strong> in de kopbalk, typ een bericht van hooguit
+          40 tekens en kies hoe lang het rondvliegt: 1, 2, 4 of 8 uur. Het vliegtuigje
           komt er meteen mee langs en daarna om de paar minuten, bij iedereen die Eiland open heeft; wie later kijkt, ziet
           het dan als eerste. Het bericht staat ook in de chat. Een nieuw spandoek vervangt het jouwe; weghalen kan in
           hetzelfde venster.
@@ -541,15 +540,22 @@ function Leave() {
       <h3>Bot voor mij — even niet meedoen</h3>
       <ul>
         <li>
-          Wil je even niet meedoen? Zet in het <strong>Menu</strong> <strong>Bot voor mij</strong> op Aan, of kies bij Verlaten{' '}
-          <strong>Bot laten spelen</strong>. Een bot neemt je plek dan meteen over, ook op je gemak en zonder tijdslimiet. Zo
-          hoeft niemand op je te wachten.
+          Wil je even niet meedoen? Zet in het <strong>Menu</strong> <strong>Bot voor mij</strong> op <strong>Alles</strong>, of
+          kies bij Verlaten <strong>Bot laten spelen</strong>. Een bot neemt je plek dan meteen over, ook op je gemak en zonder
+          tijdslimiet. Zo hoeft niemand op je te wachten.
         </li>
         <li>
           Je kunt blijven meekijken. Zelf weer spelen: tik op <strong>Zelf verder spelen</strong> boven het bord, zet Bot voor mij
           op Uit, of doe gewoon zelf een zet.
         </li>
         <li>De anderen zien bij jouw naam <strong>bot speelt</strong>. Seintjes krijg je zolang niet.</li>
+        <li>
+          Wil je alleen geen ruilvoorstellen missen? Kies <strong>Ruilen</strong>: je speelt zelf, en de bot beantwoordt de
+          ruilvoorstellen van de anderen. Kun je met de ruil een <strong>dorp of stad</strong> bouwen, dan zegt hij na een paar
+          tellen ja (wie het voorstel deed, kiest daarna nog of de ruil doorgaat). Anders zegt hij na een minuut nee, zodat
+          niet meteen opvalt dat er een bot antwoordt. Antwoord je zelf eerder, dan telt jouw antwoord. De anderen zien niet
+          dat je dit aan hebt, en een seintje over een ruilvoorstel krijg je dan niet.
+        </li>
       </ul>
 
       <h3>Terugkomen met je pincode</h3>
