@@ -38,6 +38,11 @@ export interface StoredRoom {
   initialGame: GameState | null;
   createdAt: number;
   updatedAt: number;
+  /**
+   * Laatst iets gedaan door een speler (ms). Ontbreekt bij kamers van vóór dit veld: dan geldt `updatedAt`.
+   * Zo telt een herstart van de server (nieuwe versie) niet als activiteit.
+   */
+  lastActivity?: number;
   /** Einde van wat de beurtklok nu telt (ter info; de klok zelf staat in `clock`). */
   deadline?: number | null;
   /** Beurtklok, zodat een lange beurttijd een herstart overleeft. */

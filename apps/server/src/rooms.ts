@@ -372,8 +372,11 @@ export class RoomManager {
   handle(conn: Connection, msg: ClientMessage): void {
     const now = this.opts.now();
     const session = this.sessions.get(conn);
-    if (session) session.room.lastActivity = now;
-    if (session?.member) session.member.lastSeen = now;
+    // Alleen spelers tellen als activiteit; meekijken houdt een vergeten spel niet in leven.
+    if (session?.member) {
+      session.room.lastActivity = now;
+      session.member.lastSeen = now;
+    }
 
     switch (msg.type) {
       case 'create':
@@ -478,8 +481,8 @@ export class RoomManager {
     if (!session) return;
     this.sessions.delete(conn);
     const { room, member } = session;
-    room.lastActivity = this.opts.now();
     if (member) {
+      room.lastActivity = this.opts.now();
       if (member.conn === conn) {
         member.conn = null;
         member.call = null; // wie weg is, hangt op
@@ -552,7 +555,9 @@ export class RoomManager {
     const now = this.opts.now();
     for (const { room: stored, events } of loaded) {
       if (this.rooms.has(stored.code)) continue;
-      const room = new Room(stored.code, now, stored.createdAt);
+      // Laatst actief zoals opgeslagen: een herstart (nieuwe versie) is geen activiteit, anders zou elk
+      // spel na een uitrol "net" actief lijken en zou het opruimen van verlaten kamers steeds opnieuw beginnen.
+      const room = new Room(stored.code, Math.min(now, stored.lastActivity ?? stored.updatedAt), stored.createdAt);
       room.status = stored.status;
       room.hostToken = stored.hostToken;
       room.settings = restoredSettings(stored.settings);
@@ -1616,7 +1621,7 @@ export class RoomManager {
       member.visible = true; // tot de browser zegt dat Eiland niet in beeld is
     }
     this.sessions.set(conn, { room, member });
-    room.lastActivity = this.opts.now();
+    if (member) room.lastActivity = this.opts.now();
 
     conn.send({
       type: 'welcome',
@@ -1841,6 +1846,7 @@ export class RoomManager {
       initialGame: room.initialGame,
       createdAt: room.createdAt,
       updatedAt: this.opts.now(),
+      lastActivity: room.lastActivity,
       deadline: room.deadline,
       clock: room.clock,
     };
