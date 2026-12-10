@@ -100,6 +100,16 @@ log(
       : 'beheer staat aan (ADMIN_KEY)',
 );
 
+/** Nu bezig: met `LIVE_GAMES_KEY` (minstens 8 tekens) ziet alleen wie het wachtwoord heeft de lopende spellen. */
+const liveGamesKey = process.env.LIVE_GAMES_KEY?.trim() || null;
+log(
+  !liveGamesKey
+    ? 'geen LIVE_GAMES_KEY: Nu bezig is voor iedereen te zien'
+    : liveGamesKey.length < ADMIN_KEY_MIN_LENGTH
+      ? `LIVE_GAMES_KEY is korter dan ${ADMIN_KEY_MIN_LENGTH} tekens: Nu bezig staat voor iedereen uit`
+      : 'Nu bezig alleen met wachtwoord (LIVE_GAMES_KEY)',
+);
+
 const store = await openStore();
 const push = await createPushNotifier(store, process.env, log);
 const app = createApp({
@@ -116,6 +126,7 @@ const app = createApp({
     botChatPerHour,
   },
   adminKey,
+  liveGamesKey,
   health: { databaseConfig, turn: turnUrls.length > 0, push: push !== null, botChat: botChat !== null },
 });
 const restored = app.manager.restore(await store.load());

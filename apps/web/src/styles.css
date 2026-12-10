@@ -263,6 +263,7 @@ button.big {
 
 input[type='text'],
 input[type='number'],
+input[type='password'],
 input:not([type]) {
   background: #fff;
   border: 1px solid var(--border);
@@ -275,6 +276,7 @@ input:not([type]) {
 
 input[type='text']:focus,
 input[type='number']:focus,
+input[type='password']:focus,
 input:not([type]):focus,
 select:focus {
   box-shadow: 0 0 0 3px var(--turn);
@@ -5044,6 +5046,87 @@ input.code-input {
   font-weight: 400;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
+}
+
+/* Kop met "Op slot" rechts (alleen als je Nu bezig met een wachtwoord opende). */
+.live-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+button.live-lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.lock-icon {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Nu bezig met een wachtwoord op de server: ingeklapt tot een kop; uitklappen geeft het wachtwoordveld. */
+.live-games.live-locked {
+  gap: 0;
+  padding: 0;
+}
+
+.live-toggle-h {
+  display: block;
+  font-size: inherit;
+}
+
+button.live-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 18px;
+  background: none;
+  border: 0;
+  border-radius: inherit;
+  text-align: left;
+}
+
+button.live-toggle:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+.live-toggle .lock-icon {
+  color: var(--text-muted);
+}
+
+.live-toggle-title {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 19px;
+}
+
+.live-toggle-hint {
+  margin-left: auto;
+  font-family: var(--sans);
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.live-toggle[aria-expanded='true'] .menu-chevron {
+  transform: rotate(180deg);
+}
+
+.live-unlock {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 18px 16px;
 }
 
 button.live-watch {

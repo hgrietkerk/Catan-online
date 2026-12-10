@@ -125,12 +125,14 @@ describe('uitleg', () => {
     expect(leave).toContain('De host tikt onderin op Annuleren: de wachtkamer verdwijnt.');
     expect(leave).toContain('of dat alleen jij weggaat; de volgende aan tafel wordt dan host.');
     expect(leave).toContain('neemt een bot je plek voorgoed over');
-    expect(leave).toContain('Meekijken kan wel, via Nu bezig op het startscherm.');
+    expect(leave).toContain('Meekijken kan wel, met de link van het spel of via Nu bezig op het startscherm.');
     expect(leave).toContain('Is een kamer intussen opgeheven (of ben je eruit gestapt), dan verdwijnt hij daar meteen.');
     expect(leave).not.toContain('🔑');
     expect(leave).toContain('Vergeten? Ga verder op het apparaat waarop je meedeed');
     expect(online).toContain('Op het startscherm staan bij Nu bezig alle spellen die lopen, met wanneer er voor het laatst iets gebeurde');
     expect(online).toContain('Meepraten in de chat mag; achter je naam staat dan kijker');
+    expect(online).toContain('Staat er een slotje bij Nu bezig, dan heeft de beheerder het afgeschermd');
+    expect(online).toContain('tot je op Op slot tikt');
   });
 
   it('zegt alleen iets over "dit spel" als er een online spel is', () => {

@@ -1,10 +1,10 @@
-import { cleanName, cleanPin, cleanRoomCode, gameName, MAX_NAME_LENGTH, roomLabel, ROOM_CODE_LENGTH, type LiveGame, type MyGame } from '@catan-online/protocol';
-import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { ADMIN_KEY_MIN_LENGTH, cleanName, cleanPin, cleanRoomCode, gameName, MAX_NAME_LENGTH, roomLabel, ROOM_CODE_LENGTH, type LiveGame, type MyGame } from '@catan-online/protocol';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react';
 import { PLAYER_COLORS } from '../game/labels';
 import { TRAINING_NOTE } from '../game/settings';
 import type { HotseatGame, HouseRules as HouseRulesOptions } from '../game/useHotseatGame';
 import type { Intent } from '../online/client';
-import { activityTime, activityTitle, liveSummary, useLiveGames } from '../online/liveGames';
+import { activityTime, activityTitle, LIVE_PROBLEMS, liveSummary, useLiveGames, type LiveAccess, type LiveProblem } from '../online/liveGames';
 import { gameSummary, refreshSeats } from '../online/myRooms';
 import { loadName, loadPin, loadSessions, rememberSessions, saveName, savePin, type StoredSession } from '../online/session';
 import { AdminPanel } from './AdminPanel';
@@ -107,7 +107,15 @@ export function StartScreen(props: Props) {
           }}
         />
       )}
-      <LiveGames games={live.filter((g) => !stopped.includes(g.code))} sessions={sessions} onOnline={props.onOnline} />
+      <LiveGames
+        games={live.games.filter((g) => !stopped.includes(g.code))}
+        access={live.access}
+        unlocked={live.unlocked}
+        onUnlock={live.unlock}
+        onLock={live.lock}
+        sessions={sessions}
+        onOnline={props.onOnline}
+      />
       <AdminPanel
         onStopped={(code) => {
           setStopped((list) => [...list, code]);
@@ -205,27 +213,48 @@ function Resume({
 }
 
 /**
- * Nu bezig: alle spellen die lopen, voor iedereen. Meekijken kan overal (je ziet het bord, de punten en het
- * gesprek, geen kaarten); in een spel waar je zelf in zit, ga je verder op je plek.
+ * Nu bezig: alle spellen die lopen. Meekijken kan overal (je ziet het bord, de punten en het gesprek, geen kaarten);
+ * in een spel waar je zelf in zit, ga je verder op je plek. Heeft de server een wachtwoord (`LIVE_GAMES_KEY`), dan is
+ * het blok ingeklapt tot je dat invult (`access` is dan `locked`); daarna kun je het weer op slot doen.
  */
 export function LiveGames({
   games,
+  access = 'open',
+  unlocked = false,
+  onUnlock,
+  onLock,
   sessions,
   onOnline,
   now,
 }: {
   games: LiveGame[];
+  access?: LiveAccess;
+  /** Geopend met het wachtwoord van dit apparaat. */
+  unlocked?: boolean;
+  onUnlock?: (key: string) => Promise<LiveProblem | null>;
+  onLock?: () => void;
   sessions: StoredSession[];
   onOnline: (intent: Intent) => void;
   /** Voor de tests; anders de huidige tijd. */
   now?: number;
 }) {
-  if (games.length === 0) return null;
+  if (access === 'off') return null;
+  if (access === 'locked') return <LiveLocked onUnlock={onUnlock} />;
+  if (games.length === 0 && !unlocked) return null;
   const twice = sameNames(games.map((g) => gameName(g.code, g.title, g.host)));
   return (
     <section className="panel live-games" aria-labelledby="live-title">
-      <h2 id="live-title">Nu bezig</h2>
+      <div className="live-top">
+        <h2 id="live-title">Nu bezig</h2>
+        {unlocked && onLock && (
+          <button type="button" className="live-lock" onClick={onLock}>
+            <LockIcon />
+            Op slot
+          </button>
+        )}
+      </div>
       <p className="muted small">Kijk mee met een spel dat loopt. Je ziet het bord en de punten, niemands kaarten.</p>
+      {games.length === 0 && <p className="muted small">Er is nu geen spel bezig.</p>}
       <ul className="live-list">
         {games.map((game) => {
           const mine = sessions.find((s) => s.code === game.code);
@@ -271,6 +300,78 @@ export function LiveGames({
           );
         })}
       </ul>
+    </section>
+  );
+}
+
+const LockIcon = () => (
+  <svg className="lock-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden>
+    <rect x="3" y="7" width="10" height="7.5" rx="1.6" />
+    <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
+  </svg>
+);
+
+/**
+ * Nu bezig met een wachtwoord op de server: ingeklapt, alleen de kop. Uitklappen geeft het wachtwoordveld;
+ * het wachtwoord blijft daarna op dit apparaat bewaard.
+ */
+export function LiveLocked({ onUnlock, initialOpen = false }: { onUnlock?: (key: string) => Promise<LiveProblem | null>; initialOpen?: boolean }) {
+  const [open, setOpen] = useState(initialOpen);
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const key = draft.trim();
+    if (!key || busy || !onUnlock) return;
+    // Korter kan nooit kloppen: niet eens proberen (een foute poging telt voor de hele server).
+    if (key.length < ADMIN_KEY_MIN_LENGTH) return setProblem(LIVE_PROBLEMS.wrong);
+    setBusy(true);
+    const result = await onUnlock(key);
+    setBusy(false);
+    setProblem(result ? LIVE_PROBLEMS[result] : null);
+  };
+  return (
+    <section className="panel live-games live-locked" aria-labelledby="live-title">
+      <h2 className="live-toggle-h">
+        <button type="button" className="live-toggle" id="live-title" aria-expanded={open} aria-controls="live-unlock" onClick={() => setOpen(!open)}>
+          <LockIcon />
+          <span className="live-toggle-title">Nu bezig</span>
+          <span className="live-toggle-hint">{open ? 'Inklappen' : 'Met wachtwoord'}</span>
+          <svg className="menu-chevron" viewBox="0 0 12 8" width="12" height="8" aria-hidden>
+            <path d="M1.5 1.5 6 6l4.5-4.5" />
+          </svg>
+        </button>
+      </h2>
+      {open && (
+        <div id="live-unlock" className="live-unlock">
+          <p className="muted small">
+            De spellen die lopen zijn afgeschermd. Vul het wachtwoord in dat je van de beheerder kreeg; het blijft op dit apparaat
+            bewaard. Meekijken met de link van een speler kan altijd.
+          </p>
+          <form className="admin-login" onSubmit={(e) => void submit(e)}>
+            <label className="field">
+              Wachtwoord
+              <input
+                className="big-input"
+                type="password"
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                autoComplete="current-password"
+                autoFocus={!initialOpen}
+              />
+            </label>
+            <button type="submit" className="primary" disabled={busy || !draft.trim()}>
+              Openen
+            </button>
+          </form>
+          {problem && (
+            <p className="error" role="alert">
+              {problem}
+            </p>
+          )}
+        </div>
+      )}
     </section>
   );
 }

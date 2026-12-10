@@ -144,8 +144,18 @@ export type MyGamesResult =
   | { games: MyGame[]; locked?: number }
   | { error: string; reason: 'wrong' | 'locked' | 'invalid'; retryIn?: number };
 
-/** Alle spellen die nu bezig zijn, voor het startscherm (`GET`, antwoord `{ games: LiveGame[] }`). */
+/**
+ * Alle spellen die nu bezig zijn, voor het startscherm (`GET`, antwoord `{ games: LiveGame[] }`). Staat er een
+ * wachtwoord op de server (`LIVE_GAMES_KEY`), dan alleen met `Authorization: Bearer <wachtwoord>`; anders
+ * `{ error, reason }` met een `LiveGamesProblem` (401 `needed` of `wrong`, 429 `locked`, 404 `off`).
+ */
 export const LIVE_GAMES_PATH = '/api/spellen';
+
+/**
+ * Waarom *Nu bezig* niets geeft: er is een wachtwoord nodig (`needed`), het klopt niet (`wrong`), te veel foute
+ * pogingen (`locked`), of het wachtwoord op de server is te kort en *Nu bezig* staat voor iedereen uit (`off`).
+ */
+export type LiveGamesProblem = 'needed' | 'wrong' | 'locked' | 'off';
 
 /** Zoveel lopende spellen laat het startscherm hooguit zien (de laatst actieve eerst). */
 export const MAX_LIVE_GAMES = 20;
@@ -181,7 +191,7 @@ export interface LiveGame {
  */
 export const ADMIN_ROOMS_PATH = '/api/beheer/kamers';
 
-/** Zo lang moet de beheersleutel minstens zijn; korter en beheer blijft uit. */
+/** Zo lang moet de beheersleutel minstens zijn; korter en beheer blijft uit. Geldt ook voor het wachtwoord van *Nu bezig*. */
 export const ADMIN_KEY_MIN_LENGTH = 8;
 
 /** Een kamer zoals de beheerder hem ziet: wat er speelt en wie er zijn, zonder tokens of pincodes. */
