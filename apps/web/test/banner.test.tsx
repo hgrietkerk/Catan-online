@@ -61,7 +61,7 @@ describe('welk bericht er vliegt', () => {
 
 describe('het spandoek zelf', () => {
   it('met de naam van wie het liet vliegen', () => {
-    const flight = { from: { x: -300, y: 80 }, to: { x: 1500, y: 60 }, dir: 1 as const, ms: 12000 };
+    const flight = { from: { x: -300, y: 80 }, to: { x: 1500, y: 60 }, dir: 1 as const, ms: 12000, length: 260 };
     const html = renderToStaticMarkup(
       <SceneView s={{ id: 1, kind: 'vliegtuig', ms: flight.ms, x: 0, y: 0, scale: 1, flip: false, flight, text: 'Wie ruilt er erts?', from: 'Anna' }} />,
     );

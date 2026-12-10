@@ -6,6 +6,8 @@
  * De geluiden bij de effecten (bouwen, wegen, oogst, vuurwerk) staan in `sfx.ts`.
  */
 import type { GameEvent, PlayerId } from '@catan-online/engine';
+import { planeSoundPlan, renderPlane } from './planeSound';
+import type { Flight } from './seaLife';
 import { playSfx, type SfxNote } from './sfx';
 
 const KEY = 'eiland.sound';
@@ -131,6 +133,18 @@ export function playEffects(notes: SfxNote[]) {
   if (notes.length === 0) return;
   const a = audio();
   if (a) playSfx(a, output(a), notes);
+}
+
+/**
+ * Het vliegtuigje komt over (leven op zee): zijn motor, van de ene kant van het scherm naar de andere (zie
+ * `planeSound.ts`). Geeft een functie om het geluid te stoppen. Alleen als het geluid aan staat en de browser
+ * al geluid toestaat (na een klik); anders zou de motor later klinken, als het vliegtuigje al weg is.
+ */
+export function playPlane(flight: Flight, viewWidth: number): () => void {
+  if (!soundEnabled()) return () => {};
+  const a = audio();
+  if (!a || a.state !== 'running') return () => {};
+  return renderPlane(a, output(a), planeSoundPlan(flight, viewWidth), a.currentTime + 0.05);
 }
 
 /**

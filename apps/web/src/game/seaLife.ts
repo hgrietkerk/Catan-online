@@ -147,6 +147,8 @@ export interface Flight {
   /** 1 = van links naar rechts, -1 = andersom. */
   dir: 1 | -1;
   ms: number;
+  /** Hoe lang het geheel is (vliegtuigje plus spandoek, px). */
+  length: number;
 }
 
 /** Een vlucht dwars over het scherm, in de bovenste helft, van buiten beeld naar buiten beeld. */
@@ -159,7 +161,7 @@ export function flightPath(view: { w: number; h: number }, length: number, speed
   const from = { x: Math.round(dir === 1 ? left : right), y: Math.round(y0) };
   const to = { x: Math.round(dir === 1 ? right : left), y: Math.round(y1) };
   const ms = Math.round((Math.hypot(to.x - from.x, to.y - from.y) / speed) * 1000);
-  return { from, to, dir, ms };
+  return { from, to, dir, ms, length: Math.round(length) };
 }
 
 /** Wat er op het spandoek achter het vliegtuigje staat. */
