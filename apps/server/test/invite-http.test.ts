@@ -211,6 +211,21 @@ describe('al je spellen ophalen via http', () => {
   });
 });
 
+describe('lopende spellen via http', () => {
+  it('iedereen ziet de spellen die bezig zijn (geen wachtkamers), zonder tokens of pincodes', async () => {
+    const { code } = await openRoom('Truus', { playerCount: null, turnSeconds: 86400, name: 'Kerst' }, true);
+    const lobby = await createRoom('Wachter', { playerCount: 3 });
+    const res = await get('/api/spellen');
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    const { games } = JSON.parse(res.body) as { games: { code: string }[] };
+    expect(games.find((g) => g.code === code)).toMatchObject({ code, title: 'Kerst', async: true, turn: 0, watchers: 0 });
+    expect(games.some((g) => g.code === lobby)).toBe(false);
+    expect(res.body).not.toMatch(/token|pin/);
+    expect((await post('/api/spellen', '{}')).status).toBe(405);
+  });
+});
+
 describe('limiet op kamersamenvattingen', () => {
   it('hooguit een handvol per IP-adres achter elkaar, daarna langzaam weer aangevuld', () => {
     const time = { now: 0 };

@@ -7,6 +7,7 @@ import {
   createRandom,
   eventsFor,
   legalActions,
+  publicPoints,
   reviewGame,
   tradeHelperAnswer,
   viewFor,
@@ -39,6 +40,8 @@ import {
   type ClaimResult,
   type ClientMessage,
   type IceServerConfig,
+  type LiveGame,
+  MAX_LIVE_GAMES,
   type MyGame,
   type MyGamesResult,
   type SeatKey,
@@ -367,10 +370,14 @@ export class RoomManager {
         return this.join(conn, msg.code, msg.name, msg.pin);
       case 'resume':
         return this.resume(conn, msg.code, msg.token);
+      case 'watch':
+        return this.watch(conn, msg.code, msg.name);
       case 'leave':
         return this.leave(conn);
       case 'end':
         return this.end(conn);
+      case 'quit':
+        return this.quit(conn);
       case 'start':
         return this.start(conn);
       case 'action':
@@ -583,6 +590,19 @@ export class RoomManager {
     this.attach(conn, room, null);
   }
 
+  /**
+   * Meekijken vanaf het startscherm (de lijst met lopende spellen). Anders dan `join` word je nooit
+   * speler: is het spel (nog) niet begonnen, bijvoorbeeld net terug in de wachtkamer, dan kan het niet.
+   */
+  private watch(conn: Connection, code: string, name = 'Toeschouwer') {
+    const room = this.rooms.get(code);
+    if (!room) return this.error(conn, 'ROOM_NOT_FOUND', `Kamer ${code} bestaat niet (meer).`);
+    if (room.status === 'lobby') return this.error(conn, 'GAME_NOT_STARTED', 'Dit spel is nog niet begonnen; meekijken kan zodra het loopt.');
+    this.detach(conn);
+    room.spectators.set(conn, { name });
+    this.attach(conn, room, null);
+  }
+
   private resume(conn: Connection, code: string, token: string) {
     const room = this.rooms.get(code);
     if (!room) return this.error(conn, 'ROOM_NOT_FOUND', `Kamer ${code} bestaat niet (meer).`);
@@ -769,6 +789,45 @@ export class RoomManager {
     room.spectators.clear();
     this.deleteRoom(room);
     this.opts.log(`kamer ${room.code} gestopt door de host`);
+  }
+
+  /**
+   * Uit dit spel stappen (niet de host): een bot neemt je plek voorgoed over en speelt het spel uit.
+   * Je sleutel, pincode en seintjes vervallen: het spel staat niet meer bij je spellen en terugkomen
+   * kan niet. De anderen zien het in de chat. De host stopt het spel desnoods voor iedereen (`end`).
+   */
+  private quit(conn: Connection) {
+    const session = this.sessions.get(conn);
+    const member = session?.member;
+    if (!session || !member) return this.error(conn, 'SPECTATOR', 'Alleen spelers kunnen uit een spel stappen.');
+    const { room } = session;
+    if (room.status !== 'playing' || !room.game || room.game.phase === 'gameOver') {
+      return this.error(conn, 'GAME_NOT_STARTED', 'Uitstappen kan alleen tijdens het spel.');
+    }
+    if (room.hostToken === member.token) {
+      return this.error(conn, 'INVALID_MESSAGE', 'De host kan niet uitstappen, wel het spel voor iedereen stoppen.');
+    }
+    this.sessions.delete(conn);
+    // Vanaf nu een gewone bot; met de oude sleutel of pincode kom je er niet meer in.
+    member.token = randomBytes(24).toString('base64url');
+    member.conn = null;
+    member.call = null;
+    member.bot = true;
+    member.away = false;
+    member.selfBot = false;
+    member.tradeBot = false;
+    member.timeouts = 0;
+    member.rematch = false;
+    member.push = null;
+    member.pin = undefined;
+    member.pinFails = undefined;
+    member.pinLastFail = undefined;
+    const now = this.opts.now();
+    this.addChat(room, { from: 'Eiland', player: null, text: `${member.name} is uit het spel gestapt. Een bot speelt verder.`, at: now });
+    this.refreshAutopilot(room, now);
+    this.broadcastRoom(room);
+    this.persist(room);
+    this.opts.log(`kamer ${room.code}: een speler is uitgestapt, een bot speelt verder`);
   }
 
   private start(conn: Connection) {
@@ -1557,6 +1616,32 @@ export class RoomManager {
       for (let i = 0; i < ROOM_CODE_LENGTH; i++) code += ROOM_CODE_ALPHABET[randomInt(ROOM_CODE_ALPHABET.length)];
       if (!this.rooms.has(code)) return code;
     }
+  }
+
+  /**
+   * De spellen die nu bezig zijn, voor het startscherm (iedereen mag meekijken), de laatst actieve eerst.
+   * Alleen wat elke toeschouwer ook ziet: namen, zichtbare punten, wie er aan zet is.
+   */
+  liveGames(): LiveGame[] {
+    const games: LiveGame[] = [];
+    for (const room of this.rooms.values()) {
+      const game = room.status === 'playing' ? room.game : null;
+      if (!game || game.phase === 'gameOver') continue;
+      const players = [...room.members]
+        .sort((a, b) => a.id - b.id)
+        .map((m) => ({ name: m.name, bot: m.bot, points: publicPoints(game, m.id) }));
+      games.push({
+        code: room.code,
+        ...(room.settings.name ? { title: room.settings.name } : {}),
+        players,
+        current: game.currentPlayer,
+        turn: game.turn,
+        async: isAsyncGame(room.settings),
+        watchers: room.spectators.size,
+        at: room.lastActivity,
+      });
+    }
+    return games.sort((a, b) => b.at - a.at).slice(0, MAX_LIVE_GAMES);
   }
 
   /** Naam van een speler (geen bot) in een lopend spel, voor het linkvoorbeeld van een seintje; anders `null`. */

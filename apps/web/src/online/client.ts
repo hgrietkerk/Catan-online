@@ -22,7 +22,9 @@ import { forgetSession, saveSession, setSessionTitle } from './session';
 export type Intent =
   | { kind: 'create'; name: string; pin?: string }
   | { kind: 'join'; code: string; name: string; pin?: string }
-  | { kind: 'resume'; code: string; token: string };
+  | { kind: 'resume'; code: string; token: string }
+  /** Meekijken vanaf het startscherm (Nu bezig): nooit als speler. */
+  | { kind: 'watch'; code: string; name?: string };
 
 export type ConnectionStatus = 'connecting' | 'open' | 'reconnecting';
 
@@ -64,10 +66,6 @@ export interface OnlineSnapshot {
   replaced: boolean;
   /** Je sleutel voor deze plek (voor de link "Verder op je telefoon"); `null` voor toeschouwers. */
   token: string | null;
-  /** Hoe vaak je pincode is opgeslagen (om "opgeslagen" te tonen). */
-  pinSaved: number;
-  /** Host: de nieuwe pincode die je net voor een andere speler maakte (om door te geven). */
-  issuedPin: { player: PlayerId; pin: string } | null;
   /** Na afloop: de terugblik van de ultra-bot op jouw spel (`null` = nog niet opgevraagd). */
   review: ReviewState | null;
 }
@@ -90,8 +88,6 @@ const INITIAL: OnlineSnapshot = {
   fatal: null,
   replaced: false,
   token: null,
-  pinSaved: 0,
-  issuedPin: null,
   review: null,
 };
 
@@ -212,17 +208,6 @@ export class OnlineClient {
     this.send({ type: 'push', subscription }, true);
   }
 
-  /** Je eigen pincode instellen of wijzigen. */
-  setPin(pin: string) {
-    this.send({ type: 'setPin', pin });
-  }
-
-  /** Host: een nieuwe pincode maken voor een speler die de zijne kwijt is. */
-  resetPin(player: PlayerId) {
-    this.update({ issuedPin: null });
-    this.send({ type: 'resetPin', player });
-  }
-
   /** De automatische piloot uitzetten: zelf weer spelen. */
   back() {
     this.send({ type: 'back' });
@@ -241,6 +226,13 @@ export class OnlineClient {
   /** Het spel voor iedereen stoppen (alleen de host); de kamer verdwijnt. */
   end() {
     this.send({ type: 'end' });
+    forgetSession(this.code);
+    this.dispose();
+  }
+
+  /** Uit dit spel stappen (niet de host): een bot neemt je plek voorgoed over; de kamer verdwijnt uit je lijst. */
+  quit() {
+    this.send({ type: 'quit' });
     forgetSession(this.code);
     this.dispose();
   }
@@ -278,6 +270,9 @@ export class OnlineClient {
       else if (this.intent.kind === 'join') {
         const { code, name, pin } = this.intent;
         this.send({ type: 'join', code, name, ...(pin ? { pin } : {}) });
+      } else if (this.intent.kind === 'watch') {
+        const { code, name } = this.intent;
+        this.send({ type: 'watch', code, ...(name ? { name } : {}) });
       }
     };
     ws.onmessage = (e) => {
@@ -317,10 +312,7 @@ export class OnlineClient {
         this.signalHandler?.(msg.from, msg.data);
         return;
       case 'pinSaved':
-        this.update({ pinSaved: this.snapshot.pinSaved + 1 });
-        return;
       case 'pinIssued':
-        this.update({ issuedPin: { player: msg.player, pin: msg.pin } });
         return;
       case 'room':
         // De naam van het spel onthouden voor "Verder spelen" op het beginscherm.
@@ -367,6 +359,10 @@ export class OnlineClient {
       case 'error':
         if (msg.code === 'ROOM_NOT_FOUND' || msg.code === 'INVALID_SESSION' || msg.code === 'ROOM_FULL' || msg.code === 'REMOVED' || msg.code === 'ROOM_CLOSED') {
           forgetSession(this.code ?? (this.intent.kind === 'create' ? null : this.intent.code));
+          this.update({ fatal: msg.message });
+          this.dispose();
+        } else if (this.intent.kind === 'watch' && !this.snapshot.room) {
+          // Meekijken lukte niet (bijv. het spel is net terug in de wachtkamer): terug naar het startscherm.
           this.update({ fatal: msg.message });
           this.dispose();
         } else if (msg.code === 'SESSION_REPLACED') {

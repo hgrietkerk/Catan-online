@@ -1,9 +1,10 @@
-import { cleanName, cleanPin, cleanRoomCode, MAX_NAME_LENGTH, ROOM_CODE_LENGTH, type MyGame } from '@catan-online/protocol';
+import { cleanName, cleanPin, cleanRoomCode, MAX_NAME_LENGTH, ROOM_CODE_LENGTH, type LiveGame, type MyGame } from '@catan-online/protocol';
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { PLAYER_COLORS } from '../game/labels';
 import { TRAINING_NOTE } from '../game/settings';
 import type { HotseatGame, HouseRules as HouseRulesOptions } from '../game/useHotseatGame';
 import type { Intent } from '../online/client';
+import { liveSummary, useLiveGames } from '../online/liveGames';
 import { gameSummary } from '../online/myRooms';
 import { loadName, loadPin, loadSessions, rememberSessions, saveName, savePin, type StoredSession } from '../online/session';
 import { GuideButton } from './Guide';
@@ -54,6 +55,7 @@ export function StartScreen(props: Props) {
   const [sessions, setSessions] = useState(props.savedSessions);
   const [found, setFound] = useState<Found | null>(null);
   const resumeRef = useRef<HTMLElement>(null);
+  const live = useLiveGames();
 
   // Net opgehaald: de lijst staat bovenaan; daarheen scrollen en de eerste knop klaarzetten.
   useEffect(() => {
@@ -83,6 +85,7 @@ export function StartScreen(props: Props) {
           }}
         />
       )}
+      <LiveGames games={live} sessions={sessions} onOnline={props.onOnline} />
       <nav className="wood-links" aria-label="Meer">
         <button type="button" onClick={() => setHotseat(!hotseat)}>
           {hotseat ? 'Online spelen' : 'Aan één scherm spelen'}
@@ -151,6 +154,64 @@ function Resume({
           (te vaak een verkeerde pincode). Probeer het over 5 minuten nog eens.
         </p>
       )}
+    </section>
+  );
+}
+
+/**
+ * Nu bezig: alle spellen die lopen, voor iedereen. Meekijken kan overal (je ziet het bord, de punten en het
+ * gesprek, geen kaarten); in een spel waar je zelf in zit, ga je verder op je plek.
+ */
+export function LiveGames({
+  games,
+  sessions,
+  onOnline,
+}: {
+  games: LiveGame[];
+  sessions: StoredSession[];
+  onOnline: (intent: Intent) => void;
+}) {
+  if (games.length === 0) return null;
+  return (
+    <section className="panel live-games" aria-labelledby="live-title">
+      <h2 id="live-title">Nu bezig</h2>
+      <p className="muted small">Kijk mee met een spel dat loopt. Je ziet het bord en de punten, niemands kaarten.</p>
+      <ul className="live-list">
+        {games.map((game) => {
+          const mine = sessions.find((s) => s.code === game.code);
+          const label = game.title ?? `kamer ${game.code}`;
+          return (
+            <li key={game.code} className="live-game">
+              <div className="live-head">
+                <span className="room-name">{game.title ?? <>Kamer <span className="code">{game.code}</span></>}</span>
+                <span className="live-info">{liveSummary(game)}</span>
+              </div>
+              <ul className="live-players" aria-label={`Spelers in ${label}`}>
+                {game.players.map((p, i) => (
+                  <li key={i} className={i === game.current ? 'is-current' : undefined}>
+                    <span className="player-dot" style={{ background: PLAYER_COLORS[i] }} aria-hidden />
+                    {p.name}
+                    {p.bot && <span className="badge muted-badge">bot</span>}
+                    <span className="live-points">{p.points} ★</span>
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                className="live-watch"
+                aria-label={mine ? `Verder spelen in ${label}` : `Meekijken in ${label}`}
+                onClick={() => {
+                  if (mine) return onOnline({ kind: 'resume', code: mine.code, token: mine.token });
+                  const name = cleanName(loadName());
+                  onOnline({ kind: 'watch', code: game.code, ...(name ? { name } : {}) });
+                }}
+              >
+                {mine ? 'Verder spelen' : 'Meekijken'}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }

@@ -133,7 +133,7 @@ export function InviteScreen({ code, player = null, onJoin, onResume, onHome, in
           <section className="claim-section" aria-labelledby="claim-title">
             <h3 id="claim-title">Speel je al mee?</h3>
             <p className="muted small">Ga hier verder op jouw plek, bijvoorbeeld als de link in een andere browser opende.</p>
-            <ClaimSeat code={code} players={preview.players} host={preview.host} initial={player} onResume={onResume} />
+            <ClaimSeat code={code} players={preview.players} initial={player} onResume={onResume} />
           </section>
         )}
         {preview?.status === 'lobby' && humans > 0 && !claiming && (

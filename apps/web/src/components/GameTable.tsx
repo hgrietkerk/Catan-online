@@ -87,7 +87,7 @@ export interface GameTableProps {
    * logo Eiland doet hetzelfde.
    */
   leave: { label: string; onClick: () => void };
-  /** Alleen de host, online: het spel voor iedereen stoppen (klein, onder die knop). */
+  /** Online, klein onder die knop: de host stopt het spel voor iedereen, een andere speler stapt uit. */
   end?: { label: string; onClick: () => void };
   /** Extra in het menu, boven die knop (bijv. "Handen afschermen"). */
   menuExtra?: ReactNode;

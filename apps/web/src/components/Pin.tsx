@@ -1,4 +1,3 @@
-import type { PlayerId } from '@catan-online/engine';
 import {
   claimPath,
   cleanPin,
@@ -6,12 +5,10 @@ import {
   PIN_LENGTH,
   type ClaimResult,
   type MyGamesResult,
-  type RoomInfo,
   type RoomPreview,
 } from '@catan-online/protocol';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { inviteLink, loadPin, saveName, savePin } from '../online/session';
-import { whatsappLink } from './NotifyPanel';
+import { useState, type FormEvent } from 'react';
+import { loadPin, saveName, savePin } from '../online/session';
 
 /** Vier cijfers; andere tekens (spaties, streepjes bij plakken) worden weggelaten. Geen `maxLength`: die zou plakken te vroeg afkappen. */
 export function PinInput({
@@ -116,10 +113,12 @@ export async function findMyGames(name: string, pin: string): Promise<MyGamesRes
   return { error: 'Geen verbinding met de server. Probeer het zo nog eens.', reason: 'invalid' };
 }
 
+/** Wie zijn pincode kwijt is (of nog geen heeft), komt alleen via het eigen apparaat terug. */
+export const NO_PIN_HELP = 'Ga verder op het apparaat waarop je meedeed: met Verder op je telefoon neem je je plek mee.';
+
 interface ClaimProps {
   code: string;
   players: RoomPreview['players'];
-  host: string;
   /** Wie er al klaarstaat (uit een seintje: `&beurt=…`). */
   initial?: number | null;
   onResume: (token: string) => void;
@@ -129,7 +128,7 @@ interface ClaimProps {
  * "Speel je al mee?": kies je naam en vul je pincode in, dan speel je hier verder op jouw plek
  * (handig als een link in een andere browser of op een ander apparaat opent).
  */
-export function ClaimSeat({ code, players, host, initial = null, onResume }: ClaimProps) {
+export function ClaimSeat({ code, players, initial = null, onResume }: ClaimProps) {
   const humans = players.map((p, id) => ({ ...p, id })).filter((p) => !p.bot);
   const [chosen, setChosen] = useState<number | null>(initial !== null && humans.some((p) => p.id === initial) ? initial : null);
   const [pin, setPin] = useState(loadPin);
@@ -177,8 +176,7 @@ export function ClaimSeat({ code, players, host, initial = null, onResume }: Cla
       </div>
       {player && !player.pin && (
         <p className="notice small">
-          {player.name} heeft nog geen pincode. Ga verder op het apparaat waarop je meedeed
-          {player.name === host ? ' en kies daar een pincode.' : `, of vraag ${host} om een nieuwe pincode voor je te maken.`}
+          {player.name} heeft nog geen pincode. {NO_PIN_HELP}
         </p>
       )}
       {player?.pin && (
@@ -192,125 +190,9 @@ export function ClaimSeat({ code, players, host, initial = null, onResume }: Cla
           <button type="submit" className="primary big" disabled={!validPin || busy}>
             {busy ? 'Even kijken…' : `Verder spelen als ${player.name}`}
           </button>
-          <p className="muted small">
-            {player.name === host
-              ? 'Pincode vergeten? Ga verder op het apparaat waarop je meedeed en kies daar een nieuwe.'
-              : `Pincode vergeten? Vraag ${host} om een nieuwe voor je te maken.`}
-          </p>
+          <p className="muted small">Pincode vergeten? {NO_PIN_HELP}</p>
         </>
       )}
     </form>
-  );
-}
-
-interface DialogProps {
-  room: RoomInfo;
-  /** Hoe vaak de server je pincode heeft opgeslagen. */
-  saved: number;
-  /** Host: de pincode die je net voor een ander maakte. */
-  issued: { player: PlayerId; pin: string } | null;
-  onSave: (pin: string) => void;
-  onIssue: (player: PlayerId) => void;
-  onClose: () => void;
-}
-
-/** Je pincode instellen of wijzigen; de host kan ook een nieuwe maken voor wie de zijne kwijt is. */
-export function PinDialog({ room, saved, issued, onSave, onIssue, onClose }: DialogProps) {
-  const me = room.players.find((p) => p.id === room.you);
-  const isHost = Boolean(me?.isHost);
-  const others = room.players.filter((p) => !p.bot && p.id !== room.you);
-  const [pin, setPin] = useState('');
-  const [savedAt] = useState(saved);
-  const ref = useRef<HTMLDivElement>(null);
-  const validPin = cleanPin(pin);
-  const issuedFor = issued ? room.players.find((p) => p.id === issued.player) : undefined;
-  const hostName = room.players.find((p) => p.isHost)?.name ?? 'de host';
-
-  useEffect(() => {
-    ref.current?.focus({ preventScroll: true });
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
-  return (
-    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="pin-title" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dialog pin-dialog" ref={ref} tabIndex={-1}>
-        <div className="dialog-head">
-          <h2 id="pin-title">Pincode</h2>
-          <button type="button" onClick={onClose}>
-            Sluiten
-          </button>
-        </div>
-        <p>
-          Opent een link in een andere browser of op een ander apparaat? Kies daar <em>Speel je al mee?</em>, tik je naam aan en
-          vul je pincode in. Dan speel je verder op jouw plek.
-        </p>
-        {me && (
-          <form
-            className="pin-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!validPin) return;
-              onSave(validPin);
-              savePin(validPin);
-              setPin('');
-            }}
-          >
-            <p className="small">
-              {saved > savedAt ? (
-                <strong role="status">✓ Je nieuwe pincode is opgeslagen.</strong>
-              ) : me.pin ? (
-                'Je hebt een pincode. Kies hieronder een nieuwe als je hem wilt wijzigen.'
-              ) : (
-                <strong>Je hebt nog geen pincode.</strong>
-              )}
-            </p>
-            <div className="pin-row">
-              <PinInput label={me.pin ? 'Nieuwe pincode' : 'Kies een pincode'} value={pin} onChange={setPin} />
-              <button type="submit" className="primary" disabled={!validPin}>
-                Opslaan
-              </button>
-            </div>
-            <p className="muted small">
-              4 cijfers, niet je bankpincode.{' '}
-              {isHost ? 'Vergeten? Kies hier een nieuwe zolang je nog aan tafel zit.' : `Vergeten? Dan maakt ${hostName} een nieuwe voor je.`}
-            </p>
-          </form>
-        )}
-        {isHost && others.length > 0 && (
-          <section className="pin-host" aria-label="Nieuwe pincode voor een medespeler">
-            <h3>Is iemand zijn pincode kwijt?</h3>
-            <p className="small muted">Maak een nieuwe en geef die door. De oude werkt dan niet meer.</p>
-            {issued && issuedFor && (
-              <div className="pin-issued" role="status">
-                <p>
-                  Nieuwe pincode voor <strong>{issuedFor.name}</strong>: <strong className="pin-code">{issued.pin}</strong>
-                </p>
-                <a
-                  className="button whatsapp"
-                  href={whatsappLink(
-                    `${issuedFor.name}, je nieuwe pincode voor Eiland is ${issued.pin}. Open ${inviteLink(room.code)} en kies "Speel je al mee?" en je naam.`,
-                  )}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Stuur via WhatsApp
-                </a>
-              </div>
-            )}
-            <div className="button-row">
-              {others.map((p) => (
-                <button key={p.id} type="button" onClick={() => onIssue(p.id)}>
-                  Nieuwe pincode voor {p.name}
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
-      </div>
-    </div>
   );
 }

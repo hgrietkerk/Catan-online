@@ -23,12 +23,11 @@ import { MenuRooms, RoomTabs } from './RoomSwitch';
 import { useCall, type CallControls } from '../online/useCall';
 import { usePush, type PushControls } from '../online/usePush';
 import { GuideButton } from './Guide';
-import { EndGameDialog, homeMessage } from './EndGameDialog';
+import { EndGameDialog, homeMessage, QuitGameDialog, quitMessage } from './EndGameDialog';
 import { BotModePicker, botModeOf, selfBotMessage } from './SelfBot';
 import { RoomNameField, RoomTitle } from './RoomName';
 import { NotifyPanel, whatsappLink } from './NotifyPanel';
 import { OtherDeviceDialog } from './OtherDevice';
-import { PinDialog } from './Pin';
 import { BannerDialog } from './BannerDialog';
 import { skyMessages } from '../game/banners';
 import { CallPanel } from './CallPanel';
@@ -151,6 +150,13 @@ export function OnlineScreen({ intent, onExit, onResume }: Props) {
     setRoomInUrl(null);
     onExit(`Je hebt het spel in ${room ? roomLabel(room.code, room.settings.name) : 'deze kamer'} gestopt.`);
   };
+  /** Uit het spel stappen (niet de host): een bot neemt je plek voorgoed over. */
+  const quit = () => {
+    const room = snapshot.room;
+    client.quit();
+    setRoomInUrl(null);
+    onExit(quitMessage(room ? roomLabel(room.code, room.settings.name) : 'dit spel'));
+  };
   /** Tijdens een spel naar het startscherm: alleen de verbinding sluiten; de plek blijft en je kunt terugkomen. */
   const pause = () => {
     const room = snapshot.room;
@@ -177,6 +183,7 @@ export function OnlineScreen({ intent, onExit, onResume }: Props) {
       onLeave={leave}
       onPause={pause}
       onEnd={end}
+      onQuit={quit}
       onSwitch={onSwitch}
     />
   );
@@ -242,6 +249,7 @@ interface ScreenProps {
   onLeave: () => void;
   onPause?: () => void;
   onEnd?: () => void;
+  onQuit?: () => void;
   /** Naar een andere kamer waar je in zit (de verbinding met deze sluit, je plek blijft). */
   onSwitch: (room: OtherRoom) => void;
 }
@@ -282,7 +290,6 @@ function Lobby({ snapshot, room, client, call, push, onLeave, onSwitch }: Screen
   const otherRooms = useOtherRooms(room.code);
   const [copied, setCopied] = useState(false);
   const [device, setDevice] = useState(false);
-  const [pinOpen, setPinOpen] = useState(false);
   const [more, setMore] = useState(false);
   const link = inviteLink(room.code);
   const me = room.players.find((p) => p.id === room.you);
@@ -533,27 +540,12 @@ function Lobby({ snapshot, room, client, call, push, onLeave, onSwitch }: Screen
               Verder op je telefoon
             </button>
           )}
-          {me && (
-            <button type="button" onClick={() => setPinOpen(true)}>
-              {me.pin ? 'Pincode' : 'Pincode instellen'}
-            </button>
-          )}
           <button type="button" onClick={onLeave}>
             Kamer verlaten
           </button>
         </nav>
         {device && snapshot.token && me && (
           <OtherDeviceDialog code={room.code} token={snapshot.token} name={me.name} onClose={() => setDevice(false)} />
-        )}
-        {pinOpen && me && (
-          <PinDialog
-            room={room}
-            saved={snapshot.pinSaved}
-            issued={snapshot.issuedPin}
-            onSave={(pin) => client.setPin(pin)}
-            onIssue={(player) => client.resetPin(player)}
-            onClose={() => setPinOpen(false)}
-          />
         )}
 
         <section className="panel lobby-extra" aria-label="Chat">
@@ -570,18 +562,17 @@ function chatBots(snapshot: OnlineSnapshot, room: { players: { name: string; bot
   return snapshot.botChat ? room.players.filter((p) => p.bot).map((p) => p.name) : [];
 }
 
-function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEnd, onSwitch }: ScreenProps) {
+function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEnd, onQuit, onSwitch }: ScreenProps) {
   // Je andere kamers: in de kopbalk, op de telefoon in het Menu (daar is de kopbalk vol).
   const otherRooms = useOtherRooms(room.code);
   const phoneBar = useMediaQuery('(max-width: 680px)');
   const view = snapshot.view!;
   const me: PlayerId | null = room.you;
   const [ending, setEnding] = useState(false);
+  const [quitting, setQuitting] = useState(false);
   const [device, setDevice] = useState(false);
-  const [pinOpen, setPinOpen] = useState(false);
   const [bannerOpen, setBannerOpen] = useState(false);
   const myName = room.players.find((p) => p.id === me)?.name ?? '';
-  const myPin = room.players.find((p) => p.id === me)?.pin ?? false;
   const isHost = room.players.find((p) => p.id === me)?.isHost ?? false;
   /** Andere mensen in het spel (bots niet meegeteld). */
   const others = room.players.filter((p) => p.id !== me && !p.bot).map((p) => p.name);
@@ -719,14 +710,9 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
         }
         playersExtra={
           canMove && (
-            <>
-              <button type="button" className="device-open" onClick={() => setDevice(true)}>
-                📱 Verder op je telefoon
-              </button>
-              <button type="button" className="device-open" onClick={() => setPinOpen(true)}>
-                🔑 {myPin ? 'Pincode' : 'Pincode instellen'}
-              </button>
-            </>
+            <button type="button" className="device-open" onClick={() => setDevice(true)}>
+              📱 Verder op je telefoon
+            </button>
           )
         }
         onAroundChange={setSeatsAround}
@@ -740,9 +726,11 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
           onClick: () => (view.phase === 'gameOver' || me === null ? onLeave() : onPause?.()),
         }}
         end={
-          isHost && view.phase !== 'gameOver'
-            ? { label: others.length > 0 ? 'Spel stoppen voor iedereen' : 'Spel stoppen', onClick: () => setEnding(true) }
-            : undefined
+          me === null || view.phase === 'gameOver'
+            ? undefined
+            : isHost
+              ? { label: others.length > 0 ? 'Spel stoppen voor iedereen' : 'Spel stoppen', onClick: () => setEnding(true) }
+              : { label: 'Uit dit spel stappen', onClick: () => setQuitting(true) }
         }
         banner={
           <>
@@ -777,6 +765,9 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
         gameOverActions={<Rematch room={room} client={client} onLeave={onLeave} />}
       />
       {ending && <EndGameDialog others={others} onEnd={() => onEnd?.()} onClose={() => setEnding(false)} />}
+      {quitting && (
+        <QuitGameDialog label={roomLabel(room.code, room.settings.name)} onQuit={() => onQuit?.()} onClose={() => setQuitting(false)} />
+      )}
       {bannerOpen && me !== null && (
         <BannerDialog
           banners={room.banners ?? []}
@@ -788,16 +779,6 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
         />
       )}
       {device && canMove && <OtherDeviceDialog code={room.code} token={snapshot.token!} name={myName} onClose={() => setDevice(false)} />}
-      {pinOpen && canMove && (
-        <PinDialog
-          room={room}
-          saved={snapshot.pinSaved}
-          issued={snapshot.issuedPin}
-          onSave={(pin) => client.setPin(pin)}
-          onIssue={(player) => client.resetPin(player)}
-          onClose={() => setPinOpen(false)}
-        />
-      )}
     </>
   );
 }
