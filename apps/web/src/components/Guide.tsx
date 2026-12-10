@@ -330,7 +330,10 @@ function Online({ context }: { context: GuideContext }) {
           blijft hetzelfde.
         </li>
         <li>Te weinig mensen? De host kan bots toevoegen, van makkelijk tot sterk.</li>
-        <li>Is het spel al begonnen, dan kun je met de link meekijken.</li>
+        <li>
+          Is het spel al begonnen, dan kun je met de link meekijken. Op het startscherm staan bij <strong>Nu bezig</strong> alle
+          spellen die lopen: tik op <strong>Meekijken</strong>. Je ziet het bord, de punten en het gesprek, maar niemands kaarten.
+        </li>
       </ul>
 
       <h3>Tijd per beurt</h3>
@@ -570,16 +573,12 @@ function Leave() {
           op een nieuw apparaat, en voor Eiland als icoon op je beginscherm: dat onthoudt niets van Safari of Chrome.
         </li>
         <li>
-          Wijzigen of (in een spel van vóór de pincode) er een instellen: <strong>🔑 Pincode</strong> onder Spelers, gesprek en
-          log, of in de wachtkamer.
-        </li>
-        <li>
           Tien keer een verkeerde pincode mag. Daarna moet je voor elke volgende poging 5 minuten wachten, tot het een keer
           lukt.
         </li>
         <li>
-          Vergeten? De host maakt bij <strong>🔑 Pincode</strong> een nieuwe voor je en stuurt die door. De oude werkt dan niet
-          meer.
+          Vergeten? Ga verder op het apparaat waarop je meedeed en neem je plek mee met <strong>Verder op je telefoon</strong>
+          (hieronder).
         </li>
       </ul>
 
@@ -601,7 +600,19 @@ function Leave() {
           bevestiging is het spel voorbij en verdwijnt de kamer; dat kun je niet ongedaan maken.
         </li>
         <li>De anderen zien dat het spel gestopt is. Wie offline is en seintjes aan heeft, krijgt een melding.</li>
-        <li>Ben je geen host, dan kun je alleen naar het startscherm gaan (of de bot voor je laten spelen).</li>
+      </ul>
+
+      <h3>Uit het spel stappen</h3>
+      <ul>
+        <li>
+          Wil je echt niet meer meedoen en ben je geen host? Kies <strong>Menu → Uit dit spel stappen</strong> (klein, onder
+          Naar startscherm). Na een bevestiging neemt een bot je plek voorgoed over en speelt het spel voor je uit.
+        </li>
+        <li>
+          Het spel verdwijnt uit je lijst bij Verder spelen en terugkomen kan niet meer, ook niet met je pincode. Meekijken kan
+          wel, via <strong>Nu bezig</strong> op het startscherm.
+        </li>
+        <li>De anderen zien in het gesprek dat je bent uitgestapt.</li>
       </ul>
 
       <h3>Hoe lang blijft een kamer bestaan?</h3>

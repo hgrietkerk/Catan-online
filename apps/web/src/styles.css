@@ -4942,6 +4942,105 @@ input.code-input {
   opacity: 1;
 }
 
+/* Nu bezig: alle lopende spellen, om mee te kijken. Per spel de naam, de stand en wie er aan zet is (vet). */
+.live-games {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+}
+
+.live-games h2 {
+  font-size: 19px;
+}
+
+.live-games p {
+  margin: 0;
+}
+
+.live-list,
+.live-players {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.live-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.live-game {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'head watch'
+    'players watch';
+  align-items: center;
+  gap: 6px 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.live-head {
+  grid-area: head;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  min-width: 0;
+}
+
+.live-info {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.live-players {
+  grid-area: players;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 14px;
+}
+
+.live-players li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.live-players li.is-current {
+  font-weight: 700;
+}
+
+.live-points {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+button.live-watch {
+  grid-area: watch;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+@media (max-width: 460px) {
+  .live-game {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'head' 'players' 'watch';
+  }
+
+  button.live-watch {
+    width: 100%;
+  }
+}
+
 .setting-label {
   display: inline-flex;
   align-items: center;
@@ -5085,55 +5184,6 @@ button.claim-toggle {
 
 button.claim-toggle:hover:not(:disabled) {
   color: var(--text);
-}
-
-.pin-dialog {
-  width: min(30rem, 100%);
-}
-
-.pin-dialog h3 {
-  margin: 0;
-  font-size: 18px;
-}
-
-.pin-form,
-.pin-host {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.pin-host {
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-}
-
-.pin-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 10px;
-}
-
-.pin-row button {
-  min-height: 52px;
-}
-
-.pin-issued {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--surface-2);
-  border-left: 4px solid var(--accent);
-}
-
-.pin-code {
-  font-size: 22px;
-  letter-spacing: 0.25em;
-  font-variant-numeric: tabular-nums;
 }
 
 /* Wachtkamer */

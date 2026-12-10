@@ -15,7 +15,7 @@ interface Props {
   extra?: ReactNode;
   /** De knop onderaan: "Naar startscherm" (online) of "Nieuw spel" (aan één scherm). */
   leave: { label: string; onClick: () => void };
-  /** Alleen de host, online: het spel voor iedereen stoppen (klein, onder de knop; vraagt nog om bevestiging). */
+  /** Online, klein onder de knop (vraagt nog om bevestiging): de host stopt het spel voor iedereen, een ander stapt uit. */
   end?: { label: string; onClick: () => void };
   /** Begint opengeklapt (voor tests). */
   defaultOpen?: boolean;

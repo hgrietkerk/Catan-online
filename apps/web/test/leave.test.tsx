@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { EndGameDialog, homeMessage } from '../src/components/EndGameDialog';
+import { EndGameDialog, homeMessage, QuitGameDialog, quitMessage } from '../src/components/EndGameDialog';
 import { BotModePicker, botModeOf, selfBotMessage } from '../src/components/SelfBot';
 
 const noop = () => {};
@@ -27,6 +27,22 @@ describe('naar het startscherm of het spel stoppen', () => {
     const html = renderToStaticMarkup(<EndGameDialog others={[]} onEnd={noop} onClose={noop} />);
     expect(html).toContain('>Spel stoppen?<');
     expect(html).toContain('Het spel is dan voorbij en de kamer verdwijnt.');
+  });
+});
+
+describe('uit het spel stappen (wie geen host is)', () => {
+  it('pas na bevestiging, met wat er dan gebeurt', () => {
+    const html = renderToStaticMarkup(<QuitGameDialog label="Familie" onQuit={noop} onClose={noop} />);
+    expect(html).toContain('Uit dit spel stappen?');
+    expect(html).toContain('Een bot neemt je plek in Familie voorgoed over');
+    expect(html).toContain('je kunt niet meer terug');
+    expect(html).toContain('Ja, stap uit');
+    expect(html).toContain('>Nee<');
+    expect(html).toContain('Ga dan naar het startscherm: je plek blijft bewaard.');
+  });
+
+  it('op het startscherm staat dat de bot verder speelt', () => {
+    expect(quitMessage('kamer ABCDE')).toBe('Je bent uit kamer ABCDE gestapt. Een bot speelt je plek verder.');
   });
 });
 

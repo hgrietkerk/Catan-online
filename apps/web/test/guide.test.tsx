@@ -115,6 +115,13 @@ describe('uitleg', () => {
     expect(leave).toContain('Bot voor mij op Alles');
     expect(leave).toContain('Kies Ruilen: je speelt zelf, en de bot beantwoordt de ruilvoorstellen van de anderen.');
     expect(leave).toContain('Anders zegt hij na een minuut nee');
+    // Uitstappen (geen host) en meekijken; geen Pincode-knop meer.
+    expect(leave).toContain('Menu → Uit dit spel stappen');
+    expect(leave).toContain('neemt een bot je plek voorgoed over');
+    expect(leave).toContain('Meekijken kan wel, via Nu bezig op het startscherm.');
+    expect(leave).not.toContain('🔑');
+    expect(leave).toContain('Vergeten? Ga verder op het apparaat waarop je meedeed');
+    expect(online).toContain('Op het startscherm staan bij Nu bezig alle spellen die lopen');
   });
 
   it('zegt alleen iets over "dit spel" als er een online spel is', () => {

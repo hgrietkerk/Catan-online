@@ -132,6 +132,31 @@ export type MyGamesResult =
   | { games: MyGame[]; locked?: number }
   | { error: string; reason: 'wrong' | 'locked' | 'invalid'; retryIn?: number };
 
+/** Alle spellen die nu bezig zijn, voor het startscherm (`GET`, antwoord `{ games: LiveGame[] }`). */
+export const LIVE_GAMES_PATH = '/api/spellen';
+
+/** Zoveel lopende spellen laat het startscherm hooguit zien (de laatst actieve eerst). */
+export const MAX_LIVE_GAMES = 20;
+
+/** Een spel dat nu bezig is: wat iedereen op het startscherm ziet (alleen open informatie). */
+export interface LiveGame {
+  code: string;
+  /** Eigen naam van het spel (als de host er een koos). */
+  title?: string;
+  /** In beurtvolgorde (index = speler-id), met de punten die iedereen kan zien. */
+  players: { name: string; bot: boolean; points: number }[];
+  /** Wie er nu aan zet is (speler-id). */
+  current: number;
+  /** Beurtnummer (0 = opbouwronde). */
+  turn: number;
+  /** Op je gemak (over dagen verspreid) of samen online. */
+  async: boolean;
+  /** Hoeveel mensen er nu meekijken. */
+  watchers: number;
+  /** Laatst iets gebeurd (ms sinds 1970). */
+  at: number;
+}
+
 // ---------------------------------------------------------------------------
 // Client → server
 // ---------------------------------------------------------------------------
@@ -284,9 +309,13 @@ export type ClientMessage =
   | { type: 'create'; name: string; pin?: string }
   | { type: 'join'; code: string; name: string; pin?: string }
   | { type: 'resume'; code: string; token: string }
+  /** Meekijken in een spel dat al loopt (vanaf het startscherm); nooit meedoen. `name` staat bij je chatberichten. */
+  | { type: 'watch'; code: string; name?: string }
   | { type: 'leave' }
   /** Het spel voor iedereen stoppen en de kamer opheffen (alleen de host). */
   | { type: 'end' }
+  /** Uit dit spel stappen (niet de host): een bot neemt je plek voorgoed over, terugkomen kan niet meer. */
+  | { type: 'quit' }
   | { type: 'start' }
   | { type: 'action'; seq: number; action: Action }
   | { type: 'chat'; text: string }
@@ -733,8 +762,14 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       const token = typeof data.token === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(data.token) ? data.token : null;
       return code && token ? { type: 'resume', code, token } : null;
     }
+    case 'watch': {
+      const code = cleanRoomCode(data.code);
+      const name = cleanName(data.name);
+      return code ? { type: 'watch', code, ...(name ? { name } : {}) } : null;
+    }
     case 'leave':
     case 'end':
+    case 'quit':
     case 'start':
     case 'addBot':
     case 'back':

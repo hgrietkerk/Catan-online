@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { cleanPin, cleanRoomCode, cleanSeatKeys, MY_GAMES_PATH, TURN_PARAM, type ClaimResult, type MyGamesResult } from '@catan-online/protocol';
+import { cleanPin, cleanRoomCode, cleanSeatKeys, LIVE_GAMES_PATH, MY_GAMES_PATH, TURN_PARAM, type ClaimResult, type MyGamesResult } from '@catan-online/protocol';
 import { clientAddress, createLookupLimiter, publicOrigin, renderLinkPreview } from './invite.js';
 import { RoomManager, type RoomManagerOptions } from './rooms.js';
 import { attachSockets, type SocketOptions } from './sockets.js';
@@ -139,6 +139,11 @@ export function createApp(options: AppOptions): { server: Server; manager: RoomM
         sendJson(res, 'token' in result ? 200 : CLAIM_STATUS[result.reason], result);
       });
       return;
+    }
+    if (path === LIVE_GAMES_PATH) {
+      // Openbaar (het startscherm toont het aan iedereen): alleen wat toeschouwers ook zien.
+      if (req.method !== 'GET') return sendJson(res, 405, { error: 'Alleen GET.' });
+      return sendJson(res, 200, { games: manager.liveGames() });
     }
     if (path === MY_GAMES_PATH) {
       if (req.method !== 'POST') return sendJson(res, 405, { error: 'Alleen POST.', reason: 'invalid' });

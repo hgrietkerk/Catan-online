@@ -41,3 +41,40 @@ export function EndGameDialog({ others, onEnd, onClose }: { others: string[]; on
     </div>
   );
 }
+
+/** Op het startscherm na het uitstappen. */
+export function quitMessage(label: string): string {
+  return `Je bent uit ${label} gestapt. Een bot speelt je plek verder.`;
+}
+
+/**
+ * Uit dit spel stappen (wie geen host is): een bot neemt je plek voorgoed over en het spel verdwijnt uit je
+ * lijst. Nog één keer bevestigen, want terugkomen kan daarna niet meer.
+ */
+export function QuitGameDialog({ label, onQuit, onClose }: { label: string; onQuit: () => void; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="quit-title" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="dialog leave-dialog">
+        <h2 id="quit-title">Uit dit spel stappen?</h2>
+        <p>
+          Een bot neemt je plek in {label} voorgoed over en speelt het spel voor je uit. Het spel verdwijnt uit je lijst en je
+          kunt niet meer terug. Meekijken kan wel, via Nu bezig op het startscherm.
+        </p>
+        <p className="muted small">Wil je alleen even weg? Ga dan naar het startscherm: je plek blijft bewaard.</p>
+        <div className="button-row">
+          <button type="button" className="danger" onClick={onQuit}>
+            Ja, stap uit
+          </button>
+          <button type="button" onClick={onClose} autoFocus>
+            Nee
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

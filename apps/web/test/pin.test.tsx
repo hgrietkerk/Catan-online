@@ -1,15 +1,11 @@
-import { DEFAULT_SETTINGS, type RoomInfo, type RoomPreview } from '@catan-online/protocol';
+import { DEFAULT_SETTINGS, type RoomPreview } from '@catan-online/protocol';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { InviteScreen } from '../src/components/InviteScreen';
-import { claimMessage, PinDialog } from '../src/components/Pin';
+import { claimMessage } from '../src/components/Pin';
 import { StartScreen } from '../src/components/StartScreen';
 
 const noop = () => {};
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 const preview = (status: RoomPreview['status']): RoomPreview => ({
   code: 'K7M2P',
@@ -61,15 +57,12 @@ describe('pincode: welkomstscherm', () => {
 
   it('zonder pincode: wat je dan kunt doen', () => {
     const html = invite('playing', 2);
-    expect(html).toContain('Hermen heeft nog geen pincode');
-    expect(html).toContain('vraag Hans om');
-    // De host zelf kan niemand om een nieuwe vragen.
-    const host = renderToStaticMarkup(
-      <InviteScreen code="K7M2P" player={0} initial={{ ...preview('playing'), host: 'Erik' }} onJoin={noop} onResume={noop} onHome={noop} />,
-    );
-    expect(host).not.toContain('Vraag');
-    expect(host).toContain('Pincode vergeten? Ga verder op het apparaat waarop je meedeed en kies daar een nieuwe.');
+    expect(html).toContain('Hermen heeft nog geen pincode. Ga verder op het apparaat waarop je meedeed: met Verder op je telefoon neem je je plek mee.');
     expect(html).not.toContain('Verder spelen als Hermen');
+    // Vergeten: ook via het eigen apparaat (niemand maakt een nieuwe voor je).
+    const known = invite('playing', 0);
+    expect(known).toContain('Pincode vergeten? Ga verder op het apparaat waarop je meedeed: met Verder op je telefoon neem je je plek mee.');
+    expect(known).not.toContain('Vraag');
   });
 
   it('wachtkamer: aanmelden met naam en pincode; terugnemen op verzoek', () => {
@@ -100,55 +93,5 @@ describe('pincode: beginscherm', () => {
     expect(html).toContain('Pincode');
     expect(html).toContain('Niet je bankpincode');
     expect(html.indexOf('Pincode')).toBeLessThan(html.indexOf('Nieuwe kamer maken'));
-  });
-});
-
-describe('pincode: instellen in het spel', () => {
-  const room = (you: number, pins: boolean[]): RoomInfo => ({
-    code: 'K7M2P',
-    status: 'playing',
-    you,
-    spectators: 0,
-    settings: DEFAULT_SETTINGS,
-    players: ['Anna', 'Bram', 'Bot Bo'].map((name, id) => ({
-      id,
-      name,
-      connected: true,
-      isHost: id === 0,
-      bot: id === 2,
-      autopilot: false,
-      rematch: false,
-      key: `${id}`.repeat(8),
-      call: null,
-      pin: pins[id] ?? false,
-    })),
-  });
-  const dialog = (r: RoomInfo, issued: { player: number; pin: string } | null = null, saved = 0) =>
-    renderToStaticMarkup(<PinDialog room={r} saved={saved} issued={issued} onSave={noop} onIssue={noop} onClose={noop} />);
-
-  it('zonder pincode: zeg het en laat er een kiezen', () => {
-    const html = dialog(room(1, [true, false]));
-    expect(html).toContain('Je hebt nog geen pincode.');
-    expect(html).toContain('Kies een pincode');
-    expect(html).toContain('Vergeten? Dan maakt Anna een nieuwe voor je.');
-    expect(html).not.toContain('Nieuwe pincode voor');
-  });
-
-  it('met pincode: wijzigen', () => {
-    const html = dialog(room(1, [true, true]));
-    expect(html).toContain('Je hebt een pincode.');
-    expect(html).toContain('Nieuwe pincode');
-  });
-
-  it('de host maakt een nieuwe pincode voor een medespeler (niet voor bots) en kan hem doorsturen', () => {
-    vi.stubGlobal('location', new URL('https://eiland.example/'));
-    expect(dialog(room(0, [true, true]))).toContain('Vergeten? Kies hier een nieuwe zolang je nog aan tafel zit.');
-    expect(dialog(room(0, [true, true]))).toContain('Nieuwe pincode voor Bram');
-    expect(dialog(room(0, [true, true]))).not.toContain('Nieuwe pincode voor Bot Bo');
-    const html = dialog(room(0, [true, true]), { player: 1, pin: '0815' });
-    expect(html).toContain('Nieuwe pincode voor <strong>Bram</strong>: <strong class="pin-code">0815</strong>');
-    expect(html).toContain('https://wa.me/?text=');
-    expect(html).toContain(encodeURIComponent('je nieuwe pincode voor Eiland is 0815'));
-    expect(html).toContain(encodeURIComponent('https://eiland.example/?kamer=K7M2P'));
   });
 });
