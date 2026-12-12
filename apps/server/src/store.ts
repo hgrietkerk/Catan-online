@@ -28,8 +28,12 @@ export interface StoredRoom {
     pin?: string;
     pinFails?: number;
     pinLastFail?: number;
+    /** Na afloop: je plek (token) in de wachtkamer van het volgende potje. */
+    next?: string;
   }[];
   chat: ChatMessage[];
+  /** Na afloop: de kamer van het volgende potje ("nog een potje"). */
+  next?: string;
   /** Spandoeken die nog rondvliegen (verlopen worden bij het herstellen overgeslagen). */
   banners?: Banner[];
   /** Huidige spelstatus (inclusief geheime delen zoals de RNG; blijft op de server). */

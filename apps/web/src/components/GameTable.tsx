@@ -341,6 +341,18 @@ export function GameTable(props: GameTableProps) {
     if (chatVisible) setChatSeen(chatCount);
   }, [chatVisible, chatCount]);
   const unread = props.chat ? Math.max(0, chatCount - chatSeen) : 0;
+  // Na afloop vanuit de uitslag naar de chat (feliciteren): uitklappen en meteen in het tekstvak.
+  const [chatFocus, setChatFocus] = useState(0);
+  useEffect(() => {
+    if (chatFocus > 0) document.querySelector<HTMLInputElement>('.table-chat input[aria-label="Chatbericht"]')?.focus();
+  }, [chatFocus]);
+  const openChat = () => {
+    if (chatHidden) {
+      setChatHidden(false);
+      saveChatHidden(false);
+    }
+    setChatFocus((n) => n + 1);
+  };
   const tableChat = props.chat ? (
     <TableChat hidden={chatHidden} onToggle={toggleChat} unread={unread} floating={!stacked}>
       {props.chat}
@@ -679,6 +691,14 @@ export function GameTable(props: GameTableProps) {
           awards={awards}
           actions={props.gameOverActions}
           onViewBoard={() => setShowWinner(false)}
+          onChat={
+            props.chat
+              ? () => {
+                  setShowWinner(false);
+                  openChat();
+                }
+              : undefined
+          }
           onReview={
             props.review
               ? () => {

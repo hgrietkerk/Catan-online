@@ -619,6 +619,22 @@ function Leave() {
         </li>
       </ul>
 
+      <h3>Na afloop: uitslag en nog een potje</h3>
+      <ul>
+        <li>
+          Iedereen ziet wie er won, met de eindstand en de prijzen, ook wie er niet bij was: het spel blijft bij{' '}
+          <strong>Verder spelen</strong> staan als "Afgelopen: Hermen heeft gewonnen". Met seintjes aan krijg je ook een melding.
+        </li>
+        <li>
+          Met <strong>💬 Feliciteer … in de chat</strong> in de uitslag ga je meteen naar het gesprek van dit spel.
+        </li>
+        <li>
+          <strong>Nog een potje</strong>: je gaat naar een nieuwe wachtkamer met dezelfde instellingen en bots. Wie als eerste tikt,
+          maakt hem en is daar host. De anderen zien in de uitslag wie er al klaarzit en kiezen zelf met <strong>Doe mee</strong>; wie
+          er niet is en seintjes aan heeft, krijgt een melding. Het afgelopen spel blijft gewoon staan.
+        </li>
+      </ul>
+
       <h3>Spel stoppen voor iedereen</h3>
       <ul>
         <li>
@@ -649,8 +665,8 @@ function Leave() {
           of zich al heeft ingeschreven. Elke inschrijving geeft weer 24 uur;
         </li>
         <li>3 dagen tijdens een spel samen online;</li>
-        <li>21 dagen bij een spel op je gemak (ook in de wachtkamer);</li>
-        <li>30 minuten als het spel afgelopen is.</li>
+        <li>21 dagen bij een spel op je gemak (ook in de wachtkamer, en na afloop: zo kan iedereen de uitslag nog zien);</li>
+        <li>30 minuten als een spel samen online afgelopen is.</li>
       </ul>
       <p>Wie zich in de wachtkamer heeft ingeschreven, houdt zijn plek, ook met het scherm dicht. De host ziet dan "offline" en kan iemand met × verwijderen.</p>
     </>

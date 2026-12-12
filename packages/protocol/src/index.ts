@@ -71,10 +71,10 @@ export type ClaimResult =
  * Pad om al je lopende spellen op te halen (`POST`). Twee manieren:
  * - body `{ name, pin }`: voor een nieuw apparaat, een andere browser of het icoon op je beginscherm
  *   (dat heeft eigen opslag). Een foute poging telt mee voor elke plek met die naam, net als bij het
- *   terugnemen van één plek.
+ *   terugnemen van één plek. Alleen spellen die nog lopen (wachtkamer of bezig).
  * - body `{ seats: [{ code, token }] }`: hoe het ervoor staat in de kamers die deze browser al kent
- *   (de kamerknoppen in de kopbalk). Het token is de sleutel; plekken die niet (meer) bestaan of
- *   waarvan het spel afgelopen is, vallen weg.
+ *   (Verder spelen en de kamerknoppen in de kopbalk). Het token is de sleutel; plekken die niet (meer)
+ *   bestaan, vallen weg. Afgelopen spellen komen mee (`finished`, met de winnaar).
  */
 export const MY_GAMES_PATH = '/api/mijn-spellen';
 
@@ -88,9 +88,9 @@ export interface SeatKey {
 export const MAX_SEAT_LOOKUP = 12;
 
 /**
- * Antwoord op `MY_GAMES_PATH` met `seats`: de lopende spellen (wachtkamer of bezig), en in `gone` de
- * codes van plekken die niet meer bestaan (kamer opgeheven of opgeruimd, of je plek is weg). Een
- * afgelopen spel staat in geen van beide: daar kun je nog terug voor de uitslag en de terugblik.
+ * Antwoord op `MY_GAMES_PATH` met `seats`: je spellen (wachtkamer, bezig of afgelopen), en in `gone` de
+ * codes van plekken die niet meer bestaan (kamer opgeheven of opgeruimd, of je plek is weg). Naar een
+ * afgelopen spel kun je terug voor de uitslag, de terugblik en het gesprek.
  */
 export interface SeatLookupResult {
   games: MyGame[];
@@ -112,12 +112,13 @@ export function cleanSeatKeys(value: unknown): SeatKey[] | null {
   return seats;
 }
 
-/** Een lopend spel waarin je meespeelt (antwoord op `MY_GAMES_PATH`). */
+/** Een spel waarin je meespeelt (antwoord op `MY_GAMES_PATH`). */
 export interface MyGame {
   code: string;
   /** Daarmee hervat je je plek (`resume`). */
   token: string;
-  status: Exclude<RoomStatus, 'finished'>;
+  /** `finished`: afgelopen; de uitslag blijft staan zolang de kamer bestaat (zie `winner`). */
+  status: RoomStatus;
   /** Je naam in deze kamer. */
   name: string;
   /** De anderen aan tafel, in volgorde. */
@@ -126,6 +127,8 @@ export interface MyGame {
   yourTurn: boolean;
   /** Beurtnummer (0 = opbouwronde); `null` in de wachtkamer. */
   turn: number | null;
+  /** Afgelopen spel: wie er won (naam). */
+  winner?: string;
   /** Laatst iets gebeurd (ms sinds 1970). */
   at: number;
   /** Eigen naam van het spel (als de host er een koos). */
@@ -392,8 +395,12 @@ export type ClientMessage =
   | { type: 'react'; emoji: Reaction }
   /** Een speler die lang nadenkt een seintje geven. */
   | { type: 'poke'; player: PlayerId }
-  /** Na afloop: "nog een potje" (of toch niet). Als alle verbonden spelers willen, gaat de kamer terug naar de lobby. */
-  | { type: 'rematch'; ready: boolean }
+  /**
+   * Na afloop: "nog een potje". Je gaat naar de wachtkamer van het volgende potje (zie `RoomInfo.next`): de eerste
+   * maakt hem, met dezelfde instellingen en bots; wie daarna komt, schuift aan. Het afgelopen spel blijft staan met
+   * de uitslag en het gesprek, zodat iedereen zelf kiest (ook wie er nu niet is). Niet meedoen = niets sturen.
+   */
+  | { type: 'rematch' }
   /** Spraak/video: meedoen of ophangen, en of je microfoon en camera aan staan. */
   | { type: 'call'; joined: boolean; mic: boolean; cam: boolean }
   /** WebRTC-signalering naar één andere speler (via de server doorgegeven). `to` = de `key` van die speler. */
@@ -494,7 +501,7 @@ export interface RoomPlayer {
   autopilot: boolean;
   /** De bot speelt omdat deze speler daar zelf voor koos (zie `away`). */
   selfBot?: boolean;
-  /** Na afloop: wil nog een potje spelen. */
+  /** Na afloop: zit al in de wachtkamer van het volgende potje (zie `RoomInfo.next`). */
   rematch: boolean;
   /** Vaste sleutel voor spraak/video (verandert niet als de beurtvolgorde wordt geloot). */
   key: string;
@@ -516,6 +523,18 @@ export interface RoomInfo {
   banners?: Banner[];
   /** Alleen voor jou (de anderen zien het niet): de bot beantwoordt je ruilvoorstellen (`botMode` `trade`). */
   tradeBot?: boolean;
+  /** Na afloop: de wachtkamer voor het volgende potje, zodra iemand op "Nog een potje" drukte. */
+  next?: NextGame;
+}
+
+/** De wachtkamer voor het volgende potje, gezien vanuit het afgelopen spel (zie `rematch`). */
+export interface NextGame {
+  /** Wie hem maakte (de host van het volgende potje). */
+  host: string;
+  /** Wie er al in zit (mensen en bots), op volgorde van binnenkomst. */
+  players: string[];
+  /** Nog in de wachtkamer en nog plek: je kunt aanschuiven. Anders maakt "Nog een potje" een nieuwe. */
+  open: boolean;
 }
 
 /**
@@ -856,7 +875,8 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     case 'react':
       return REACTIONS.includes(data.emoji as Reaction) ? { type: 'react', emoji: data.emoji as Reaction } : null;
     case 'rematch':
-      return typeof data.ready === 'boolean' ? { type: 'rematch', ready: data.ready } : null;
+      // `ready: false` (toch niet) kwam van oudere versies; niet meedoen is nu gewoon niets doen.
+      return data.ready === undefined || data.ready === true ? { type: 'rematch' } : null;
     case 'botMode':
       return BOT_MODES.includes(data.mode as BotMode) ? { type: 'botMode', mode: data.mode as BotMode } : null;
     case 'presence':

@@ -266,7 +266,7 @@ describe('pincode: al je spellen ophalen met naam en pincode', () => {
 });
 
 describe('je kamers bijwerken met de bewaarde plekken (zonder pincode)', () => {
-  it('per plek hoe het ervoor staat, in dezelfde volgorde; onbekend, bot of afgelopen valt weg', () => {
+  it('per plek hoe het ervoor staat, in dezelfde volgorde; onbekend of bot valt weg, afgelopen blijft', () => {
     const { manager, anna, bram, send, code } = setup();
     const cem = new FakeConn();
     send(cem, { type: 'create', name: 'Cem', pin: '5555' });
@@ -285,7 +285,12 @@ describe('je kamers bijwerken met de bewaarde plekken (zonder pincode)', () => {
     // Geen pincode nodig, en het telt niet als foute poging.
     expect(manager.claim(code, 'Bram', '0042')).toHaveProperty('token');
     manager.rooms.get(code)!.status = 'finished';
-    expect(manager.gamesForSeats(seats).map((g) => g.code)).toEqual([tweede]);
+    expect(manager.gamesForSeats(seats).map((g) => [g.code, g.status])).toEqual([
+      [tweede, 'lobby'],
+      [code, 'finished'],
+    ]);
+    // Met naam en pincode (nieuw apparaat) alleen wat nog loopt.
+    expect(manager.findGames('Bram', '0042')).toMatchObject({ reason: 'wrong' });
   });
 
   it('meldt welke plekken niet meer bestaan (kamer weg of plek kwijt), maar niet een afgelopen spel', () => {

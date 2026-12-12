@@ -12,10 +12,14 @@ export interface OtherRoom {
   game: MyGame;
 }
 
-/** "Jij bent aan zet · beurt 12 · met Anna en Bram" */
+/** "Jij bent aan zet · beurt 12 · met Anna en Bram", of na afloop "Afgelopen: Bram heeft gewonnen · met Anna en Bram". */
 export function gameSummary(game: MyGame): string {
-  const stage = game.status === 'lobby' ? 'wachtkamer' : game.turn === 0 ? 'opbouwronde' : `beurt ${game.turn}`;
   const names = game.others.length > 1 ? `${game.others.slice(0, -1).join(', ')} en ${game.others.at(-1)}` : game.others[0];
+  if (game.status === 'finished') {
+    const result = !game.winner ? 'Afgelopen' : game.winner === game.name ? 'Afgelopen: jij hebt gewonnen 🏆' : `Afgelopen: ${game.winner} heeft gewonnen`;
+    return [result, names && `met ${names}`].filter(Boolean).join(' · ');
+  }
+  const stage = game.status === 'lobby' ? 'wachtkamer' : game.turn === 0 ? 'opbouwronde' : `beurt ${game.turn}`;
   return [game.yourTurn && 'Jij bent aan zet', stage, names && `met ${names}`].filter(Boolean).join(' · ');
 }
 
@@ -61,7 +65,7 @@ export function otherRooms(seats: StoredSession[], games: MyGame[], current: str
   return seats
     .flatMap((s) => {
       const game = byCode.get(s.code);
-      return s.code !== current && game && game.token === s.token ? [{ code: s.code, token: s.token, game }] : [];
+      return s.code !== current && game && game.token === s.token && game.status !== 'finished' ? [{ code: s.code, token: s.token, game }] : [];
     })
     .sort((a, b) => a.code.localeCompare(b.code));
 }

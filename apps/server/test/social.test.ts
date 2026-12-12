@@ -95,47 +95,6 @@ describe('porren', () => {
   });
 });
 
-describe('nog een potje', () => {
-  it('als alle verbonden spelers willen, terug naar de lobby; daarna een nieuw spel met lege geschiedenis', () => {
-    const { manager, conns, send, room } = setup(3);
-    send(conns[0]!, { type: 'start' });
-    send(conns[1]!, { type: 'rematch', ready: true });
-    expect(conns[1]!.last('error')!.code).toBe('GAME_NOT_STARTED'); // spel loopt nog
-
-    room().status = 'finished';
-    room().game!.phase = 'gameOver';
-    manager.disconnect(conns[2]!); // wie weg is, telt niet mee
-
-    send(conns[1]!, { type: 'rematch', ready: true });
-    const info = conns[0]!.last('room')!.room;
-    expect(info.status).toBe('finished');
-    expect(info.players.filter((p) => p.rematch).map((p) => p.name)).toEqual(['Bram']);
-
-    send(conns[0]!, { type: 'rematch', ready: true });
-    expect(room().status).toBe('lobby');
-    expect(room().game).toBeNull();
-    expect(conns[0]!.last('room')!.room.status).toBe('lobby');
-    expect(conns[0]!.last('room')!.room.players.every((p) => !p.rematch)).toBe(true);
-    expect(room().members).toHaveLength(3); // plekken blijven; de host kan iemand verwijderen
-
-    conns[0]!.messages = [];
-    send(conns[0]!, { type: 'start' });
-    expect(room().status).toBe('playing');
-    expect(conns[0]!.all('events')[0]).toEqual({ type: 'events', events: [], replay: true });
-    expect(conns[0]!.last('game')!.view.turn).toBe(0);
-  });
-
-  it('van gedachten veranderen kan', () => {
-    const { conns, send, room } = setup(2);
-    send(conns[0]!, { type: 'start' });
-    room().status = 'finished';
-    send(conns[0]!, { type: 'rematch', ready: true });
-    send(conns[0]!, { type: 'rematch', ready: false });
-    send(conns[1]!, { type: 'rematch', ready: true });
-    expect(room().status).toBe('finished');
-  });
-});
-
 describe('tegenbod via de server', () => {
   it('gaat naar iedereen; wie een tegenbod deed, hoeft niet meer te reageren', () => {
     const { conns, send, room, connFor } = setup(2);

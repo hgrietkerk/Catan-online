@@ -827,33 +827,49 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
 }
 
 
-/** Na afloop: "nog een potje". Als alle verbonden spelers willen, gaat iedereen terug naar de lobby. */
+/** "Anna", "Anna en Bram", "Anna, Bram en Cem". */
+const andList = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} en ${names.at(-1)}` : (names[0] ?? ''));
+
+/**
+ * Na afloop: "nog een potje". Wie wil, gaat naar de wachtkamer van het volgende potje (de eerste maakt hem,
+ * de rest schuift aan). Het afgelopen spel blijft staan met de uitslag en het gesprek, dus iedereen kiest
+ * zelf, ook wie er nu niet is. Toeschouwers zien alleen hoe het ervoor staat.
+ */
 export function Rematch({ room, client, onLeave }: { room: RoomInfo; client: OnlineClient; onLeave: () => void }) {
   const me = room.players.find((p) => p.id === room.you);
-  const humans = room.players.filter((p) => !p.bot && p.connected);
+  const next = room.next;
+  const joined = Boolean(me?.rematch);
+  const others = next ? next.players.filter((name) => name !== me?.name) : [];
+  const status = !next
+    ? me
+      ? 'Zin in nog een potje? Dan ga je naar een nieuwe wachtkamer met dezelfde instellingen. De anderen zien dat hier en kiezen zelf of ze meedoen.'
+      : null
+    : joined
+      ? `Jij zit in het volgende potje${others.length > 0 ? `, met ${andList(others)}` : ''}.`
+      : next.open
+        ? `${next.host} wil nog een potje. In de wachtkamer: ${andList(next.players)}.`
+        : `Het volgende potje (${andList(next.players)}) is al begonnen of zit vol.`;
+  const label = joined ? 'Naar het volgende potje' : next?.open ? `Doe mee met ${next.host}` : next ? 'Zelf een nieuw potje beginnen' : 'Nog een potje';
   return (
     <div className="rematch">
-      {me && (
+      {status && (
         <p className="small" aria-live="polite">
-          {humans.map((p, i) => (
-            <span key={p.id}>
-              {i > 0 && ' · '}
-              <PlayerDot player={p.id} /> {p.name} {p.rematch ? '✓' : '…'}
-            </span>
-          ))}
-          <span className="muted"> — doet iedereen mee, dan ga je samen terug naar de wachtkamer.</span>
+          {status}
         </p>
       )}
       <div className="button-row">
         {me && (
-          <button type="button" className="primary big" aria-pressed={me.rematch} onClick={() => client.rematch(!me.rematch)}>
-            {me.rematch ? '✓ Jij doet mee — toch niet' : 'Nog een potje'}
+          <button type="button" className="primary big" onClick={() => client.rematch()}>
+            {label}
           </button>
         )}
         <button type="button" className="big" onClick={onLeave}>
           Naar het beginscherm
         </button>
       </div>
+      {me && isAsyncGame(room.settings) && (
+        <p className="muted small">De uitslag blijft hier staan, ook onder Verder spelen op het beginscherm, tot er drie weken niemand meer in dit spel is geweest.</p>
+      )}
     </div>
   );
 }
