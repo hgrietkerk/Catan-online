@@ -83,14 +83,15 @@ describe('terugblik na afloop', () => {
     expect(anna.last('review')).toEqual({ type: 'review', review: null, luck: [] });
   });
 
-  it('nog een potje: het oude actielog verdwijnt, het nieuwe spel begint bij zet 1', async () => {
+  it('nog een potje: het afgelopen spel houdt zijn actielog, het nieuwe begint bij zet 1', async () => {
     const { anna, send, store, code, room } = finishedGame();
-    expect((await store.actions(code)).length).toBe(room.game!.version);
-    send(anna, { type: 'rematch', ready: true });
-    expect(room.status).toBe('lobby');
-    expect(room.review).toBeNull();
-    expect(await store.actions(code)).toEqual([]);
+    const actions = (await store.actions(code)).length;
+    expect(actions).toBe(room.game!.version);
+    send(anna, { type: 'rematch' });
+    const next = anna.last('welcome')!.code;
+    expect(room.status).toBe('finished');
     send(anna, { type: 'start' });
-    expect(await store.actions(code)).toEqual([]);
+    expect(await store.actions(next)).toEqual([]);
+    expect((await store.actions(code)).length).toBe(actions);
   });
 });

@@ -45,6 +45,7 @@ import {
   MAX_LIVE_GAMES,
   type MyGame,
   type MyGamesResult,
+  type NextGame,
   type SeatKey,
   type PushPayload,
   type PushSubscriptionData,
@@ -89,8 +90,8 @@ interface Member {
   /** De bot beantwoordt ruilvoorstellen voor deze speler (alleen hij/zij ziet dat). */
   tradeBot?: boolean;
   timeouts: number;
-  /** Na afloop: wil nog een potje. */
-  rematch?: boolean;
+  /** Na afloop: je plek (token) in de wachtkamer van het volgende potje (zie `rematch`). */
+  next?: string;
   /** Tijdstip van de laatste reactie / het laatste porren (tegen spam). */
   lastReaction?: number;
   lastPoke?: number;
@@ -151,6 +152,10 @@ export class Room {
 
   /** Terugblik op het afgelopen spel (één keer uitgerekend, voor alle spelers). */
   review: { game: GameState; result: Promise<GameReview | null> } | null = null;
+
+  /** Na afloop: de kamer van het volgende potje ("nog een potje"), en omgekeerd het spel waar hij uit voortkwam. */
+  next: string | null = null;
+  prev: string | null = null;
 
   constructor(
     readonly code: string,
@@ -301,14 +306,17 @@ function pinPassed(member: Member) {
 /** Wat je beginscherm over een spel van jou laat zien. */
 function myGame(room: Room, member: Member): MyGame {
   const game = room.status === 'playing' ? room.game : null;
+  const winner = room.status === 'finished' ? room.game?.winner : null;
+  const winnerName = winner === null || winner === undefined ? undefined : room.member(winner)?.name;
   return {
     code: room.code,
     token: member.token,
-    status: room.status === 'playing' ? 'playing' : 'lobby',
+    status: room.status,
     name: member.name,
     others: room.members.filter((m) => m !== member).map((m) => m.name),
     yourTurn: game ? waitingFor(game).includes(member.id) : false,
-    turn: game ? game.turn : null,
+    turn: room.status === 'lobby' ? null : (room.game?.turn ?? null),
+    ...(winnerName ? { winner: winnerName } : {}),
     at: room.lastActivity,
     ...(room.settings.name ? { title: room.settings.name } : {}),
     ...(room.host ? { host: room.host.name } : {}),
@@ -447,7 +455,7 @@ export class RoomManager {
       case 'poke':
         return this.poke(conn, msg.player);
       case 'rematch':
-        return this.rematch(conn, msg.ready);
+        return this.rematch(conn);
       case 'call': {
         const member = session?.member;
         if (!session || !member) return this.error(conn, 'SPECTATOR', 'Alleen spelers kunnen meedoen met spraak en video.');
@@ -569,7 +577,12 @@ export class RoomManager {
       room.events = events;
       room.lastChange = now;
       if (room.game && room.status === 'playing') room.clock = restoredClock(room, stored, now);
+      room.next = stored.next ?? null;
       this.rooms.set(room.code, room);
+    }
+    for (const room of this.rooms.values()) {
+      const next = room.next ? this.rooms.get(room.next) : undefined;
+      if (next) next.prev = room.code;
     }
     return loaded.length;
   }
@@ -668,13 +681,13 @@ export class RoomManager {
 
   /**
    * Hoe het ervoor staat in de kamers die een browser al kent (kamercode + token), in dezelfde
-   * volgorde. Plekken die niet (meer) bestaan, bots en afgelopen spellen vallen weg.
+   * volgorde, ook afgelopen spellen (met de winnaar). Plekken die niet (meer) bestaan en bots vallen weg.
    */
   gamesForSeats(seats: SeatKey[]): MyGame[] {
     return seats.flatMap(({ code, token }) => {
       const room = this.rooms.get(code);
       const member = room?.members.find((m) => m.token === token && !m.bot);
-      return room && member && room.status !== 'finished' ? [myGame(room, member)] : [];
+      return room && member ? [myGame(room, member)] : [];
     });
   }
 
@@ -888,7 +901,6 @@ export class RoomManager {
     member.selfBot = false;
     member.tradeBot = false;
     member.timeouts = 0;
-    member.rematch = false;
     member.push = null;
     member.pin = undefined;
     member.pinFails = undefined;
@@ -973,7 +985,6 @@ export class RoomManager {
     room.clock = advanceClock(null, room.game, room.settings.turnSeconds, now);
     room.paused = false;
     room.timedOut = '';
-    for (const m of room.members) m.rematch = false;
     this.broadcastRoom(room);
     // Een nieuw spel (ook na "nog een potje"): de geschiedenis begint opnieuw.
     this.forEach(room, (c) => c.send({ type: 'events', events: [], replay: true }));
@@ -1472,15 +1483,91 @@ export class RoomManager {
     this.forEach(room, (c) => c.send({ type: 'poked', by: member.id, player: target }));
   }
 
-  private rematch(conn: Connection, ready: boolean) {
+  /**
+   * Na afloop "nog een potje": je gaat naar de wachtkamer van het volgende potje. De eerste maakt hem
+   * (dezelfde instellingen en bots, hij of zij is de host); wie daarna komt, schuift aan. Het afgelopen
+   * spel blijft staan met de uitslag en het gesprek: iedereen kiest zelf, ook wie er nu niet is.
+   * Wie al aanschoof, gaat terug naar die plek (ook als het nieuwe spel al loopt).
+   */
+  private rematch(conn: Connection) {
     const session = this.sessions.get(conn);
     if (!session?.member) return this.error(conn, 'NOT_IN_ROOM', 'Je zit niet in een kamer.');
     const { room, member } = session;
     if (room.status !== 'finished') return this.error(conn, 'GAME_NOT_STARTED', 'Het spel is nog niet afgelopen.');
-    member.rematch = ready;
-    const present = room.members.filter((m) => !m.bot && m.conn);
-    if (present.length > 0 && present.every((m) => m.rematch)) this.backToLobby(room);
-    else this.broadcastRoom(room);
+    let next = room.next ? this.rooms.get(room.next) : undefined;
+    let seat = member.next ? next?.members.find((m) => m.token === member.next) : undefined;
+    if (!next || !seat) {
+      if (!next || next.status !== 'lobby' || next.members.length >= capacity(next)) {
+        if (this.rooms.size >= this.opts.maxRooms) return this.error(conn, 'SERVER_FULL', 'De server is vol. Probeer het later opnieuw.');
+        next = this.createNext(room, member);
+        seat = next.host!;
+        this.notifyRematch(room, member);
+      } else {
+        seat = this.addMember(next, member.name);
+      }
+      // Je pincode en seintjes gaan mee naar je nieuwe plek.
+      if (member.pin) seat.pin = member.pin;
+      if (member.push) seat.push = member.push;
+      member.next = seat.token;
+    }
+    // Over naar de wachtkamer; in het afgelopen spel blijft je plek (terugkijken kan altijd).
+    this.detach(conn);
+    this.attach(conn, next, seat);
+    this.notifyHostFull(next);
+    this.persist(room);
+    this.persist(next);
+  }
+
+  /** De wachtkamer voor het volgende potje: dezelfde instellingen en dezelfde bots, met `host` als host. */
+  private createNext(room: Room, host: Member): Room {
+    const next = new Room(this.newCode(), this.opts.now());
+    next.settings = { ...room.settings };
+    next.prev = room.code;
+    this.rooms.set(next.code, next);
+    next.hostToken = this.addMember(next, host.name).token;
+    // Alleen echte bots (wie uitstapte en door een bot werd vervangen, heeft zijn eigen naam en kiest zelf).
+    const bots = room.members.filter((m) => m.bot && BOT_NAMES.includes(m.name)).map((m) => m.name);
+    for (const name of bots.sort((a, b) => BOT_NAMES.indexOf(a) - BOT_NAMES.indexOf(b))) {
+      if (next.members.length < capacity(next)) this.addMember(next, name).bot = true;
+    }
+    room.next = next.code;
+    this.opts.log(`kamer ${room.code}: nog een potje in kamer ${next.code}`);
+    return next;
+  }
+
+  /** Wie er nu niet bij is, krijgt een seintje (als dat aan staat): er staat een nieuw potje klaar. */
+  private notifyRematch(room: Room, by: Member) {
+    const notify = this.opts.notify;
+    if (!notify) return;
+    const key = `potje|${room.next}`;
+    for (const m of room.members) {
+      const subscription = m.push;
+      if (m === by || m.bot || !subscription || m.notified === key || (m.conn && m.visible !== false)) continue;
+      m.notified = key;
+      const payload: PushPayload = {
+        title: pushTitle(room),
+        body: `${by.name} wil nog een potje. Doe je mee?`,
+        url: `/?kamer=${room.code}`,
+        tag: `eiland-${room.code}`,
+      };
+      void notify(subscription, payload).then((result) => {
+        if (result === 'gone' && m.push === subscription) {
+          m.push = null;
+          this.persist(room);
+        }
+      });
+    }
+  }
+
+  /** Na afloop: de wachtkamer van het volgende potje, zoals het afgelopen spel hem laat zien. */
+  private nextGame(room: Room): NextGame | undefined {
+    const next = room.status === 'finished' && room.next ? this.rooms.get(room.next) : undefined;
+    if (!next) return undefined;
+    return {
+      host: next.host?.name ?? next.members.find((m) => !m.bot)?.name ?? 'Iemand',
+      players: next.members.map((m) => m.name),
+      open: next.status === 'lobby' && next.members.length < capacity(next),
+    };
   }
 
   /** WebRTC-signalering doorgeven, alleen tussen spelers in dezelfde kamer die allebei meedoen. */
@@ -1588,28 +1675,6 @@ export class RoomManager {
     }
   }
 
-  /** Iedereen wil nog een potje: terug naar de lobby met dezelfde spelers en instellingen. */
-  private backToLobby(room: Room) {
-    room.status = 'lobby';
-    room.game = null;
-    room.initialGame = null;
-    room.review = null;
-    room.events = [];
-    room.clock = null;
-    room.paused = false;
-    room.timedOut = '';
-    for (const m of room.members) {
-      m.rematch = false;
-      m.away = false;
-      m.selfBot = false;
-      m.tradeBot = false;
-      m.timeouts = 0;
-    }
-    this.broadcastRoom(room);
-    this.persist(room, { fromSeq: 0, events: [] });
-    this.opts.log(`kamer ${room.code}: terug naar de lobby voor nog een potje`);
-  }
-
   // -------------------------------------------------------------------------
   // Hulpfuncties
   // -------------------------------------------------------------------------
@@ -1681,6 +1746,8 @@ export class RoomManager {
   private deleteRoom(room: Room) {
     this.rooms.delete(room.code);
     this.opts.store.remove(room.code);
+    const prev = room.prev ? this.rooms.get(room.prev) : undefined;
+    if (prev?.next === room.code) this.broadcastRoom(prev);
   }
 
   private newCode(): string {
@@ -1742,6 +1809,8 @@ export class RoomManager {
 
   private roomInfo(room: Room, you: PlayerId | null): RoomInfo {
     const now = this.opts.now();
+    const next = this.nextGame(room);
+    const nextRoom = next && room.next ? this.rooms.get(room.next) : undefined;
     return {
       code: room.code,
       status: room.status,
@@ -1753,7 +1822,7 @@ export class RoomManager {
         bot: m.bot,
         autopilot: !m.bot && this.isAutopilot(room, m, now),
         ...(!m.bot && m.away && m.selfBot ? { selfBot: true } : {}),
-        rematch: Boolean(m.rematch),
+        rematch: Boolean(m.next && nextRoom?.members.some((x) => x.token === m.next)),
         key: m.key,
         call: m.call && m.conn ? { ...m.call } : null,
         pin: !m.bot && Boolean(m.pin),
@@ -1763,6 +1832,7 @@ export class RoomManager {
       settings: room.settings,
       banners: room.banners.filter((b) => b.until > now),
       ...(you !== null && room.member(you)?.tradeBot ? { tradeBot: true } : {}),
+      ...(next ? { next } : {}),
     };
   }
 
@@ -1788,6 +1858,9 @@ export class RoomManager {
 
   private broadcastRoom(room: Room) {
     this.forEach(room, (conn, viewer) => conn.send({ type: 'room', room: this.roomInfo(room, viewer) }));
+    // Wie in het afgelopen spel kijkt, ziet wie er al in de wachtkamer van het volgende potje zit.
+    const prev = room.prev ? this.rooms.get(room.prev) : undefined;
+    if (prev?.next === room.code) this.broadcastRoom(prev);
   }
 
   private broadcastGame(room: Room) {
@@ -1826,7 +1899,7 @@ export class RoomManager {
       status: room.status,
       hostToken: room.hostToken,
       settings: room.settings,
-      members: room.members.map(({ token, name, id, bot, away, selfBot, tradeBot, push, notified, replied, pin, pinFails, pinLastFail }) => ({
+      members: room.members.map(({ token, name, id, bot, away, selfBot, tradeBot, push, notified, replied, pin, pinFails, pinLastFail, next }) => ({
         token,
         name,
         id,
@@ -1839,8 +1912,10 @@ export class RoomManager {
         ...(replied ? { replied } : {}),
         ...(pin ? { pin } : {}),
         ...(pinFails ? { pinFails, ...(pinLastFail ? { pinLastFail } : {}) } : {}),
+        ...(next ? { next } : {}),
       })),
       chat: room.chat,
+      ...(room.next ? { next: room.next } : {}),
       ...(room.banners.length > 0 ? { banners: room.banners } : {}),
       game: room.game,
       initialGame: room.initialGame,

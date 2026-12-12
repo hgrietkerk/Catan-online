@@ -178,8 +178,9 @@ export class OnlineClient {
     this.send({ type: 'poke', player });
   }
 
-  rematch(ready: boolean) {
-    this.send({ type: 'rematch', ready });
+  /** Na afloop: naar de wachtkamer van het volgende potje (de server stuurt een `welcome` voor die kamer). */
+  rematch() {
+    this.send({ type: 'rematch' });
   }
 
   /** Na afloop: de terugblik van de ultra-bot opvragen (één keer; daarna staat hij klaar). */
@@ -292,13 +293,16 @@ export class OnlineClient {
 
   private handle(msg: ServerMessage) {
     switch (msg.type) {
-      case 'welcome':
+      case 'welcome': {
+        // Een andere kamer (nog een potje): wat bij het vorige spel hoorde, hoort hier niet meer.
+        const moved = this.code !== null && this.code !== msg.code;
         this.code = msg.code;
         this.token = msg.token;
         // Spelers krijgen een token om te hervatten; een toeschouwer (geen token)
         // komt na verbindingsverlies gewoon opnieuw binnen via zijn `join`.
         if (msg.token) saveSession({ code: msg.code, token: msg.token });
         this.update({
+          ...(moved ? { room: null, view: null, legal: [], advice: null, timer: null, events: [], chat: [], live: [], review: null } : {}),
           code: msg.code,
           token: msg.token,
           iceServers: msg.iceServers ?? [],
@@ -308,6 +312,7 @@ export class OnlineClient {
         // De server neemt aan dat je kijkt; (her)verbonden op de achtergrond: zeg dat het niet zo is.
         if (msg.token && typeof document !== 'undefined' && document.visibilityState === 'hidden') this.sendPresence();
         return;
+      }
       case 'signal':
         this.signalHandler?.(msg.from, msg.data);
         return;

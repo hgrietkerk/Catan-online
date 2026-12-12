@@ -100,8 +100,10 @@ describe('nieuwe berichten', () => {
     expect(parseClientMessage(JSON.stringify({ type: 'react', emoji: 'hallo' }))).toBeNull();
     expect(parseClientMessage(JSON.stringify({ type: 'poke', player: 2 }))).toEqual({ type: 'poke', player: 2 });
     expect(parseClientMessage(JSON.stringify({ type: 'poke', player: 9 }))).toBeNull();
-    expect(parseClientMessage(JSON.stringify({ type: 'rematch', ready: true }))).toEqual({ type: 'rematch', ready: true });
-    expect(parseClientMessage(JSON.stringify({ type: 'rematch' }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ type: 'rematch' }))).toEqual({ type: 'rematch' });
+    // Oudere versies stuurden `ready`; "toch niet" bestaat niet meer (niet meedoen is niets doen).
+    expect(parseClientMessage(JSON.stringify({ type: 'rematch', ready: true }))).toEqual({ type: 'rematch' });
+    expect(parseClientMessage(JSON.stringify({ type: 'rematch', ready: false }))).toBeNull();
     // In beeld of niet (voor seintjes als Eiland op de achtergrond staat).
     expect(parseClientMessage(JSON.stringify({ type: 'presence', visible: false }))).toEqual({ type: 'presence', visible: false });
     expect(parseClientMessage(JSON.stringify({ type: 'presence', visible: 'nee' }))).toBeNull();
