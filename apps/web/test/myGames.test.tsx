@@ -38,14 +38,16 @@ afterEach(() => {
 });
 
 describe('mijn spellen ophalen: beginscherm', () => {
-  it('onder het meedoen met een code: "Mijn spellen ophalen", met uitleg', () => {
+  it('onder Nieuwe kamer maken: "Mijn spellen ophalen", met uitleg; geen invoer voor een kamercode', () => {
     const html = renderToStaticMarkup(
-      <StartScreen savedHotseat={null} savedSessions={[]} initialCode={null} onHotseat={noop} onResumeHotseat={noop} onOnline={noop} onInvite={noop} />,
+      <StartScreen savedHotseat={null} savedSessions={[]} onHotseat={noop} onResumeHotseat={noop} onOnline={noop} />,
     );
     expect(html).toContain('Mijn spellen ophalen');
-    expect(html).toContain('speel je al mee?');
-    expect(html).toContain('via het icoon op je beginscherm');
-    expect(html.indexOf('Meedoen')).toBeLessThan(html.indexOf('Mijn spellen ophalen'));
+    expect(html).toContain('Hiermee vind je je spellen terug op een ander apparaat.');
+    expect(html.indexOf('Nieuwe kamer maken')).toBeLessThan(html.indexOf('Mijn spellen ophalen'));
+    // Meedoen gaat via de gedeelde link: daar zit de code al in.
+    expect(html).not.toContain('Kamercode');
+    expect(html).not.toContain('doe mee met een code');
   });
 
   it('per spel: of je aan zet bent, hoe ver het is en met wie', () => {
@@ -179,11 +181,11 @@ describe('Verder spelen: kleuren', () => {
       <Resume
         savedHotseat={null}
         savedSessions={seats}
-        initialCode={null}
+       
         onHotseat={noop}
         onResumeHotseat={noop}
         onOnline={noop}
-        onInvite={noop}
+       
         found={null}
         known={known.map((g) => ({ ...g, token: `${g.code}-token-1234567890` }))}
         sectionRef={null}
@@ -257,7 +259,7 @@ describe('naam van het spel', () => {
     saveSession(seat('DDDDD'));
     setSessionInfo('DDDDD', { title: undefined, host: 'Hans' });
     const html = renderToStaticMarkup(
-      <StartScreen savedHotseat={null} savedSessions={loadSessions()} initialCode={null} onHotseat={noop} onResumeHotseat={noop} onOnline={noop} onInvite={noop} />,
+      <StartScreen savedHotseat={null} savedSessions={loadSessions()} onHotseat={noop} onResumeHotseat={noop} onOnline={noop} />,
     );
     expect(html).toContain('<span class="room-name">Spel van Hans</span><span class="code room-code-hint"> CCCCC</span>');
     expect(html).toContain('<span class="room-name">Spel van Hans</span><span class="code room-code-hint"> DDDDD</span>');
@@ -280,7 +282,7 @@ describe('naam van het spel', () => {
     saveSession(seat('CCCCC')); // oude opslag: geen naam en geen host bekend
 
     const html = renderToStaticMarkup(
-      <StartScreen savedHotseat={null} savedSessions={loadSessions()} initialCode={null} onHotseat={noop} onResumeHotseat={noop} onOnline={noop} onInvite={noop} />,
+      <StartScreen savedHotseat={null} savedSessions={loadSessions()} onHotseat={noop} onResumeHotseat={noop} onOnline={noop} />,
     );
     expect(html).toContain('<span class="room-name">Club</span>');
     expect(html).toContain('<span class="room-name">Spel van Hans</span>');

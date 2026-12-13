@@ -4948,6 +4948,33 @@ label.check {
   margin: 0;
 }
 
+/* Beginscherm: naam en pincode naast elkaar, met één regel uitleg eronder. */
+.start-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+}
+
+.start-fields input.pin-input {
+  width: 5.4em;
+  padding: 0 8px;
+}
+
+.start-panel .start-hint {
+  margin-top: -6px;
+}
+
+/* Smalle telefoons (iPhone SE): meer ruimte voor je naam, en "Nieuwe kamer maken" op één regel. */
+@media (max-width: 380px) {
+  .start-panel {
+    padding: 16px;
+  }
+
+  .start-panel button.big {
+    padding: 0 0.8rem;
+  }
+}
+
 .field {
   display: flex;
   flex-direction: column;
@@ -4968,31 +4995,8 @@ input.big-input {
   color: var(--red);
 }
 
-.code-row {
-  display: flex;
-  gap: 10px;
-}
-
-.code,
-.code-input {
+.code {
   letter-spacing: 0.12em;
-}
-
-input.code-input {
-  flex: 1;
-  min-width: 0;
-  min-height: 48px;
-  padding: 0 16px;
-  font-size: 18px;
-  font-weight: 600;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-}
-
-.code-row button {
-  min-height: 48px;
-  padding: 0 22px;
-  font-size: 16px;
 }
 
 .notice {

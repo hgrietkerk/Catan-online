@@ -88,10 +88,15 @@ describe('pincode: welkomstscherm', () => {
 describe('pincode: beginscherm', () => {
   it('een nieuwe kamer maak je met naam en pincode', () => {
     const html = renderToStaticMarkup(
-      <StartScreen savedHotseat={null} savedSessions={[]} initialCode={null} onHotseat={noop} onResumeHotseat={noop} onOnline={noop} onInvite={noop} />,
+      <StartScreen savedHotseat={null} savedSessions={[]} onHotseat={noop} onResumeHotseat={noop} onOnline={noop} />,
     );
     expect(html).toContain('Pincode');
-    expect(html).toContain('Niet je bankpincode');
+    expect(html).toContain('niet je bankpincode');
     expect(html.indexOf('Pincode')).toBeLessThan(html.indexOf('Nieuwe kamer maken'));
+    // Naam en pincode naast elkaar, met de uitleg eronder (niet in het smalle pincodeveld).
+    const fields = html.slice(html.indexOf('class="start-fields"'), html.indexOf('start-hint'));
+    expect(fields).toContain('Jouw naam');
+    expect(fields).toContain('inputMode="numeric"');
+    expect(fields).not.toContain('bankpincode');
   });
 });

@@ -372,7 +372,7 @@ function Lobby({ snapshot, room, client, call, push, sms, onLeave, onPause, onEn
         <ConnectionBanner snapshot={snapshot} client={client} />
         <section className="panel lobby-panel" aria-label={`Wachtkamer van ${labelOf(room)}`}>
           <div className="lobby-top">
-            {/* De naam voorop; de code staat klein eronder, voor wie op het startscherm met een code meedoet. */}
+            {/* De naam voorop; de code staat klein eronder (meedoen gaat via de gedeelde link). */}
             <div className="lobby-title">
               <h1>{nameOf(room)}</h1>
               <p className="lobby-code-note">
