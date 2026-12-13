@@ -545,7 +545,8 @@ function Leave() {
         </li>
         <li>
           Zit je in meer kamers? Dan staan de andere naast de naam van dit spel bovenin, ook op de telefoon (in het Menu
-          staat daar ook hoe het ervoor staat). Een gele stip: daar ben jij aan zet. Tik erop om te wisselen. In een spel samen online neemt de bot na 30 seconden je
+          staat daar ook hoe het ervoor staat). Het spel waar je nu in zit is licht gevuld; de andere hebben alleen een
+          rand. Een gele stip: daar ben jij aan zet. Tik erop om te wisselen. In een spel samen online neemt de bot na 30 seconden je
           beurt over, net als wanneer je naar het startscherm gaat; tik op de knop van die kamer om terug te gaan.
         </li>
       </ul>
