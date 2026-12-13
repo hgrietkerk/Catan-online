@@ -24,6 +24,9 @@ export interface StoredRoom {
     notified?: string;
     /** De laatste melding over reacties op een eigen ruilvoorstel. */
     replied?: string;
+    /** Bevestigd mobiel nummer voor sms-seintjes (`+316…`), en de laatste situatie waarover een sms ging. */
+    sms?: string | null;
+    smsSent?: string;
     /** Hash van de pincode (nooit de pincode zelf) en de foute pogingen sinds de laatste goede. */
     pin?: string;
     pinFails?: number;

@@ -137,8 +137,9 @@ Voor spellen die over dagen lopen, zoals een potje met familie of vrienden die n
 | `src/components/SocialLayer.tsx` | Reacties, snelle zinnen, tekstballonnen en de banner voor grote momenten |
 | `src/online/session.ts` | Naam, plekken per kamer (meerdere spellen) en voorkeuren in `localStorage` |
 | `src/online/push.ts`, `usePush.ts` | Seintjes: service worker registreren, aan- en afmelden bij de pushdienst, status per browser |
+| `src/online/useSms.ts` | Sms-seintjes: nummer opgeven, code bevestigen, en het bewijs van de server in deze browser onthouden (`eiland.sms`) zodat het voor al je spellen geldt; uitzetten geldt ook overal |
 | `src/components/InviteScreen.tsx` | Welkomstscherm voor wie een uitnodigingslink opent (haalt `/api/kamer/CODE` op) |
-| `src/components/NotifyPanel.tsx` | Paneel "Seintje als je aan de beurt bent" en WhatsApp-links |
+| `src/components/NotifyPanel.tsx` | Paneel "Seintje als je aan de beurt bent" (pushmeldingen, en als de server dat kan **📱 Seintje per sms**: nummer, code, aan/uit) en WhatsApp-links |
 | `public/sw.js`, `public/manifest.webmanifest` | Service worker (toont seintjes, opent de kamer) en manifest voor "Zet op beginscherm" |
 | `src/online/call.ts`, `useCall.ts`, `src/components/CallPanel.tsx` | Spraak en video (WebRTC): verbindingen, camera, praat-indicator en het paneel |
 | `src/game/moments.ts`, `useMoments.ts`, `awards.ts` | Grote momenten en prijzen, afgeleid uit de events |

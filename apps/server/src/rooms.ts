@@ -28,6 +28,9 @@ import {
   filterProfanity,
   formatResources,
   isAsyncGame,
+  maskPhone,
+  normalizePhone,
+  SMS_CODE_LENGTH,
   type AdminRoom,
   type Banner,
   type BannerHours,
@@ -65,6 +68,7 @@ import {
 import { botChatRequest, pickResponder, type BotChatter } from './botchat.js';
 import { advanceClock, shiftClock, type TurnClock } from './clock.js';
 import { hashPin, randomPin, verifyPin } from './pin.js';
+import { checkSmsProof, quietUntil, smsProof, smsText, type QuietHours, type SmsSender } from './sms.js';
 import { MemoryStore, type Appended, type LoadedRoom, type RoomStore, type StoredRoom } from './store.js';
 
 /** Eén verbinding met een browser. Los van `ws`, zodat dit zonder netwerk te testen is. */
@@ -105,8 +109,13 @@ interface Member {
   notified?: string;
   /** Idem voor de reacties op je eigen ruilvoorstel (los, zodat "jij bent aan zet" niet nog eens komt). */
   replied?: string;
+  /** Bevestigd mobiel nummer (`+316…`) voor sms-seintjes, en de sleutel van de laatste situatie waarover een sms ging (of die je zelf zag). */
+  sms?: string | null;
+  smsSent?: string;
   /** Verbonden én in beeld (zie `presence`); verbonden maar verborgen telt voor seintjes als weg. */
   visible?: boolean;
+  /** Sinds wanneer Eiland in beeld is (voor sms: pas na even kijken telt het als gezien). */
+  visibleSince?: number;
   /** Hash van de pincode (terugkomen op een ander apparaat), en de foute pogingen sinds de laatste goede. */
   pin?: string;
   pinFails?: number;
@@ -227,6 +236,19 @@ export interface RoomManagerOptions {
   notify?: Notifier | null;
   /** Publieke VAPID-sleutel die browsers nodig hebben om zich voor pushmeldingen aan te melden. */
   pushKey?: string | null;
+  /** Sms-seintjes versturen (Telnyx); `null` = niet beschikbaar. */
+  sms?: SmsSender | null;
+  /** Geheim voor het bewijs dat een nummer bevestigd is (zie `smsProof`). */
+  smsSecret?: string;
+  /** Na zoveel ms zonder dat je kijkt komt de sms; met pushmeldingen aan wacht hij langer (die zijn er al). */
+  smsDelayMs?: number;
+  smsDelayWithPushMs?: number;
+  /** Hooguit zoveel sms'jes per dag (alle kamers samen, codes meegeteld). */
+  smsPerDay?: number;
+  /** 's Nachts geen sms (Nederlandse tijd); `null` = altijd. */
+  smsQuietHours?: QuietHours | null;
+  /** Webadres van Eiland voor de link in een sms (bijv. `https://eiland.example`); `null` = zonder link. */
+  publicUrl?: string | null;
   /** Laat bots antwoorden in de chat (Claude); `null` = bots zwijgen. */
   botChat?: BotChatter | null;
   /** Bedenktijd voor een bot antwoordt; een nieuw bericht in die tijd schuift het antwoord op (ms). */
@@ -253,6 +275,31 @@ const POKE_COOLDOWN_MS = 30_000;
 /** Een nieuw spandoek hooguit eens per halve minuut per speler (weghalen kan altijd). */
 const BANNER_COOLDOWN_MS = 30_000;
 const BOT_NAMES = ['Bot Ada', 'Bot Bo', 'Bot Cas', 'Bot Dido', 'Bot Eef'];
+/** Een sms-code is 10 minuten geldig; hooguit 5 keer raden, en 3 codes per uur (per speler en per nummer). */
+const SMS_CODE_MS = 10 * 60_000;
+const SMS_CODE_TRIES = 5;
+const SMS_CODES_PER_HOUR = 3;
+/** Hooguit zoveel sms'jes per nummer per dag (seintjes en codes samen). */
+const SMS_PER_PHONE_PER_DAY = 20;
+
+/** Eiland zo lang in beeld = je hebt gezien wat er speelt (een verbinding op de achtergrond telt niet). */
+const SMS_SEEN_MS = 2_000;
+
+/** Een seintje voor wie iets moet doen (zie `waitingMessages`); `reply` = reacties op je eigen ruilvoorstel. */
+interface WaitingMessage {
+  key: string;
+  body: string;
+  reply?: boolean;
+}
+
+/** Een sms die klaarstaat: gaat op `due` de deur uit als `still()` dan nog klopt en je nog niet gekeken hebt. */
+interface PlannedSms {
+  room: Room;
+  key: string;
+  body: string;
+  due: number;
+  still: () => boolean;
+}
 
 /** Wie moet er nu iets doen? */
 export function waitingFor(game: GameState): PlayerId[] {
@@ -354,6 +401,14 @@ export class RoomManager {
   private botChatDay = '';
   private botChatToday = 0;
   private botChatLimitLogged = '';
+  /** Sms'jes die klaarstaan (hooguit één per speler), de codes die onderweg zijn, en de tellers van vandaag. */
+  private readonly smsPlanned = new Map<Member, PlannedSms>();
+  private readonly smsCodes = new Map<Member, { phone: string; code: string; expires: number; tries: number }>();
+  private readonly smsCodeTimes = new Map<string, number[]>();
+  private smsDay = '';
+  private smsToday = 0;
+  private readonly smsPerPhone = new Map<string, number>();
+  private smsLimitLogged = '';
 
   constructor(options: RoomManagerOptions = {}) {
     this.opts = {
@@ -370,6 +425,13 @@ export class RoomManager {
       idleAsyncMs: 21 * 24 * 60 * 60_000,
       notify: null,
       pushKey: null,
+      sms: null,
+      smsSecret: randomBytes(32).toString('base64url'),
+      smsDelayMs: 3 * 60_000,
+      smsDelayWithPushMs: 20 * 60_000,
+      smsPerDay: 100,
+      smsQuietHours: { from: 23, to: 8 },
+      publicUrl: null,
       botChat: null,
       botChatDelayMs: 1500,
       botChatPerHour: 30,
@@ -386,7 +448,13 @@ export class RoomManager {
   }
 
   stats() {
-    return { rooms: this.rooms.size, connections: this.sessions.size, store: this.opts.store.kind, botChatToday: this.botChatToday };
+    return {
+      rooms: this.rooms.size,
+      connections: this.sessions.size,
+      store: this.opts.store.kind,
+      botChatToday: this.botChatToday,
+      ...(this.opts.sms ? { smsToday: this.smsToday } : {}),
+    };
   }
 
   handle(conn: Connection, msg: ClientMessage): void {
@@ -479,8 +547,17 @@ export class RoomManager {
         return this.signal(conn, msg.to, msg.data);
       case 'push':
         return this.setPush(conn, msg.subscription);
+      case 'smsCode':
+        return this.sendSmsCode(conn, msg.phone);
+      case 'smsVerify':
+        return this.verifySmsCode(conn, msg.code);
+      case 'sms':
+        return msg.phone === null ? this.setSms(conn, null) : this.setSms(conn, msg.phone, msg.proof);
       case 'presence':
-        if (session?.member && session.member.conn === conn) session.member.visible = msg.visible;
+        if (session?.member && session.member.conn === conn) {
+          if (msg.visible && session.member.visible === false) session.member.visibleSince = now;
+          session.member.visible = msg.visible;
+        }
         return;
       case 'setPin':
         return this.setPin(conn, msg.pin);
@@ -517,6 +594,7 @@ export class RoomManager {
   /** Bots laten spelen, verlopen timers afhandelen, automatische piloot bijwerken. */
   tick(): void {
     const now = this.opts.now();
+    this.smsStep(now);
     for (const room of this.rooms.values()) {
       this.botChatStep(room, now);
       this.expireBanners(room, now);
@@ -595,6 +673,7 @@ export class RoomManager {
     for (const room of this.rooms.values()) {
       const next = room.next ? this.rooms.get(room.next) : undefined;
       if (next) next.prev = room.code;
+      if (this.opts.sms) this.replanSms(room);
     }
     return loaded.length;
   }
@@ -914,6 +993,9 @@ export class RoomManager {
     member.tradeBot = false;
     member.timeouts = 0;
     member.push = null;
+    member.sms = null;
+    this.smsPlanned.delete(member);
+    this.smsCodes.delete(member);
     member.pin = undefined;
     member.pinFails = undefined;
     member.pinLastFail = undefined;
@@ -945,20 +1027,19 @@ export class RoomManager {
   private notifyHostFull(room: Room) {
     const target = room.settings.playerCount;
     const notify = this.opts.notify;
-    if (!notify || room.status !== 'lobby' || target === null || room.members.length < target) return;
+    if ((!notify && !this.opts.sms) || room.status !== 'lobby' || target === null || room.members.length < target) return;
     const host = room.host;
-    const subscription = host?.push;
-    if (!host || !subscription || (host.conn && host.visible !== false)) return;
-    const key = `vol|${room.members.map((m) => m.key).join(',')}`;
-    if (host.notified === key) return;
-    host.notified = key;
+    if (!host) return;
+    const looking = host.conn !== null && host.visible !== false;
+    const full = () => `vol|${room.members.map((m) => m.key).join(',')}`;
+    const key = full();
     const names = room.members.filter((m) => m !== host).map((m) => m.name);
-    const payload: PushPayload = {
-      title: pushTitle(room),
-      body: `Iedereen is er (${names.join(', ')}): start het spel.`,
-      url: `/?kamer=${room.code}`,
-      tag: `eiland-${room.code}`,
-    };
+    const body = `Iedereen is er (${names.join(', ')}): start het spel.`;
+    this.planSms(room, host, key, body, looking, () => room.status === 'lobby' && room.host === host && full() === key);
+    const subscription = notify ? host.push : null;
+    if (!notify || !subscription || looking || host.notified === key) return;
+    host.notified = key;
+    const payload: PushPayload = { title: pushTitle(room), body, url: `/?kamer=${room.code}`, tag: `eiland-${room.code}` };
     void notify(subscription, payload).then((result) => {
       if (result === 'gone' && host.push === subscription) {
         host.push = null;
@@ -1525,6 +1606,7 @@ export class RoomManager {
       // Je pincode en seintjes gaan mee naar je nieuwe plek.
       if (member.pin) seat.pin = member.pin;
       if (member.push) seat.push = member.push;
+      if (member.sms) seat.sms = member.sms;
       member.next = seat.token;
     }
     // Over naar de wachtkamer; in het afgelopen spel blijft je plek (terugkijken kan altijd).
@@ -1611,22 +1693,20 @@ export class RoomManager {
   }
 
   /**
-   * Stuurt wie nu iets moet doen een seintje, als die niet online is (alleen
-   * bij spellen op je gemak). Na afloop krijgt iedereen die weg is de uitslag.
+   * Wie moet er nu iets doen, en wat staat er in het seintje (alleen bij spellen op je gemak)? Na afloop
+   * krijgt iedereen de uitslag (sleutel `einde`). Elke situatie heeft een eigen sleutel: daarmee krijgt
+   * niemand twee keer hetzelfde seintje, en een geplande sms gaat alleen als de sleutel nog klopt.
    */
-  private notifyWaiting(room: Room) {
-    const notify = this.opts.notify;
+  private waitingMessages(room: Room, now: number): { turnKey: string; messages: Map<Member, WaitingMessage> } | null {
     const game = room.game;
-    if (!notify || !game || !isAsyncGame(room.settings) || this.quiet === room) return;
-    const now = this.opts.now();
+    if (!game || !isAsyncGame(room.settings)) return null;
     const names = room.members.map((m) => m.name);
-    const url = `/?kamer=${room.code}`;
     const left = room.deadline !== null ? ` Je hebt ${formatDuration(room.deadline - now)}.` : '';
 
     // Eén seintje per beurt (in de opbouwronde per dorp-en-weg), per 7 en per ruilvoorstel,
     // en voor wie het voorstel deed één per reactie.
     const turnKey = `${game.turn}|${game.setupIndex}|${game.currentPlayer}`;
-    const messages = new Map<Member, { key: string; body: string; reply?: boolean }>();
+    const messages = new Map<Member, WaitingMessage>();
     if (game.phase === 'gameOver') {
       const winner = game.winner;
       for (const m of room.members) {
@@ -1673,18 +1753,36 @@ export class RoomManager {
       }
     }
 
+    return { turnKey, messages };
+  }
+
+  /**
+   * Stuurt wie nu iets moet doen een seintje, als die Eiland niet in beeld heeft (alleen bij spellen op je
+   * gemak): meteen een pushmelding, en wie een sms-nummer heeft even later een sms (zie `planSms`).
+   */
+  private notifyWaiting(room: Room) {
+    const notify = this.opts.notify;
+    if ((!notify && !this.opts.sms) || this.quiet === room) return;
+    const now = this.opts.now();
+    const waiting = this.waitingMessages(room, now);
+    if (!waiting) return;
+    const { turnKey, messages } = waiting;
+    const url = `/?kamer=${room.code}`;
     for (const [m, { key, body, reply }] of messages) {
-      const subscription = m.push;
-      if (m.bot || (reply ? m.replied : m.notified) === key || this.isAutopilot(room, m, now)) continue;
+      if (m.bot || this.isAutopilot(room, m, now)) continue;
       // Wie het nu in beeld heeft, ziet het zelf: dat telt als gezien (ook als hij straks weggaat).
       const looking = m.conn !== null && m.visible !== false;
+      // Een sms alleen als je iets moet doen, niet voor de uitslag.
+      if (key !== 'einde') this.planWaitingSms(room, m, key, body, looking);
+      const subscription = notify ? m.push : null;
+      if ((reply ? m.replied : m.notified) === key) continue;
       if (!looking && !subscription) continue;
       if (reply) {
         m.replied = key;
         // Wie dit krijgt, weet ook dat hij aan zet is: daarover geen apart seintje meer deze beurt.
         m.notified = `${turnKey}|beurt`;
       } else m.notified = key;
-      if (looking || !subscription) continue;
+      if (looking || !subscription || !notify) continue;
       const payload: PushPayload = { title: pushTitle(room), body, url, tag: `eiland-${room.code}` };
       void notify(subscription, payload).then((result) => {
         if (result === 'gone' && m.push === subscription) {
@@ -1696,6 +1794,172 @@ export class RoomManager {
   }
 
   // -------------------------------------------------------------------------
+  // Sms-seintjes (Telnyx)
+  // -------------------------------------------------------------------------
+
+  /** Stap 1 van sms-seintjes aanzetten: een code naar het opgegeven nummer, om te bevestigen dat het van jou is. */
+  private sendSmsCode(conn: Connection, input: string) {
+    const member = this.sessions.get(conn)?.member;
+    if (!member) return this.error(conn, 'SPECTATOR', 'Alleen spelers kunnen sms-seintjes krijgen.');
+    const fail = (message: string) => conn.send({ type: 'sms', status: 'error', message });
+    if (!this.opts.sms) return fail('De server kan op dit moment geen sms sturen.');
+    const phone = normalizePhone(input);
+    if (!phone) return fail('Vul een Nederlands mobiel nummer in, bijvoorbeeld 06 12345678.');
+    const now = this.opts.now();
+    const recent = (k: string) => (this.smsCodeTimes.get(k) ?? []).filter((t) => now - t < 3_600_000);
+    const byMember = recent(member.token);
+    const byPhone = recent(phone);
+    if (byMember.length >= SMS_CODES_PER_HOUR || byPhone.length >= SMS_CODES_PER_HOUR) {
+      return fail('Je hebt net al een paar codes gevraagd. Probeer het over een uur nog eens.');
+    }
+    this.smsCodeTimes.set(member.token, [...byMember, now]);
+    this.smsCodeTimes.set(phone, [...byPhone, now]);
+    const code = String(randomInt(10 ** SMS_CODE_LENGTH)).padStart(SMS_CODE_LENGTH, '0');
+    this.smsCodes.set(member, { phone, code, expires: now + SMS_CODE_MS, tries: 0 });
+    const text = `Je code voor Eiland: ${code}. Hij is 10 minuten geldig. Niet zelf aangevraagd? Dan kun je deze sms negeren.`;
+    void this.sendSms(phone, smsText(text)).then((result) => {
+      if (result === 'sent') return conn.send({ type: 'sms', status: 'codeSent', phone });
+      if (this.smsCodes.get(member)?.code === code) this.smsCodes.delete(member);
+      fail('De sms kon niet verstuurd worden. Klopt het nummer? Probeer het anders later nog eens.');
+    });
+  }
+
+  /** Stap 2: de code uit de sms. Klopt hij, dan staat de sms aan voor deze kamer, met een bewijs voor je andere spellen. */
+  private verifySmsCode(conn: Connection, code: string) {
+    const session = this.sessions.get(conn);
+    const member = session?.member;
+    if (!session || !member) return this.error(conn, 'SPECTATOR', 'Alleen spelers kunnen sms-seintjes krijgen.');
+    const fail = (message: string) => conn.send({ type: 'sms', status: 'error', message });
+    const pending = this.smsCodes.get(member);
+    if (!pending || this.opts.now() > pending.expires) {
+      this.smsCodes.delete(member);
+      return fail('Deze code is verlopen. Vraag een nieuwe aan.');
+    }
+    if (code !== pending.code) {
+      if (++pending.tries >= SMS_CODE_TRIES) {
+        this.smsCodes.delete(member);
+        return fail('Te vaak een verkeerde code. Vraag een nieuwe aan.');
+      }
+      return fail('Die code klopt niet. Kijk nog eens in de sms.');
+    }
+    this.smsCodes.delete(member);
+    member.sms = pending.phone;
+    this.persist(session.room);
+    conn.send({ type: 'sms', status: 'on', phone: pending.phone, proof: smsProof(this.opts.smsSecret, pending.phone) });
+    this.opts.log(`kamer ${session.room.code}: sms-seintjes aan voor ${maskPhone(pending.phone)}`);
+  }
+
+  /** Sms aan voor deze kamer met een eerder bevestigd nummer (de browser stuurt dat naar al je spellen), of uit. */
+  private setSms(conn: Connection, phone: string | null, proof?: string) {
+    const session = this.sessions.get(conn);
+    const member = session?.member;
+    if (!session || !member) return this.error(conn, 'NOT_IN_ROOM', 'Alleen spelers kunnen seintjes krijgen.');
+    if (phone === null) {
+      if (member.sms) {
+        member.sms = null;
+        this.persist(session.room);
+      }
+      this.smsPlanned.delete(member);
+      return;
+    }
+    if (!this.opts.sms) return;
+    if (!proof || !checkSmsProof(this.opts.smsSecret, phone, proof)) return conn.send({ type: 'sms', status: 'invalid' });
+    if (member.sms !== phone) {
+      member.sms = phone;
+      this.persist(session.room);
+    }
+    conn.send({ type: 'sms', status: 'on', phone });
+  }
+
+  /** Sms voor een situatie uit `waitingMessages`: gaat alleen als die situatie er dan nog is. */
+  private planWaitingSms(room: Room, m: Member, key: string, body: string, looking: boolean) {
+    this.planSms(room, m, key, body, looking, () => this.waitingMessages(room, this.opts.now())?.messages.get(m)?.key === key);
+  }
+
+  /**
+   * Zet een sms klaar voor wie iets moet doen. Hij gaat pas na een tijdje (`smsDelayMs`, of langer als je
+   * pushmeldingen hebt), zodat wie meteen komt kijken geen sms krijgt. Wie het in beeld heeft, ziet het zelf.
+   */
+  private planSms(room: Room, m: Member, key: string, body: string, looking: boolean, still: () => boolean) {
+    if (!this.opts.sms || !m.sms || m.bot || m.smsSent === key) return;
+    if (looking) {
+      m.smsSent = key;
+      this.smsPlanned.delete(m);
+      return;
+    }
+    if (this.smsPlanned.get(m)?.key === key) return;
+    const delay = m.push && this.opts.notify ? this.opts.smsDelayWithPushMs : this.opts.smsDelayMs;
+    this.smsPlanned.set(m, { room, key, body, due: this.opts.now() + delay, still });
+  }
+
+  /** Na een herstart: de sms'jes die nog moesten komen opnieuw klaarzetten. */
+  private replanSms(room: Room) {
+    const now = this.opts.now();
+    for (const [m, { key, body }] of this.waitingMessages(room, now)?.messages ?? []) {
+      if (key !== 'einde' && !m.bot && !this.isAutopilot(room, m, now)) this.planWaitingSms(room, m, key, body, false);
+    }
+  }
+
+  /** Vanuit `tick()`: wat klaarstaat en aan de beurt is, versturen (als het nog klopt en niet 's nachts). */
+  private smsStep(now: number) {
+    if (!this.opts.sms || this.smsPlanned.size === 0) return;
+    for (const [m, planned] of this.smsPlanned) {
+      const { room, key } = planned;
+      if (this.rooms.get(room.code) !== room || !room.members.includes(m) || !m.sms || m.bot) {
+        this.smsPlanned.delete(m);
+        continue;
+      }
+      // Al even in beeld (niet alleen een verbinding op de achtergrond): je ziet het zelf.
+      if (m.conn && m.visible !== false && now - (m.visibleSince ?? now) >= SMS_SEEN_MS) {
+        m.smsSent = key;
+        this.smsPlanned.delete(m);
+        continue;
+      }
+      if (now < planned.due) continue;
+      if (!planned.still()) {
+        this.smsPlanned.delete(m);
+        continue;
+      }
+      const morning = quietUntil(now, this.opts.smsQuietHours);
+      if (morning !== null) {
+        planned.due = morning;
+        continue;
+      }
+      this.smsPlanned.delete(m);
+      m.smsSent = key;
+      this.persist(room);
+      const link = this.opts.publicUrl ? `${this.opts.publicUrl}/?kamer=${room.code}` : null;
+      void this.sendSms(m.sms, smsText(`${gameName(room.code, room.settings.name, room.host?.name)}: ${planned.body}`, link));
+    }
+  }
+
+  /** Eén sms versturen, binnen de limieten (per dag voor alle kamers samen, en per nummer). */
+  private async sendSms(phone: string, text: string): Promise<'sent' | 'failed'> {
+    const send = this.opts.sms;
+    if (!send) return 'failed';
+    const now = this.opts.now();
+    const day = new Date(now).toISOString().slice(0, 10);
+    if (day !== this.smsDay) {
+      this.smsDay = day;
+      this.smsToday = 0;
+      this.smsPerPhone.clear();
+      for (const [k, times] of this.smsCodeTimes) if (times.every((t) => now - t >= 3_600_000)) this.smsCodeTimes.delete(k);
+    }
+    if (this.smsToday >= this.opts.smsPerDay) {
+      if (this.smsLimitLogged !== day) {
+        this.smsLimitLogged = day;
+        this.opts.log(`sms: de limiet van ${this.opts.smsPerDay} per dag is bereikt (SMS_PER_DAY)`);
+      }
+      return 'failed';
+    }
+    const n = this.smsPerPhone.get(phone) ?? 0;
+    if (n >= SMS_PER_PHONE_PER_DAY) return 'failed';
+    this.smsToday++;
+    this.smsPerPhone.set(phone, n + 1);
+    return send(phone, text).catch(() => 'failed' as const);
+  }
+
+  // -------------------------------------------------------------------------
   // Hulpfuncties
   // -------------------------------------------------------------------------
 
@@ -1704,6 +1968,7 @@ export class RoomManager {
       member.conn = conn;
       member.lastSeen = this.opts.now();
       member.visible = true; // tot de browser zegt dat Eiland niet in beeld is
+      member.visibleSince = member.lastSeen;
     }
     this.sessions.set(conn, { room, member });
     if (member) room.lastActivity = this.opts.now();
@@ -1716,6 +1981,7 @@ export class RoomManager {
       iceServers: this.opts.iceServers,
       pushKey: this.opts.notify ? this.opts.pushKey : null,
       botChat: this.opts.botChat !== null,
+      sms: this.opts.sms !== null,
     });
     if (room.game) {
       const viewer = member ? member.id : null;
@@ -1919,7 +2185,7 @@ export class RoomManager {
       status: room.status,
       hostToken: room.hostToken,
       settings: room.settings,
-      members: room.members.map(({ token, name, id, bot, away, selfBot, tradeBot, push, notified, replied, pin, pinFails, pinLastFail, next }) => ({
+      members: room.members.map(({ token, name, id, bot, away, selfBot, tradeBot, push, notified, replied, sms, smsSent, pin, pinFails, pinLastFail, next }) => ({
         token,
         name,
         id,
@@ -1930,6 +2196,8 @@ export class RoomManager {
         ...(push ? { push } : {}),
         ...(notified ? { notified } : {}),
         ...(replied ? { replied } : {}),
+        ...(sms ? { sms } : {}),
+        ...(smsSent ? { smsSent } : {}),
         ...(pin ? { pin } : {}),
         ...(pinFails ? { pinFails, ...(pinLastFail ? { pinLastFail } : {}) } : {}),
         ...(next ? { next } : {}),

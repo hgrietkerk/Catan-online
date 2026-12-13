@@ -52,6 +52,11 @@ De tabellen (`rooms`, `room_events`, `room_actions`, `app_config`) maakt de serv
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | automatisch | Sleutels voor seintjes (Web Push). Niet nodig: zonder deze variabelen maakt de server ze zelf en bewaart ze in Postgres. |
 | `VAPID_SUBJECT` | `https://<RAILWAY_PUBLIC_DOMAIN>` | Contactadres voor de pushdiensten (`https://…` of `mailto:…`). |
 | `PUSH_NOTIFICATIONS` | aan | `off` zet seintjes uit. |
+| `TELNYX_API_KEY` | leeg | API-sleutel van Telnyx voor sms-seintjes. Zie [Sms-seintjes (Telnyx)](#sms-seintjes-telnyx). |
+| `TELNYX_MESSAGING_PROFILE_ID` | leeg | Het messaging profile bij Telnyx waarmee de sms'jes gaan (met de afzender "Eiland"). |
+| `SMS_FROM` | `Eiland` | Afzender van de sms (1–11 letters, cijfers of spaties). Het messaging profile moet deze naam toestaan. |
+| `SMS_PER_DAY` | `100` | Zoveel sms'jes mag de server per dag sturen, codes meegeteld (begrenst de kosten). |
+| `PUBLIC_URL` | `https://<RAILWAY_PUBLIC_DOMAIN>` | Webadres van Eiland voor de link in een sms (alleen nodig met een eigen domein). |
 | `ANTHROPIC_API_KEY` | leeg | Laat bots meepraten in de chat (via Claude). Zonder sleutel zwijgen ze. Zie [Pratende bots](#pratende-bots-claude). |
 | `BOT_CHAT_MODEL` | `claude-opus-5-5` | Het model dat de bots laat praten. |
 | `BOT_CHAT_PER_DAY` | `300` | Zoveel chatberichten mogen alle bots samen per dag sturen (begrenst de kosten). |
@@ -67,6 +72,30 @@ Bij spellen *op je gemak* (10 minuten tot 24 uur per beurt) krijgt wie aan de be
 - Liever vaste sleutels buiten de database? Maak ze met `npx web-push generate-vapid-keys` en zet ze in `VAPID_PUBLIC_KEY` en `VAPID_PRIVATE_KEY`. Wissel ze niet zomaar: oude abonnementen werken dan niet meer.
 - `/health` toont `"push": true` als seintjes aan staan.
 - Seintjes werken alleen via https (Railway-domeinen zijn https). Op iPhone en iPad moet de speler Eiland eerst via Safari → Delen → **Zet op beginscherm** installeren (iOS 16.4 of nieuwer).
+
+### Sms-seintjes (Telnyx)
+
+Naast pushmeldingen kan een speler een sms krijgen als hij of zij in een spel *op je gemak* iets moet doen. Dat is handig voor wie geen pushmeldingen kan krijgen (bijvoorbeeld op een iPhone zonder Eiland op het beginscherm). De sms komt van de afzender **Eiland**; terugsturen kan niet.
+
+**Instellen bij Telnyx** (eenmalig):
+1. Je account moet *Level 2* geverifieerd zijn; dat is nodig voor een afzender met een naam in plaats van een nummer.
+2. Ga naar **Messaging → Messaging Profiles**. Open het profiel en vul bij de alfanumerieke afzender (*Alphanumeric Sender ID*) **Eiland** in. Sla op.
+3. Maak onder **API Keys** een sleutel.
+
+**Instellen bij Railway** (bij de spelservice, onder *Variables*):
+- `TELNYX_API_KEY`: de sleutel uit stap 3.
+- `TELNYX_MESSAGING_PROFILE_ID`: het ID van het profiel uit stap 2.
+
+Na de herstart staat in de log "sms-seintjes via Telnyx (afzender Eiland, …)" en toont `/health` `"sms": true`. In het seintjespaneel (*Menu → Gesprek*, en in de wachtkamer) staat dan **📱 Seintje per sms**.
+
+**Zo werkt het:**
+- Een speler vult een Nederlands mobiel nummer (06…) in en krijgt een sms met een code van 6 cijfers. Pas met de goede code staat de sms aan. Zo kan niemand andermans nummer opgeven. Eén keer bevestigen geldt voor al je spellen in die browser.
+- De sms komt **3 minuten** nadat je iets moet doen (je beurt, afleggen bij een 7, de rover, een ruilvoorstel of een vraag, de reacties op je voorstel, of als host: iedereen is er). Heb je ook pushmeldingen aan, dan pas na **20 minuten**. Heb je Eiland in die tijd even open gehad, of is de situatie voorbij, dan komt er geen sms.
+- Hooguit één sms per situatie, **nooit tussen 23 en 8 uur** (die schuift door naar 8 uur, als het dan nog nodig is), en niet voor spellen samen online of voor de uitslag.
+- Elke sms past in één sms-bericht (160 tekens, zonder emoji). Er staat een link naar het spel in.
+- **Kosten.** Je betaalt Telnyx per sms; het tarief voor Nederland zie je in het Telnyx-portaal. `SMS_PER_DAY` (standaard 100, codes meegeteld) en een vaste grens van 20 per nummer per dag begrenzen dat.
+- **Privacy.** Het nummer staat alleen op de server (bij de spelersplek, ook in Postgres) en gaat nooit naar andere spelers. Het verdwijnt met de kamer, bij uitzetten, en als je uit het spel stapt. In de log staat alleen een afgeschermd nummer (06 •• •• •• 78).
+- Gaat een sms mis (verkeerd nummer, saldo op, afzender niet toegestaan), dan staat de reden in de log (`sms mislukt …`).
 
 ### Pratende bots (Claude)
 
