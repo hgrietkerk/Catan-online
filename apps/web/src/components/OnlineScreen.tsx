@@ -606,7 +606,8 @@ function chatBots(snapshot: OnlineSnapshot, room: { players: { name: string; bot
 }
 
 function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEnd, onQuit, onSwitch }: ScreenProps) {
-  // Je andere kamers: in de kopbalk, op de telefoon in het Menu (daar is de kopbalk vol).
+  // Je andere kamers: altijd als knoppen in de kopbalk, om snel te wisselen. Op de telefoon staan ze ook in het
+  // Menu, met hoe het ervoor staat (daarvoor is de kopbalk te smal).
   const otherRooms = useOtherRooms(room.code);
   const phoneBar = useMediaQuery('(max-width: 680px)');
   const view = snapshot.view!;
@@ -732,7 +733,7 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
         timer={snapshot.timer}
         turnSeconds={room.settings.turnSeconds}
         subtitle={<RoomTitle code={room.code} name={room.settings.name} host={hostOf(room)} />}
-        barExtra={!phoneBar && <RoomTabs rooms={otherRooms} current={nameOf(room)} onSwitch={onSwitch} />}
+        barExtra={<RoomTabs rooms={otherRooms} current={nameOf(room)} onSwitch={onSwitch} />}
         menuExtra={
           <>
             {me !== null && view.phase !== 'gameOver' && (

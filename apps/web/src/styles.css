@@ -1900,6 +1900,9 @@ details.group summary h3 {
 
 .gamebar > .room-tabs {
   flex: 1 1 0;
+  /* Nooit helemaal weggedrukt (ook niet op de telefoon): past er naast de naam geen kamerknop meer, dan schuiven
+     de knoppen rechts door naar de volgende regel. */
+  min-width: 5.5rem;
   /* De rij vult de lege ruimte; alleen als hij te vol is, loopt de laatste knop zacht weg. */
   mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
 }
