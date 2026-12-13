@@ -3,7 +3,7 @@ import type { MyGame } from '@catan-online/protocol';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findMyGames, myGamesMessage } from '../src/components/Pin';
-import { StartScreen } from '../src/components/StartScreen';
+import { Resume, StartScreen } from '../src/components/StartScreen';
 import { MenuRooms, RoomTabs } from '../src/components/RoomSwitch';
 import { fetchSeatGames, gameSummary, otherRooms, refreshSeats } from '../src/online/myRooms';
 import { loadSessions, rememberSessions, saveSession, setSessionInfo } from '../src/online/session';
@@ -168,6 +168,47 @@ describe('wisselen tussen je kamers', () => {
     expect(await refreshSeats(loadSessions())).toEqual([running]);
     // BBBBB is weg; CCCCC (bijv. afgelopen, voor de uitslag) blijft staan.
     expect(loadSessions().map((s) => s.code).sort()).toEqual(['AAAAA', 'CCCCC']);
+  });
+});
+
+describe('Verder spelen: kleuren', () => {
+  const seat = (code: string) => ({ code, token: `${code}-token-1234567890`, at: 0 });
+  const render = (known: MyGame[]) => {
+    const seats = [seat('WWWWW'), seat('VVVVV')];
+    return renderToStaticMarkup(
+      <Resume
+        savedHotseat={null}
+        savedSessions={seats}
+        initialCode={null}
+        onHotseat={noop}
+        onResumeHotseat={noop}
+        onOnline={noop}
+        onInvite={noop}
+        found={null}
+        known={known.map((g) => ({ ...g, token: `${g.code}-token-1234567890` }))}
+        sectionRef={null}
+      />,
+    );
+  };
+
+  it('geen gele hoofdknop voor het laatst gespeelde: geel betekent "jij bent aan zet"', () => {
+    // Zoals op de foto: WieOWie bovenaan (laatst gespeeld), maar daar is Gertjan aan zet.
+    const html = render([game({ code: 'WWWWW', title: 'WieOWie', turn: 0 }), game({ code: 'VVVVV', title: 'Voor Jur' })]);
+    expect(html).not.toContain('primary');
+    expect(html).not.toContain('your-turn');
+    expect(html).not.toContain('turn-dot');
+    // Ook zolang de server nog niets heeft teruggegeven: geen geel dat straks weer verdwijnt.
+    expect(render([])).not.toContain('primary');
+  });
+
+  it('ben je ergens aan zet, dan krijgt alleen dat spel de gele rand en stip', () => {
+    const html = render([game({ code: 'WWWWW', title: 'WieOWie' }), game({ code: 'VVVVV', title: 'Voor Jur', yourTurn: true })]);
+    expect(html.match(/class="resume-game your-turn"/g)).toHaveLength(1);
+    expect(html).toMatch(/Voor Jur<\/span><span class="turn-dot" aria-hidden="true"><\/span>/);
+    expect(html).toContain('Jij bent aan zet · beurt 12');
+    const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+    const start = css.indexOf('.resume .button-row button.resume-game.your-turn {');
+    expect(css.slice(start, css.indexOf('}', start))).toContain('border: 2px solid var(--gold)');
   });
 });
 

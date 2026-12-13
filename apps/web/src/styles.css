@@ -5028,6 +5028,20 @@ input.code-input {
   opacity: 1;
 }
 
+/* Net als bij de kamerknoppen in de kopbalk: een gele rand en stip als jij daar aan zet bent. */
+.resume .button-row button.resume-game.your-turn {
+  border: 2px solid var(--gold);
+  padding-top: 7px;
+  padding-bottom: 7px;
+  padding-left: calc(0.9rem - 1px);
+  padding-right: calc(0.9rem - 1px);
+}
+
+.resume-game .turn-dot {
+  margin-left: 8px;
+  vertical-align: 1px;
+}
+
 /* Nu bezig: alle lopende spellen, om mee te kijken. Per spel de naam, de stand en wie er aan zet is (vet). */
 .live-games {
   display: flex;
