@@ -126,6 +126,17 @@ describe('wisselen tussen je kamers', () => {
     expect(rule).toContain('min-width: 5.5rem');
   });
 
+  it('het spel waar je nu zit is gevuld als er andere kamers naast staan, de andere alleen een rand', () => {
+    const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+    const start = css.indexOf('.gamebar:has(> .room-tabs) > .room-pill {');
+    expect(start).toBeGreaterThan(-1);
+    const rule = css.slice(start, css.indexOf('}', start));
+    expect(rule).toContain('background: var(--on-wood)');
+    expect(rule).toContain('color: var(--text)');
+    // Geen geel: dat betekent bij de andere knoppen "jij bent aan zet".
+    expect(rule).not.toMatch(/var\(--(turn|title|gold)\)/);
+  });
+
   it('menu (telefoon): dezelfde kamers, met wat erover te zeggen valt', () => {
     const html = renderToStaticMarkup(<MenuRooms rooms={[{ ...seat('AAAAA'), game: game({ code: 'AAAAA', yourTurn: true }) }]} onSwitch={noop} />);
     expect(html).toContain('Andere kamers');

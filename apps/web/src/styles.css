@@ -1871,6 +1871,23 @@ details.group summary h3 {
   color: var(--on-wood);
 }
 
+/* Zit je in meer kamers, dan staat dit spel gevuld vooraan en hebben de andere alleen een rand: zo zie je meteen
+   in welk spel je nu zit. Zonder andere kamers blijft de naam bescheiden. */
+.gamebar:has(> .room-tabs) > .room-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 2px 12px;
+  border: 2px solid var(--on-wood);
+  background: var(--on-wood);
+  color: var(--text);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.25);
+}
+
+.gamebar:has(> .room-tabs) > .room-pill strong {
+  color: var(--text);
+}
+
 .room-name {
   font-weight: 700;
 }
