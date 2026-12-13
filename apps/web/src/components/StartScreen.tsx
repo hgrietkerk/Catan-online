@@ -138,7 +138,7 @@ export function StartScreen(props: Props) {
 }
 
 /** Spellen waar je nog in zit: terug naar je kamer, of verder aan één scherm. */
-function Resume({
+export function Resume({
   savedSessions,
   savedHotseat,
   onOnline,
@@ -167,7 +167,7 @@ function Resume({
         </p>
       )}
       <div className="button-row">
-        {savedSessions.map((s, i) => {
+        {savedSessions.map((s) => {
           const game = gameOf(s);
           const title = game?.title ?? s.title;
           const host = game?.host ?? s.host;
@@ -176,7 +176,9 @@ function Resume({
             <button
               key={s.code}
               type="button"
-              className={[i === 0 && 'primary', game && 'resume-game', game?.yourTurn && 'your-turn'].filter(Boolean).join(' ') || undefined}
+              // Al je spellen even licht (geen gele hoofdknop voor het laatst gespeelde): geel betekent hier, net als in
+              // de kopbalk, dat jij daar aan zet bent (rand en stip).
+              className={[game && 'resume-game', game?.yourTurn && 'your-turn'].filter(Boolean).join(' ') || undefined}
               onClick={() => onOnline({ kind: 'resume', code: s.code, token: s.token })}
             >
               <span>
@@ -184,6 +186,7 @@ function Resume({
                   <>
                     {savedSessions.length === 1 ? 'Terug naar ' : ''}
                     <GameLabel name={name} code={s.code} withCode={twice.has(name)} />
+                    {game?.yourTurn && <span className="turn-dot" aria-hidden />}
                   </>
                 ) : (
                   <>
