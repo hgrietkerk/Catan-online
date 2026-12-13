@@ -12,6 +12,7 @@ import {
   type RoomSettings,
   type ServerMessage,
   type SignalData,
+  type SmsReply,
   type TurnTimer,
 } from '@catan-online/protocol';
 import type { PlayerId } from '@catan-online/engine';
@@ -58,6 +59,10 @@ export interface OnlineSnapshot {
   pushKey: string | null;
   /** De bots praten mee in de chat (de server is gekoppeld aan Claude). */
   botChat: boolean;
+  /** De server kan sms-seintjes sturen. */
+  sms: boolean;
+  /** Het laatste antwoord op een sms-bericht (code verstuurd, aan, fout); `at` = ontvangsttijd. */
+  smsReply: (SmsReply & { at: number }) | null;
   /** Tijdelijke melding (bijv. een geweigerde actie). */
   notice: string | null;
   /** Onherstelbaar: terug naar het startscherm. */
@@ -84,6 +89,8 @@ const INITIAL: OnlineSnapshot = {
   iceServers: [],
   pushKey: null,
   botChat: false,
+  sms: false,
+  smsReply: null,
   notice: null,
   fatal: null,
   replaced: false,
@@ -209,6 +216,20 @@ export class OnlineClient {
     this.send({ type: 'push', subscription }, true);
   }
 
+  /** Sms-seintjes: een code laten sturen naar dit nummer, en daarna de code bevestigen. */
+  requestSmsCode(phone: string) {
+    this.send({ type: 'smsCode', phone });
+  }
+
+  verifySmsCode(code: string) {
+    this.send({ type: 'smsVerify', code });
+  }
+
+  /** Sms aan voor deze kamer met een bevestigd nummer (`proof` van de server), of uit (`null`). */
+  setSms(sms: { phone: string; proof: string } | null) {
+    this.send(sms ? { type: 'sms', phone: sms.phone, proof: sms.proof } : { type: 'sms', phone: null }, true);
+  }
+
   /** De automatische piloot uitzetten: zelf weer spelen. */
   back() {
     this.send({ type: 'back' });
@@ -308,6 +329,7 @@ export class OnlineClient {
           iceServers: msg.iceServers ?? [],
           pushKey: msg.pushKey ?? null,
           botChat: msg.botChat === true,
+          sms: msg.sms === true,
         });
         // De server neemt aan dat je kijkt; (her)verbonden op de achtergrond: zeg dat het niet zo is.
         if (msg.token && typeof document !== 'undefined' && document.visibilityState === 'hidden') this.sendPresence();
@@ -318,6 +340,9 @@ export class OnlineClient {
         return;
       case 'pinSaved':
       case 'pinIssued':
+        return;
+      case 'sms':
+        this.update({ smsReply: { ...msg, at: Date.now() } });
         return;
       case 'room':
         // De naam van het spel onthouden voor "Verder spelen" op het beginscherm.

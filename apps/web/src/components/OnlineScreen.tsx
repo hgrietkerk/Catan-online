@@ -23,6 +23,7 @@ import { useMediaQuery } from '../game/useMediaQuery';
 import { MenuRooms, RoomTabs } from './RoomSwitch';
 import { useCall, type CallControls } from '../online/useCall';
 import { usePush, type PushControls } from '../online/usePush';
+import { useSms, type SmsControls } from '../online/useSms';
 import { GuideButton } from './Guide';
 import { EndGameDialog, homeMessage, LobbyCancelDialog, lobbyHomeMessage, QuitGameDialog, quitMessage } from './EndGameDialog';
 import { BotModePicker, botModeOf, selfBotMessage } from './SelfBot';
@@ -107,6 +108,8 @@ export function OnlineScreen({ intent, onExit, onResume }: Props) {
   const call = useCall(client, snapshot);
   // Seintjes als je aan de beurt bent (op je gemak spelen).
   const push = usePush(client, snapshot?.pushKey ?? null, (snapshot?.room?.you ?? null) !== null);
+  // En per sms, als de server dat kan (één keer je nummer bevestigen geldt voor al je spellen).
+  const sms = useSms(client, snapshot?.sms === true, (snapshot?.room?.you ?? null) !== null, snapshot?.smsReply ?? null);
 
   useEffect(() => {
     if (snapshot?.code) setRoomInUrl(snapshot.code);
@@ -194,6 +197,7 @@ export function OnlineScreen({ intent, onExit, onResume }: Props) {
         client={client}
         call={call}
         push={push}
+        sms={sms}
         onLeave={leave}
         onPause={pause}
         onEnd={end}
@@ -208,6 +212,7 @@ export function OnlineScreen({ intent, onExit, onResume }: Props) {
       client={client}
       call={call}
       push={push}
+      sms={sms}
       onLeave={leave}
       onPause={pause}
       onEnd={end}
@@ -274,6 +279,7 @@ interface ScreenProps {
   client: OnlineClient;
   call: CallControls;
   push: PushControls;
+  sms: SmsControls;
   onLeave: () => void;
   onPause?: () => void;
   onEnd?: () => void;
@@ -314,7 +320,7 @@ function SettingRow<T extends string | number | null>({
   );
 }
 
-function Lobby({ snapshot, room, client, call, push, onLeave, onPause, onEnd, onSwitch }: ScreenProps) {
+function Lobby({ snapshot, room, client, call, push, sms, onLeave, onPause, onEnd, onSwitch }: ScreenProps) {
   const otherRooms = useOtherRooms(room.code);
   const [copied, setCopied] = useState(false);
   const [device, setDevice] = useState(false);
@@ -534,7 +540,7 @@ function Lobby({ snapshot, room, client, call, push, onLeave, onPause, onEnd, on
                   <p className="muted small">{hostName} heeft het spel zo ingesteld. {timeNote(settings.turnSeconds)}</p>
                 </>
               )}
-              {isAsyncGame(settings) && <NotifyPanel push={push} isPlayer={room.you !== null} />}
+              {isAsyncGame(settings) && <NotifyPanel push={push} sms={sms} isPlayer={room.you !== null} />}
             </div>
           </div>
 
@@ -605,7 +611,7 @@ function chatBots(snapshot: OnlineSnapshot, room: { players: { name: string; bot
   return snapshot.botChat ? room.players.filter((p) => p.bot).map((p) => p.name) : [];
 }
 
-function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEnd, onQuit, onSwitch }: ScreenProps) {
+function OnlineGame({ snapshot, room, client, call, push, sms, onLeave, onPause, onEnd, onQuit, onSwitch }: ScreenProps) {
   // Je andere kamers: altijd als knoppen in de kopbalk, om snel te wisselen. Op de telefoon staan ze ook in het
   // Menu, met hoe het ervoor staat (daarvoor is de kopbalk te smal).
   const otherRooms = useOtherRooms(room.code);
@@ -792,7 +798,7 @@ function OnlineGame({ snapshot, room, client, call, push, onLeave, onPause, onEn
         sideExtra={
           <>
             <CallPanel call={call} room={room} muted={mutedNames} showVideos={!around} />
-            {async && <NotifyPanel push={push} isPlayer={me !== null} whatsapp={nudge} />}
+            {async && <NotifyPanel push={push} sms={sms} isPlayer={me !== null} whatsapp={nudge} />}
           </>
         }
         chat={

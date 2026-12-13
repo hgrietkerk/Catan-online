@@ -407,6 +407,16 @@ export type ClientMessage =
   | { type: 'signal'; to: string; data: SignalData }
   /** Pushmeldingen voor deze kamer aan (met het abonnement van de browser) of uit (`null`). */
   | { type: 'push'; subscription: PushSubscriptionData | null }
+  /** Sms-seintjes: stuur een code naar dit mobiele nummer (om te bevestigen dat het van jou is). */
+  | { type: 'smsCode'; phone: string }
+  /** Sms-seintjes: de code uit de sms. Klopt hij, dan staat de sms aan voor deze kamer (antwoord: `sms` met `proof`). */
+  | { type: 'smsVerify'; code: string }
+  /**
+   * Sms-seintjes voor deze kamer aan met een eerder bevestigd nummer (`proof` uit het antwoord op `smsVerify`),
+   * of uit (`phone: null`). De browser stuurt dit naar elk spel waar je in zit.
+   */
+  | { type: 'sms'; phone: string; proof: string }
+  | { type: 'sms'; phone: null }
   /**
    * Of Eiland in beeld is (tab op de voorgrond, telefoon niet op slot). Verbonden maar niet in beeld
    * telt voor seintjes als weg: dan krijg je toch een melding als je iets moet doen.
@@ -459,6 +469,43 @@ export function cleanPushSubscription(v: unknown): PushSubscriptionData | null {
   if (!isShortString(p256dh, 200) || !isShortString(auth, 100) || !BASE64URL.test(p256dh) || !BASE64URL.test(auth)) return null;
   return { endpoint: v.endpoint, keys: { p256dh, auth } };
 }
+
+// ---------------------------------------------------------------------------
+// Sms-seintjes
+// ---------------------------------------------------------------------------
+
+/** Lengte van de code in de bevestigings-sms. */
+export const SMS_CODE_LENGTH = 6;
+
+/**
+ * Een Nederlands mobiel nummer in de vorm `+316xxxxxxxx`, of `null`. Spaties, streepjes, punten en
+ * haakjes mogen; `06…`, `+316…`, `00316…` en `+31 (0)6…` worden allemaal herkend.
+ */
+export function normalizePhone(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > 32) return null;
+  let digits = value.trim().replace(/[\s().-]/g, '');
+  if (digits.startsWith('+')) digits = `00${digits.slice(1)}`;
+  if (!/^\d+$/.test(digits)) return null;
+  if (digits.startsWith('00310')) digits = `0031${digits.slice(5)}`; // +31 (0)6…
+  if (digits.startsWith('0031')) digits = `0${digits.slice(4)}`;
+  return /^06\d{8}$/.test(digits) ? `+31${digits.slice(1)}` : null;
+}
+
+/** Een nummer zo tonen dat alleen het begin en de laatste twee cijfers te zien zijn: `06 •• •• •• 78`. */
+export function maskPhone(phone: string): string {
+  const local = phone.startsWith('+31') ? `0${phone.slice(3)}` : phone;
+  return `${local.slice(0, 2)} •• •• •• ${local.slice(-2)}`;
+}
+
+/** Antwoord van de server op de sms-berichten. */
+export type SmsReply =
+  /** De code is verstuurd naar `phone`. */
+  | { type: 'sms'; status: 'codeSent'; phone: string }
+  /** De sms staat aan voor deze kamer. Na `smsVerify` met `proof`: bewaar die, dan hoef je niet opnieuw te bevestigen. */
+  | { type: 'sms'; status: 'on'; phone: string; proof?: string }
+  /** Het bewijs klopt niet (meer): opnieuw bevestigen. */
+  | { type: 'sms'; status: 'invalid' }
+  | { type: 'sms'; status: 'error'; message: string };
 
 // ---------------------------------------------------------------------------
 // Spraak en video (WebRTC)
@@ -677,6 +724,7 @@ export type ServerMessage =
    * `token` is `null` voor toeschouwers (die kunnen niet hervatten als speler). `iceServers` voor spraak/video.
    * `pushKey`: publieke VAPID-sleutel als de server pushmeldingen kan sturen.
    * `botChat`: bots antwoorden in de chat (de server is gekoppeld aan Claude).
+   * `sms`: de server kan sms-seintjes sturen.
    */
   | {
       type: 'welcome';
@@ -686,6 +734,7 @@ export type ServerMessage =
       iceServers?: IceServerConfig[];
       pushKey?: string | null;
       botChat?: boolean;
+      sms?: boolean;
     }
   | { type: 'room'; room: RoomInfo }
   /**
@@ -711,6 +760,7 @@ export type ServerMessage =
    * plus het netto geluk van iedere speler in kaarten (dat is openbaar: dobbelstenen, rover en stelen ziet iedereen).
    */
   | { type: 'review'; review: PlayerReview | null; luck: number[] }
+  | SmsReply
   | { type: 'error'; code: ServerErrorCode; message: string };
 
 // ---------------------------------------------------------------------------
@@ -893,6 +943,16 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       if (data.subscription === null) return { type: 'push', subscription: null };
       const subscription = cleanPushSubscription(data.subscription);
       return subscription ? { type: 'push', subscription } : null;
+    }
+    case 'smsCode':
+      return typeof data.phone === 'string' && data.phone.length <= 32 ? { type: 'smsCode', phone: data.phone } : null;
+    case 'smsVerify':
+      return typeof data.code === 'string' && new RegExp(`^\\d{${SMS_CODE_LENGTH}}$`).test(data.code) ? { type: 'smsVerify', code: data.code } : null;
+    case 'sms': {
+      if (data.phone === null) return { type: 'sms', phone: null };
+      const phone = normalizePhone(data.phone);
+      const proof = typeof data.proof === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(data.proof) ? data.proof : null;
+      return phone && proof ? { type: 'sms', phone, proof } : null;
     }
     case 'action': {
       const seq = data.seq;

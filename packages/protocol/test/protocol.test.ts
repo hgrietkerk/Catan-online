@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BANNER_HOURS, cleanBannerText, cleanRoomName, clipRoomName, gameName, roomLabel, DEFAULT_BANNER_HOURS, MAX_BANNER_LENGTH, cleanName, cleanPushSubscription, cleanRoomCode, cleanSettings, cleanSignal, DEFAULT_SETTINGS, filterProfanity, isAsyncGame, isValidTurnSeconds, MAX_CHAT_LENGTH, MAX_TURN_SECONDS, MIN_TURN_SECONDS, parseClientMessage, TURN_SECONDS_STEPS } from '../src/index.js';
+import { maskPhone, normalizePhone, BANNER_HOURS, cleanBannerText, cleanRoomName, clipRoomName, gameName, roomLabel, DEFAULT_BANNER_HOURS, MAX_BANNER_LENGTH, cleanName, cleanPushSubscription, cleanRoomCode, cleanSettings, cleanSignal, DEFAULT_SETTINGS, filterProfanity, isAsyncGame, isValidTurnSeconds, MAX_CHAT_LENGTH, MAX_TURN_SECONDS, MIN_TURN_SECONDS, parseClientMessage, TURN_SECONDS_STEPS } from '../src/index.js';
 
 const parse = (v: unknown) => parseClientMessage(JSON.stringify(v));
 
@@ -204,5 +204,31 @@ describe('naam van het spel', () => {
     expect(roomLabel('ABCDE', null, 'Hans')).toBe('het spel van Hans');
     expect(roomLabel('ABCDE')).toBe('kamer ABCDE');
     expect(roomLabel('ABCDE', '')).toBe('kamer ABCDE');
+  });
+});
+
+describe('sms-seintjes', () => {
+  it('Nederlandse mobiele nummers in elke gangbare schrijfwijze', () => {
+    for (const v of ['0612345678', '06-12345678', '06 1234 5678', '+31612345678', '+31 6 12 34 56 78', '0031612345678', '+31 (0)6 12345678', ' 06.12.34.56.78 ']) {
+      expect(normalizePhone(v)).toBe('+31612345678');
+    }
+    for (const v of ['061234567', '06123456789', '0201234567', '+32470123456', '612345678', 'zes', '', 42, null, '0'.repeat(40)]) {
+      expect(normalizePhone(v)).toBeNull();
+    }
+    expect(maskPhone('+31612345678')).toBe('06 •• •• •• 78');
+  });
+
+  it('berichten', () => {
+    expect(parse({ type: 'smsCode', phone: '06 12345678' })).toEqual({ type: 'smsCode', phone: '06 12345678' });
+    expect(parse({ type: 'smsCode', phone: 612345678 })).toBeNull();
+    expect(parse({ type: 'smsVerify', code: '012345' })).toEqual({ type: 'smsVerify', code: '012345' });
+    expect(parse({ type: 'smsVerify', code: '12345' })).toBeNull();
+    expect(parse({ type: 'smsVerify', code: '12345a' })).toBeNull();
+    const proof = 'a'.repeat(32);
+    expect(parse({ type: 'sms', phone: '0612345678', proof })).toEqual({ type: 'sms', phone: '+31612345678', proof });
+    expect(parse({ type: 'sms', phone: null })).toEqual({ type: 'sms', phone: null });
+    expect(parse({ type: 'sms', phone: '0612345678' })).toBeNull();
+    expect(parse({ type: 'sms', phone: '0612345678', proof: 'kort' })).toBeNull();
+    expect(parse({ type: 'sms', phone: '020123456', proof })).toBeNull();
   });
 });

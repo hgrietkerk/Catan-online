@@ -3,6 +3,7 @@ import { ADMIN_KEY_MIN_LENGTH, type IceServerConfig } from '@catan-online/protoc
 import { createApp } from './app.js';
 import { BOT_CHAT_MODEL, claudeChatter } from './botchat.js';
 import { createPushNotifier } from './push.js';
+import { smsSecretFrom, telnyxSender, validSender } from './sms.js';
 import { MemoryStore, PostgresStore, type RoomStore } from './store.js';
 
 const port = Number(process.env.PORT ?? 8080);
@@ -110,6 +111,30 @@ log(
       : 'Nu bezig alleen met wachtwoord (LIVE_GAMES_KEY)',
 );
 
+/**
+ * Sms-seintjes via Telnyx: met `TELNYX_API_KEY` en `TELNYX_MESSAGING_PROFILE_ID` kunnen spelers een mobiel nummer
+ * opgeven. `SMS_FROM` is de afzender (standaard "Eiland"; het messaging profile moet die naam toestaan),
+ * `SMS_PER_DAY` begrenst het aantal sms'jes per dag (alle kamers samen). `PUBLIC_URL` (of het Railway-domein)
+ * geeft de link in de sms.
+ */
+const telnyxKey = process.env.TELNYX_API_KEY?.trim() || null;
+const telnyxProfile = process.env.TELNYX_MESSAGING_PROFILE_ID?.trim() || null;
+const smsFrom = process.env.SMS_FROM?.trim() || 'Eiland';
+const smsPerDay = positive(process.env.SMS_PER_DAY, 100);
+const railwayDomain = process.env.RAILWAY_PUBLIC_DOMAIN?.trim();
+const publicUrl = process.env.PUBLIC_URL?.trim().replace(/\/+$/, '') || (railwayDomain ? `https://${railwayDomain}` : null);
+const sms =
+  telnyxKey && telnyxProfile && validSender(smsFrom)
+    ? telnyxSender({ apiKey: telnyxKey, profileId: telnyxProfile, from: smsFrom, log })
+    : null;
+log(
+  sms
+    ? `sms-seintjes via Telnyx (afzender ${smsFrom}, hooguit ${smsPerDay} per dag${publicUrl ? '' : ', zonder link: zet PUBLIC_URL'})`
+    : !telnyxKey || !telnyxProfile
+      ? 'geen TELNYX_API_KEY en TELNYX_MESSAGING_PROFILE_ID: geen sms-seintjes'
+      : `SMS_FROM "${smsFrom}" kan niet (1-11 letters, cijfers of spaties): geen sms-seintjes`,
+);
+
 const store = await openStore();
 const push = await createPushNotifier(store, process.env, log);
 const app = createApp({
@@ -124,10 +149,14 @@ const app = createApp({
     botChat,
     botChatPerDay,
     botChatPerHour,
+    sms,
+    ...(telnyxKey ? { smsSecret: smsSecretFrom(telnyxKey) } : {}),
+    smsPerDay,
+    publicUrl,
   },
   adminKey,
   liveGamesKey,
-  health: { databaseConfig, turn: turnUrls.length > 0, push: push !== null, botChat: botChat !== null },
+  health: { databaseConfig, turn: turnUrls.length > 0, push: push !== null, botChat: botChat !== null, sms: sms !== null },
 });
 const restored = app.manager.restore(await store.load());
 if (restored > 0) log(`${restored} kamer(s) hersteld uit de opslag`);

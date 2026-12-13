@@ -492,6 +492,12 @@ function Async({ context }: { context: GuideContext }) {
           seintjes hoor je alleen iets als iemand je via WhatsApp port.
         </li>
         <li>
+          <strong>Of een sms.</strong> Staat er in het seintjespaneel <strong>📱 Seintje per sms</strong>, vul dan je mobiele
+          nummer in (06…). Je krijgt een sms met een code; vul die in en de sms staat aan, voor al je spellen in deze browser.
+          Moet jij iets doen en heb je Eiland 3 minuten niet open gehad (met meldingen aan: 20 minuten), dan krijg je één sms van
+          Eiland met een link naar het spel. Nooit tussen 23 en 8 uur. Je nummer ziet alleen de server, niet de andere spelers.
+        </li>
+        <li>
           <strong>De tijd geldt voor je hele beurt.</strong> Dobbelen, ruilen, bouwen en beëindigen vallen samen onder één
           tijd. Wacht je op anderen (afleggen bij een 7, antwoord op je ruilvoorstel), dan staat jouw klok stil.
         </li>
