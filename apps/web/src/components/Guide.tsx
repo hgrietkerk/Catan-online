@@ -337,8 +337,8 @@ function Online({ context }: { context: GuideContext }) {
         <li>
           Elk spel heet <strong>Spel van</strong> en dan de naam van de host. Een eigen naam kiezen kan bij{' '}
           <strong>Naam van het spel</strong> (hooguit 8 tekens, bijvoorbeeld Familie). Die naam zie je overal: bovenin, bij je
-          andere kamers, bij Verder spelen, bij Nu bezig en in de seintjes. De link blijft hetzelfde; de code staat alleen nog
-          klein in de wachtkamer, voor wie op het startscherm met een code meedoet.
+          andere kamers, bij Verder spelen, bij Nu bezig en in de seintjes. De link blijft hetzelfde: daar zit de code van
+          de kamer in, en daarmee doen de anderen mee. De code zelf staat alleen nog klein in de wachtkamer.
         </li>
         <li>Te weinig mensen? De host kan bots toevoegen, van makkelijk tot sterk.</li>
         <li>

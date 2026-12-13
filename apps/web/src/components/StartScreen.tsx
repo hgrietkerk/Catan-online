@@ -1,4 +1,4 @@
-import { ADMIN_KEY_MIN_LENGTH, cleanName, cleanPin, cleanRoomCode, gameName, MAX_NAME_LENGTH, roomLabel, ROOM_CODE_LENGTH, type LiveGame, type MyGame } from '@catan-online/protocol';
+import { ADMIN_KEY_MIN_LENGTH, cleanName, cleanPin, gameName, MAX_NAME_LENGTH, roomLabel, type LiveGame, type MyGame } from '@catan-online/protocol';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react';
 import { PLAYER_COLORS } from '../game/labels';
 import { TRAINING_NOTE } from '../game/settings';
@@ -10,7 +10,7 @@ import { loadName, loadPin, loadSessions, rememberSessions, saveName, savePin, t
 import { AdminPanel } from './AdminPanel';
 import { GuideButton } from './Guide';
 import { DEFAULT_RULES, HouseRules, type HouseRulesValue } from './HouseRules';
-import { findMyGames, myGamesMessage, PIN_HINT, PinInput } from './Pin';
+import { findMyGames, myGamesMessage, PinInput } from './Pin';
 import { GameLabel, sameNames } from './RoomName';
 import { StartBackdrop } from './StartBackdrop';
 
@@ -18,13 +18,10 @@ interface Props {
   savedHotseat: HotseatGame | null;
   /** Kamers waar je in zit (laatst gebruikt eerst). */
   savedSessions: StoredSession[];
-  initialCode: string | null;
   message?: string;
   onHotseat: (names: string[], seed: string | undefined, rules: HouseRulesOptions) => void;
   onResumeHotseat: () => void;
   onOnline: (intent: Intent) => void;
-  /** Meedoen met een code: naar het welkomstscherm van die kamer (daar kun je ook je plek terugnemen). */
-  onInvite: (code: string) => void;
 }
 
 const DEFAULT_NAMES = ['Anna', 'Bram', 'Cem', 'Dewi', 'Eva', 'Fenna'];
@@ -51,7 +48,7 @@ interface Found {
   locked: number;
 }
 
-/** Beginscherm: een kamer maken of meedoen met een code. Instellingen kies je in de wachtkamer. */
+/** Beginscherm: een kamer maken of je spellen ophalen. Meedoen gaat via de gedeelde link. Instellingen kies je in de wachtkamer. */
 export function StartScreen(props: Props) {
   const [hotseat, setHotseat] = useState(false);
   const [sessions, setSessions] = useState(props.savedSessions);
@@ -379,16 +376,14 @@ export function LiveLocked({ onUnlock, initialOpen = false }: { onUnlock?: (key:
   );
 }
 
-function OnlineStart({ initialCode, onOnline, onInvite, onFound }: Props & { onFound: (found: Found) => void }) {
+function OnlineStart({ onOnline, onFound }: Props & { onFound: (found: Found) => void }) {
   const [name, setName] = useState(loadName);
   const [pin, setPin] = useState(loadPin);
-  const [code, setCode] = useState(initialCode ?? '');
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const validName = cleanName(name);
   const validPin = cleanPin(pin);
-  const validCode = cleanRoomCode(code);
 
   const findGames = async () => {
     if (busy) return;
@@ -409,26 +404,32 @@ function OnlineStart({ initialCode, onOnline, onInvite, onFound }: Props & { onF
     }
   };
 
+  // Meedoen met een kamer gaat via de gedeelde link (daar zit de code al in); hier alleen maken en ophalen.
   return (
     <section className="panel start-panel" aria-label="Online spelen">
-      <label className="field">
-        Jouw naam
-        <input
-          className="big-input"
-          value={name}
-          maxLength={MAX_NAME_LENGTH}
-          onChange={(e) => {
-            setName(e.target.value);
-            // Meteen bewaren: wie daarna bij Nu bezig op Meekijken tikt, praat in de chat met deze naam.
-            const typed = cleanName(e.target.value);
-            if (typed) saveName(typed);
-          }}
-          placeholder="bijv. Anna"
-          autoComplete="nickname"
-          aria-invalid={tried && !validName ? true : undefined}
-        />
-      </label>
-      <PinInput label="Pincode" hint={PIN_HINT} value={pin} onChange={setPin} invalid={tried && !validPin} />
+      <div className="start-fields">
+        <label className="field">
+          Jouw naam
+          <input
+            className="big-input"
+            value={name}
+            maxLength={MAX_NAME_LENGTH}
+            onChange={(e) => {
+              setName(e.target.value);
+              // Meteen bewaren: wie daarna bij Nu bezig op Meekijken tikt, praat in de chat met deze naam.
+              const typed = cleanName(e.target.value);
+              if (typed) saveName(typed);
+            }}
+            placeholder="bijv. Anna"
+            autoComplete="nickname"
+            aria-invalid={tried && !validName ? true : undefined}
+          />
+        </label>
+        <PinInput label="Pincode" value={pin} onChange={setPin} invalid={tried && !validPin} />
+      </div>
+      <p className="muted small start-hint">
+        Pincode: 4 cijfers, niet je bankpincode. Hiermee vind je je spellen terug op een ander apparaat.
+      </p>
       {tried && (!validName || !validPin) && (
         <p className="field-error">{!validName ? 'Vul eerst je naam in.' : 'Kies een pincode van 4 cijfers.'}</p>
       )}
@@ -445,32 +446,7 @@ function OnlineStart({ initialCode, onOnline, onInvite, onFound }: Props & { onF
       >
         Nieuwe kamer maken
       </button>
-      <p className="divider-text">of doe mee met een code</p>
-      <form
-        className="code-row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (validName) saveName(validName);
-          if (validPin) savePin(validPin);
-          if (validCode) onInvite(validCode);
-        }}
-      >
-        <input
-          value={code}
-          maxLength={ROOM_CODE_LENGTH}
-          onChange={(e) => setCode(e.target.value.toUpperCase())}
-          placeholder="ABCDE"
-          className="code-input"
-          aria-label="Kamercode"
-          autoCapitalize="characters"
-          spellCheck={false}
-        />
-        <button type="submit" disabled={!validCode}>
-          Meedoen
-        </button>
-      </form>
-      <p className="divider-text">speel je al mee?</p>
-      <button type="button" className="big" disabled={busy} onClick={() => void findGames()}>
+      <button type="button" disabled={busy} onClick={() => void findGames()}>
         {busy ? 'Even zoeken…' : 'Mijn spellen ophalen'}
       </button>
       {lookupError && (
@@ -478,7 +454,6 @@ function OnlineStart({ initialCode, onOnline, onInvite, onFound }: Props & { onF
           {lookupError}
         </p>
       )}
-      <p className="muted small">Met je naam en pincode vind je je spellen terug, ook op een ander apparaat of via het icoon op je beginscherm.</p>
     </section>
   );
 }

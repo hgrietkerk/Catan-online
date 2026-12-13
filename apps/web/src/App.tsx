@@ -45,13 +45,6 @@ function initialScreen(): Screen {
   return { kind: 'invite', code, player };
 }
 
-/** Naar een kamer met deze code: met een bewaarde sessie hervatten, anders het welkomstscherm. */
-function roomScreen(code: string): Screen {
-  setRoomInUrl(code);
-  const session = sessionFor(code);
-  return session ? { kind: 'online', intent: { kind: 'resume', code, token: session.token } } : { kind: 'invite', code };
-}
-
 export function App() {
   // De zee op de achtergrond volgt het dagdeel (dag, schemer, nacht).
   usePageMood();
@@ -71,14 +64,12 @@ export function App() {
           message={screen.message}
           savedHotseat={loadSavedGame()}
           savedSessions={loadSessions()}
-          initialCode={roomFromUrl()}
           onHotseat={(names, seed, rules) => go({ kind: 'hotseat', game: newHotseatGame(names, seed, rules) })}
           onResumeHotseat={() => {
             const saved = loadSavedGame();
             if (saved) go({ kind: 'hotseat', game: saved });
           }}
           onOnline={(intent) => go({ kind: 'online', intent })}
-          onInvite={(code) => go(roomScreen(code))}
         />
       );
     case 'invite':
