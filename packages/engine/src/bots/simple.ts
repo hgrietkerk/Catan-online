@@ -31,6 +31,7 @@ import {
   type VertexId,
 } from '../types.js';
 import type { Random } from './random.js';
+import { answerOffer, counterTerms, tradeNeeds } from './trading.js';
 import { chooseUltraAction } from './ultra.js';
 
 export type Goal = 'city' | 'settlement' | 'devCard' | 'road';
@@ -364,16 +365,17 @@ export function bankTradeFor(s: GameState, p: PlayerId, goal: Goal, legal: Actio
   return null;
 }
 
+/** Op een aanbod: ja als het helpt (of gul is), anders een tegenbod dat wel helpt, anders nee. */
 function respondToTrade(s: GameState, p: PlayerId, legal: Action[], level: BotLevel = 'normal'): Action | null {
   const offer = s.tradeOffer;
-  const reject = legal.find((a) => a.type === 'respondTrade' && !a.accept) ?? null;
-  const accept = legal.find((a) => a.type === 'respondTrade' && a.accept);
-  if (offer && isTradeRequest(offer)) {
-    const terms = requestReply(s, p, offer, level);
-    return terms && reject ? { type: 'counterTrade', offerId: offer.id, ...terms } : reject;
-  }
-  if (!offer || !accept) return reject;
-  return wouldTrade(s, p, offer.give, offer.receive, offer.from, level) ? accept : reject;
+  if (!offer) return legal.find((a) => a.type === 'respondTrade' && !a.accept) ?? null;
+  return answerOffer(s, p, legal, (gets, gives) => wouldTrade(s, p, gets, gives, offer.from, level), needsFor(s, p, level));
+}
+
+/** Wat deze bot mist en wat hij kan missen, voor zijn doel. */
+function needsFor(s: GameState, p: PlayerId, level: BotLevel) {
+  const goal = level === 'hard' ? chooseGoalHard(s, p) : chooseGoal(s, p);
+  return tradeNeeds(s.players[p]!.hand, (goal === 'devCard' ? COSTS.devCard : COSTS[goal]) as Partial<ResourceCount>);
 }
 
 /**
@@ -382,34 +384,32 @@ function respondToTrade(s: GameState, p: PlayerId, legal: Action[], level: BotLe
  * hem helpt en hij er niets voor opgeeft wat hij zelf nodig heeft. Wat de vrager heeft, weet hij niet.
  */
 export function requestReply(s: GameState, p: PlayerId, offer: TradeOffer, level: BotLevel): TradeTerms | null {
-  if (!hasResources(s.players[p]!.hand, offer.receive)) return null;
-  const goal = level === 'hard' ? chooseGoalHard(s, p) : chooseGoal(s, p);
-  const missing = missingFor(s, p, goal);
-  const n = totalResources(offer.receive);
-  const wanted = RESOURCES.filter((r) => offer.receive[r] === 0 && missing[r] > 0).sort((a, b) => missing[b] - missing[a]);
-  for (const r of wanted) {
-    const gets = { ...emptyResources(), [r]: n };
-    if (wouldTrade(s, p, gets, offer.receive, offer.from, level)) return { give: { ...offer.receive }, receive: gets };
-  }
-  return null;
+  return counterTerms(s, p, offer, (gets, gives) => wouldTrade(s, p, gets, gives, offer.from, level), needsFor(s, p, level));
 }
 
 /**
  * Zou speler `p` deze ruil met `partner` doen? `gets` krijgt p, `gives` geeft p.
- * Gebruikt voor reacties op aanbiedingen en voor tegenbiedingen op een eigen aanbod.
+ * Gebruikt voor reacties op aanbiedingen, voor tegenbiedingen en voor tegenbiedingen op een eigen aanbod.
+ *
+ * Ja als de ruil helpt (p krijgt iets wat hij mist voor zijn doel, geeft niets weg wat dat doel nodig heeft
+ * en krijgt minstens evenveel kaarten), of als hij gul is: p krijgt meer kaarten dan hij geeft en geeft
+ * alleen wat hij over heeft. Nooit met wie bijna wint (behalve makkelijk: die let daar niet op).
  */
 export function wouldTrade(s: GameState, p: PlayerId, gets: ResourceCount, gives: ResourceCount, partner: PlayerId, level: BotLevel): boolean {
+  const hand = s.players[p]!.hand;
+  if (!hasResources(hand, gives)) return false;
   const caution = level === 'hard' ? 3 : 2;
   if (level !== 'easy' && publicPoints(s, partner) >= s.config.victoryPointsToWin - caution) return false;
   const goal = level === 'hard' ? chooseGoalHard(s, p) : chooseGoal(s, p);
   const missing = missingFor(s, p, goal);
   const cost = (goal === 'devCard' ? COSTS.devCard : COSTS[goal]) as Partial<ResourceCount>;
-  const hand = s.players[p]!.hand;
   const helps = RESOURCES.some((r) => gets[r] > 0 && missing[r] > 0);
-  const affordable = RESOURCES.every((r) => hand[r] - gives[r] >= (cost[r] ?? 0) || gives[r] === 0);
-  const fair = RESOURCES.reduce((n, r) => n + gets[r], 0) >= RESOURCES.reduce((n, r) => n + gives[r], 0);
-  if (level === 'easy') return helps; // vriendelijk: let niet op eerlijkheid
-  return helps && affordable && fair;
+  const spare = RESOURCES.every((r) => gives[r] === 0 || hand[r] - gives[r] >= (cost[r] ?? 0));
+  const got = totalResources(gets);
+  const given = totalResources(gives);
+  const generous = got > given && spare;
+  if (level === 'easy') return helps || generous; // vriendelijk: let niet op eerlijkheid
+  return (helps && spare && got >= given) || generous;
 }
 
 function chooseDiscard(s: GameState, p: PlayerId, count: number, level: BotLevel = 'normal'): Partial<ResourceCount> {

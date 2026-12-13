@@ -240,7 +240,7 @@ const BOT_LEVEL_HELP: Record<BotLevelSetting, string> = {
   normal: 'Normale bots bouwen op goede plekken, sparen voor steden en handelen met de bank.',
   hard: 'Moeilijke bots kiezen hun doel scherper, doen zelf ruilvoorstellen en jagen op de koploper.',
   ultra:
-    'Ultra-bots spelen om te winnen: sterke openingen, steden, ridders en de langste route. Ze ruilen alleen als het hen helpt en helpen nooit wie bijna wint.',
+    'Ultra-bots spelen om te winnen: sterke openingen, steden, ridders en de langste route. Past een ruil ze niet, dan doen ze vaak een tegenbod. Wie bijna wint, helpen ze nooit.',
 };
 
 const PLAYER_COUNT_OPTIONS = Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => MIN_PLAYERS + i);
