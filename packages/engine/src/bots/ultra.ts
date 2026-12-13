@@ -16,8 +16,10 @@
  * - Steden wegen zwaarder dan bij de moeilijke bot; uitvinding en monopolie
  *   gericht inzetten om een gebouw af te maken.
  * - Ruilen: zelf alleen een voorstel als er nog maar één kaart ontbreekt;
- *   aanbiedingen van anderen alleen aannemen als je er een stad of dorp mee
- *   afmaakt, en nooit helpen wie bijna wint.
+ *   aanbiedingen van anderen aannemen als je er een stad of dorp mee afmaakt,
+ *   er dichter bij komt of er kaarten bij krijgt (zonder weg te geven wat je
+ *   doel nodig heeft); anders een tegenbod dat wel helpt. Nooit helpen wie
+ *   bijna wint.
  * - Handbeheer: geen beurt eindigen met meer kaarten dan de limiet.
  *
  * Gemeten (zie de README van de engine): duidelijk sterker dan "moeilijk", maar
@@ -69,6 +71,7 @@ import {
   wouldTrade,
   type Goal,
 } from './simple.js';
+import { answerOffer, tradeNeeds } from './trading.js';
 
 const pips = (n: number | null) => (n === null ? 0 : 6 - Math.abs(7 - n));
 
@@ -187,6 +190,11 @@ function mainPhase(s: GameState, p: PlayerId, legal: Action[], random: Random): 
 
 /** Het doel dat het snelst haalbaar is, gewogen naar wat het oplevert (steden het meest). */
 export function chooseGoal(s: GameState, p: PlayerId): Goal {
+  return goalChoice(s, p).goal;
+}
+
+/** Het doel van `chooseGoal` en hoe ver het nog weg is (lager is dichterbij, gewogen naar wat het oplevert). */
+function goalChoice(s: GameState, p: PlayerId): { goal: Goal; score: number } {
   const me = s.players[p]!;
   const goals: Goal[] = [];
   const hasSettlement = s.vertices.some((b) => b?.owner === p && b.kind === 'settlement');
@@ -196,7 +204,7 @@ export function chooseGoal(s: GameState, p: PlayerId): Goal {
   if (spotOnRoad) goals.push('settlement');
   if (!spotOnRoad && spots.length > 0 && me.pieces.roads > 0) goals.push('road');
   if (s.devDeck.length > 0) goals.push('devCard');
-  if (goals.length === 0) return 'road';
+  if (goals.length === 0) return { goal: 'road', score: distanceTo(s, p, 'road') / TUNING.worth.road };
   let bestGoal: Goal = goals[0]!;
   let bestScore = Infinity;
   for (const goal of goals) {
@@ -206,7 +214,7 @@ export function chooseGoal(s: GameState, p: PlayerId): Goal {
       bestGoal = goal;
     }
   }
-  return bestGoal;
+  return { goal: bestGoal, score: bestScore };
 }
 
 /** Hoeveel "werk" een doel nog is: ontbrekende kaarten min wat met overschot te ruilen valt. */
@@ -303,29 +311,47 @@ export function completesBuild(s: GameState, p: PlayerId, gets: ResourceCount, g
   );
 }
 
-/** Aanbiedingen alleen aannemen als we er een gebouw mee afmaken, niet te veel weggeven en niemand helpen winnen. */
+/** Op een aanbod: ja als de ruil ons helpt (`judgeTrade`), anders een tegenbod dat wel helpt, anders nee. */
 function respond(s: GameState, p: PlayerId, legal: Action[]): Action | null {
   const offer = s.tradeOffer;
-  const reject = legal.find((a) => a.type === 'respondTrade' && !a.accept) ?? null;
-  const accept = legal.find((a) => a.type === 'respondTrade' && a.accept);
-  if (offer && isTradeRequest(offer)) {
-    // Een vraag ("ik wil een steen"): alleen als we er zelf een gebouw mee afmaken, evenveel kaarten terug
-    // van wat daarvoor nog ontbreekt; anders nee.
-    if (!reject || nearWin(s, offer.from) || !hasResources(s.players[p]!.hand, offer.receive)) return reject;
-    const n = totalResources(offer.receive);
-    for (const r of RESOURCES) {
-      if (offer.receive[r] > 0) continue;
-      const gets = { ...emptyResources(), [r]: n };
-      if (completesBuild(s, p, gets, offer.receive)) {
-        return { type: 'counterTrade', offerId: offer.id, give: { ...offer.receive }, receive: gets };
-      }
-    }
-    return reject;
-  }
-  if (!offer || !accept || nearWin(s, offer.from)) return reject;
-  const gives = RESOURCES.reduce((n, r) => n + offer.receive[r], 0);
-  const gets = RESOURCES.reduce((n, r) => n + offer.give[r], 0);
-  return gives <= gets + 1 && completesBuild(s, p, offer.give, offer.receive) ? accept : reject;
+  if (!offer) return legal.find((a) => a.type === 'respondTrade' && !a.accept) ?? null;
+  const judge = (gets: ResourceCount, gives: ResourceCount) => judgeTrade(s, p, gets, gives, offer.from).ok;
+  return answerOffer(s, p, legal, judge, tradeNeeds(s.players[p]!.hand, COST[chooseGoal(s, p)]));
+}
+
+/** Waarom de ultra-bot een ruil wel doet (`build`, `closer`, `generous`) of niet. */
+export type TradeWhy = 'build' | 'closer' | 'generous' | 'missing' | 'nearWin' | 'unfair' | 'needed' | 'useless';
+
+/**
+ * Zou de ultra-bot deze ruil met `partner` doen (`gets` krijgt hij, `gives` geeft hij)? Ja als hij er een stad
+ * of dorp mee afmaakt (en hooguit één kaart meer geeft dan hij krijgt), of als hij niet meer kaarten geeft dan
+ * hij krijgt, niets weggeeft wat zijn doel nodig heeft en er dichter bij een gebouw mee komt of er kaarten
+ * bij krijgt. Nooit met wie bijna wint.
+ */
+export function judgeTrade(s: GameState, p: PlayerId, gets: ResourceCount, gives: ResourceCount, partner: PlayerId): { ok: boolean; why: TradeWhy } {
+  const hand = s.players[p]!.hand;
+  if (!hasResources(hand, gives)) return { ok: false, why: 'missing' };
+  if (nearWin(s, partner)) return { ok: false, why: 'nearWin' };
+  const got = totalResources(gets);
+  const given = totalResources(gives);
+  if (given <= got + 1 && completesBuild(s, p, gets, gives)) return { ok: true, why: 'build' };
+  if (given > got) return { ok: false, why: 'unfair' };
+  const cost = COST[chooseGoal(s, p)];
+  if (RESOURCES.some((r) => gives[r] > 0 && hand[r] - gives[r] < (cost[r] ?? 0))) return { ok: false, why: 'needed' };
+  const after = { ...hand };
+  for (const r of RESOURCES) after[r] += gets[r] - gives[r];
+  const before = goalChoice(s, p).score;
+  const then = goalChoice(withHand(s, p, after), p).score;
+  if (then < before - 0.1) return { ok: true, why: 'closer' };
+  if (got > given && then <= before + 1e-9) return { ok: true, why: 'generous' };
+  return { ok: false, why: 'useless' };
+}
+
+/** Dezelfde stand, maar met een andere hand voor `p` (om een ruil door te rekenen). */
+function withHand(s: GameState, p: PlayerId, hand: ResourceCount): GameState {
+  const players = s.players.slice();
+  players[p] = { ...players[p]!, hand };
+  return { ...s, players };
 }
 
 /** Afleggen: wat het verst boven het doel uitkomt; graan en erts het langst houden. */

@@ -8,7 +8,7 @@
  */
 import { otherVertex } from '../board/graph.js';
 import { legalActions, mustDiscard } from '../legal.js';
-import { COSTS, hasResources } from '../resources.js';
+import { COSTS, emptyResources, hasResources } from '../resources.js';
 import { getGraph, isTradeRequest, LONGEST_ROAD_MINIMUM, publicPoints, tradeRatio } from '../rules.js';
 import {
   RESOURCES,
@@ -27,7 +27,7 @@ import { isSpot, knightWinsArmy, missingFor, production, robberHurtsMe, totalCar
 import {
   chooseGoal,
   chooseUltraAction,
-  completesBuild,
+  judgeTrade,
   longestGain,
   nearWin,
   openingValue,
@@ -64,6 +64,34 @@ function cards(count: Partial<ResourceCount>): string {
 }
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** Waarom een ruil (jij krijgt `gets`, je geeft `gives`) wel of niet goed is, in één zin (`judgeTrade`). */
+function tradeReason(s: GameState, p: PlayerId, gets: ResourceCount, gives: ResourceCount, partner: PlayerId, from: string): string {
+  const { why } = judgeTrade(s, p, gets, gives, partner);
+  const goal = chooseGoal(s, p);
+  switch (why) {
+    case 'build': {
+      const hand = { ...s.players[p]!.hand };
+      for (const r of RESOURCES) hand[r] += gets[r] - gives[r];
+      const what = hasResources(hand, COSTS.city) && !hasResources(s.players[p]!.hand, COSTS.city) ? 'een stad' : 'een dorp';
+      return `Daarmee kun je ${what} bouwen.`;
+    }
+    case 'closer':
+      return `Zo kom je dichter bij ${GOAL_NL[goal]}.`;
+    case 'generous':
+      return 'Je krijgt meer kaarten dan je geeft, en je geeft alleen wat je over hebt.';
+    case 'nearWin':
+      return `${from} staat met ${publicPoints(s, partner)} punten bijna te winnen: help die niet.`;
+    case 'unfair':
+      return 'Je geeft meer dan je krijgt.';
+    case 'needed':
+      return `${capital(cards(gives))} heb je zelf nodig voor ${GOAL_NL[goal]}.`;
+    case 'missing':
+      return `Je hebt geen ${cards(gives)}.`;
+    default:
+      return 'Het brengt je niet dichter bij wat je wilt bouwen.';
+  }
+}
 
 /** De tegels rond een hoekpunt, de beste eerst: "8 graan, 6 en 4 hout en 5 erts". */
 export function spotText(s: GameState, v: VertexId): string {
@@ -368,14 +396,21 @@ export function adviseAction(s: GameState, p: PlayerId, names: readonly string[]
       return advice('Trek je ruilvoorstel in.', ['Niemand neemt het aan, en de tegenbiedingen helpen je niet.']);
 
     case 'counterTrade': {
-      // Op een vraag ("ik wil een steen"): zeg wat je ervoor wilt hebben.
       const offer = s.tradeOffer;
       const from = offer ? name(offer.from) : 'de ander';
-      const hand = { ...s.players[p]!.hand };
-      for (const r of RESOURCES) hand[r] += (action.receive[r] ?? 0) - (action.give[r] ?? 0);
-      const what = hasResources(hand, COSTS.city) && !hasResources(s.players[p]!.hand, COSTS.city) ? 'een stad' : 'een dorp';
-      return advice(`Geef ${from} ${cards(action.give)}, als je er ${cards(action.receive)} voor krijgt.`, [
-        `Daarmee kun je ${what} bouwen.`,
+      const full = (c: Partial<ResourceCount>): ResourceCount => ({ ...emptyResources(), ...c });
+      const helps = offer ? tradeReason(s, p, full(action.receive), full(action.give), offer.from, from) : null;
+      // Op een vraag ("ik wil een steen"): zeg wat je ervoor wilt hebben.
+      if (!offer || isTradeRequest(offer)) {
+        return advice(`Geef ${from} ${cards(action.give)}, als je er ${cards(action.receive)} voor krijgt.`, [
+          helps,
+          `${from} beslist daarna of het die ruil waard is.`,
+        ], null);
+      }
+      // Op een aanbod: waarom niet zo, en wat wel.
+      return advice(`Doe ${from} een tegenbod: ${cards(action.give)} voor ${cards(action.receive)}.`, [
+        tradeReason(s, p, offer.give, offer.receive, offer.from, from),
+        helps,
         `${from} beslist daarna of het die ruil waard is.`,
       ], null);
     }
@@ -390,25 +425,15 @@ export function adviseAction(s: GameState, p: PlayerId, names: readonly string[]
           ? `Je hebt geen ${cards(offer.receive)}.`
           : nearWin(s, offer.from)
             ? `${from} staat met ${publicPoints(s, offer.from)} punten bijna te winnen: help die niet.`
-            : 'Er is niets wat je ervoor terug kunt vragen om een stad of dorp af te maken.';
+            : 'Er is niets wat je ervoor terug kunt vragen dat je verder helpt.';
         return advice(`Zeg nee tegen de vraag van ${from}.`, [reason], null);
       }
-      if (action.accept) {
-        const hand = { ...s.players[p]!.hand };
-        for (const r of RESOURCES) hand[r] += offer.give[r] - offer.receive[r];
-        const what = hasResources(hand, COSTS.city) && !hasResources(s.players[p]!.hand, COSTS.city) ? 'een stad' : 'een dorp';
-        return advice(`Neem het aanbod van ${from} aan.`, [`Daarmee kun je ${what} bouwen.`], null);
-      }
-      const gives = RESOURCES.reduce((n, r) => n + offer.receive[r], 0);
-      const gets = RESOURCES.reduce((n, r) => n + offer.give[r], 0);
-      const reason = nearWin(s, offer.from)
-        ? `${from} staat met ${publicPoints(s, offer.from)} punten bijna te winnen: help die niet.`
-        : gives > gets + 1
-          ? 'Je geeft meer dan je krijgt.'
-          : !completesBuild(s, p, offer.give, offer.receive)
-            ? 'Het helpt je niet aan een stad of dorp.'
-            : null;
-      return advice(`Sla het aanbod van ${from} af.`, [reason], null);
+      const reason = tradeReason(s, p, offer.give, offer.receive, offer.from, from);
+      if (action.accept) return advice(`Neem het aanbod van ${from} aan.`, [reason], null);
+      return advice(`Sla het aanbod van ${from} af.`, [
+        reason,
+        !nearWin(s, offer.from) && 'Er is ook geen tegenbod dat je verder helpt.',
+      ], null);
     }
 
     case 'endTurn':

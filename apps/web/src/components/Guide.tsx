@@ -232,8 +232,9 @@ function Rules({ context }: { context: GuideContext }) {
           wimpeltje de kleur van de grondstof (wit bij 3:1).
         </li>
         <li>
-          <strong>Met spelers</strong>: doe een voorstel. De anderen nemen het aan, weigeren of doen een tegenbod. Ruilen kan
-          alleen met wie aan de beurt is.
+          <strong>Met spelers</strong>: doe een voorstel. De anderen nemen het aan, weigeren of doen een tegenbod. Bots ook:
+          past je voorstel ze niet, dan stellen ze vaak iets anders voor. Wie bijna wint, helpen ze niet. Ruilen kan alleen
+          met wie aan de beurt is.
         </li>
         <li>
           <strong>Iets vragen</strong>: kies alleen wat je wilt hebben (bijvoorbeeld 1 baksteen) en laat <em>Jij geeft</em> leeg.

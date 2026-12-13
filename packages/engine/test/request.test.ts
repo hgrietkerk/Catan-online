@@ -101,7 +101,7 @@ describe('vragen: bots', () => {
     expect(requestReply(s, 3, s.tradeOffer!, 'normal')).toBeNull();
   });
 
-  it('de ultra-bot biedt alleen als hij er een gebouw mee afmaakt: 1 erts voor de stad', () => {
+  it('de ultra-bot biedt voor wat hem verder helpt: 1 erts voor de stad, of 1 wol voor een ontwikkelingskaart', () => {
     const { s, id } = botAsked();
     expect(chooseBotAction(s, 1, createRandom(1), 'ultra')).toEqual({
       type: 'counterTrade',
@@ -109,10 +109,19 @@ describe('vragen: bots', () => {
       give: hand({ brick: 1 }),
       receive: hand({ ore: 1 }),
     });
-    // Zonder dorp is een stad er niet in: dan nee.
+    // Zonder dorp is een stad er niet in: dan spaart hij voor een ontwikkelingskaart en mist hij wol.
     const bare = midGame();
     give(bare, 1, { grain: 2, ore: 2, brick: 1 });
     const st = act(bare, 0, { type: 'offerTrade', give: {}, receive: { brick: 1 } });
+    expect(chooseBotAction(st, 1, createRandom(1), 'ultra')).toEqual({
+      type: 'counterTrade',
+      offerId: st.tradeOffer!.id,
+      give: hand({ brick: 1 }),
+      receive: hand({ wool: 1 }),
+    });
+    // Vraagt de koploper (8 punten), dan nee.
+    for (const c of [0, 2, 4]) st.vertices[hexVertex(9, c)] = { owner: 0, kind: 'city' };
+    st.vertices[hexVertex(0, 0)] = { owner: 0, kind: 'city' };
     expect(chooseBotAction(st, 1, createRandom(1), 'ultra')).toEqual({ type: 'respondTrade', offerId: st.tradeOffer!.id, accept: false });
   });
 
