@@ -232,6 +232,15 @@ describe('seintjes (pushmeldingen)', () => {
     expect(tradeReplies(offer([null, 'rejected', 'rejected', 'rejected']), names)!.body).toBe(
       'Je ruilvoorstel: Bram, Cem en Dewi zeggen nee. Niemand wil ruilen.',
     );
+    // Bij een vraag ("ik wil een steen"): wat ieder ervoor wil.
+    const request: TradeOffer = {
+      ...offer([null, 'countered', 'rejected', 'countered']),
+      give: { ...none },
+      counters: [null, { give: { ...none, brick: 1 }, receive: { ...none, wood: 1 } }, null, { give: { ...none, brick: 1 }, receive: { ...none, ore: 2 } }],
+    };
+    expect(tradeReplies(request, names)!.body).toBe(
+      'Je vraag om 1 baksteen: Bram wil er 1 hout voor, Dewi wil er 2 erts voor, Cem zegt nee. Kies met wie je ruilt.',
+    );
     // Elke nieuwe reactie geeft een ander kenmerk (en dus een nieuw seintje).
     const sigs = [
       offer([null, 'rejected', 'pending', 'pending']),

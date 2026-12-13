@@ -1,5 +1,5 @@
-import type { Action, PlayerId, PlayerView } from '@catan-online/engine';
-import { actingPlayer } from './labels';
+import { isTradeRequest, type Action, type PlayerId, type PlayerView } from '@catan-online/engine';
+import { actingPlayer, formatResources } from './labels';
 
 export type BuildMode = 'road' | 'settlement' | 'city' | null;
 
@@ -124,7 +124,9 @@ export function turnStatus(view: PlayerView, me: PlayerId | null, legal: Action[
         const detail = mode
           ? `Kies een plek voor je ${MODE_NOUN[mode]}`
           : offer && offer.from === me && offer.responses.some((r) => r === 'pending')
-            ? 'Wacht op antwoord op je ruilvoorstel'
+            ? isTradeRequest(offer)
+              ? 'Wacht op wat de anderen ervoor willen'
+              : 'Wacht op antwoord op je ruilvoorstel'
             : 'Bouw, ruil of beëindig je beurt';
         return status(detail, has(legal, 'endTurn') ? { label: 'Beurt beëindigen', short: 'Klaar', action: { type: 'endTurn' } } : null);
       }
@@ -146,7 +148,7 @@ export function turnStatus(view: PlayerView, me: PlayerId | null, legal: Action[
     actor: current,
     mine: Boolean(askedMe),
     title: `${name(current)} is aan zet`,
-    detail: askedMe ? 'doet jou een ruilvoorstel' : (doing[view.phase] ?? ''),
+    detail: askedMe ? (isTradeRequest(offer) ? `vraagt ${formatResources(offer.receive)}: wat wil je ervoor?` : 'doet jou een ruilvoorstel') : (doing[view.phase] ?? ''),
     primary: null,
     waiting: `Wachten op ${name(current)}…`,
   };

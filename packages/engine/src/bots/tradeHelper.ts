@@ -1,6 +1,6 @@
-import { addResources, COSTS, hasResources, subtractResources } from '../resources.js';
-import { legalSettlementVertices } from '../rules.js';
-import type { GameState, PlayerId, ResourceCount } from '../types.js';
+import { addResources, COSTS, emptyResources, hasResources, subtractResources, totalResources } from '../resources.js';
+import { isTradeRequest, legalSettlementVertices } from '../rules.js';
+import { RESOURCES, type GameState, type PlayerId, type ResourceCount, type TradeTerms } from '../types.js';
 
 /** Wat een ruil kan opleveren: een dorp of een stad. */
 export type TradeGain = 'settlement' | 'city';
@@ -38,11 +38,29 @@ export function tradeGain(s: GameState, p: PlayerId, gets: ResourceCount, gives:
 
 /**
  * "Bot voor mij" bij ruilen: het antwoord op het open ruilvoorstel aan `p`. Ja (`true`) als het een dorp of
- * stad oplevert, anders nee (`false`); `null` als er voor `p` niets te beantwoorden is.
+ * stad oplevert, anders nee (`false`); `null` als er voor `p` niets te beantwoorden is. Bij een vraag ("ik wil
+ * een steen") betekent ja: een bod doen met `tradeHelperCounter`.
  */
 export function tradeHelperAnswer(s: GameState, p: PlayerId): boolean | null {
   const offer = s.tradeOffer;
   if (s.phase !== 'main' || !offer || offer.responses[p] !== 'pending') return null;
+  if (isTradeRequest(offer)) return tradeHelperCounter(s, p) !== null;
   // Het aanbod is gezien vanuit wie het doet: p krijgt wat die geeft.
   return tradeGain(s, p, offer.give, offer.receive) !== null;
+}
+
+/**
+ * Op een vraag aan `p` ("ik wil een steen"): wat de bot voor `p` ervoor terugvraagt. Evenveel kaarten van één
+ * soort, en alleen als `p` daarmee een dorp of stad kan bouwen die nu nog niet lukt; anders `null`.
+ */
+export function tradeHelperCounter(s: GameState, p: PlayerId): TradeTerms | null {
+  const offer = s.tradeOffer;
+  if (s.phase !== 'main' || !offer || offer.responses[p] !== 'pending' || !isTradeRequest(offer)) return null;
+  const n = totalResources(offer.receive);
+  for (const r of RESOURCES) {
+    if (offer.receive[r] > 0) continue;
+    const gets = { ...emptyResources(), [r]: n };
+    if (tradeGain(s, p, gets, offer.receive)) return { give: { ...offer.receive }, receive: gets };
+  }
+  return null;
 }

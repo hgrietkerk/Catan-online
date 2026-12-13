@@ -236,6 +236,11 @@ function Rules({ context }: { context: GuideContext }) {
           alleen met wie aan de beurt is.
         </li>
         <li>
+          <strong>Iets vragen</strong>: kies alleen wat je wilt hebben (bijvoorbeeld 1 baksteen) en laat <em>Jij geeft</em> leeg.
+          Tik op <strong>Vraag rond</strong>. Wie het heeft, zegt wat die ervoor wil ("1 hout") of zegt nee. Jij ziet alle
+          biedingen onder elkaar en tikt op <strong>Ruil met …</strong> bij het bod dat je wilt betalen, of trekt je vraag in.
+        </li>
+        <li>
           Een lopend voorstel (en ook afleggen of stelen) staat op een groot scherm in een smal paneel rechts naast het bord.
           Zit het in de weg, versleep het dan aan de greep bovenaan; ↺ zet het terug.
         </li>
@@ -498,7 +503,8 @@ function Async({ context }: { context: GuideContext }) {
         <li>
           <strong>Ruilen met spelers gaat trager.</strong> De anderen krijgen een seintje over je voorstel en jouw klok staat
           stil tot ze antwoorden; wie niet op tijd antwoordt, zegt nee. Ben je weg, dan krijg je een seintje bij elke reactie
-          (ja, nee of een tegenbod), met wat je nu kunt doen. Ruilen met de bank of een haven gaat altijd meteen.
+          (ja, nee of een tegenbod; bij een vraag wat ieder ervoor wil), met wat je nu kunt doen. Ruilen met de bank of een
+          haven gaat altijd meteen.
         </li>
         <li>
           <strong>Bij een 7</strong> wacht het spel tot iedereen met te veel kaarten heeft afgelegd. Wie moet afleggen, krijgt een

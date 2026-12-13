@@ -28,13 +28,14 @@
  */
 import { otherVertex } from '../board/graph.js';
 import { legalActions, mustDiscard } from '../legal.js';
-import { COSTS, emptyResources, hasResources } from '../resources.js';
+import { COSTS, emptyResources, hasResources, totalResources } from '../resources.js';
 import {
   getGraph,
   hiddenPoints,
   knightsPlayed,
   longestRoadLength,
   LONGEST_ROAD_MINIMUM,
+  isTradeRequest,
   publicPoints,
   tradeRatio,
 } from '../rules.js';
@@ -307,6 +308,20 @@ function respond(s: GameState, p: PlayerId, legal: Action[]): Action | null {
   const offer = s.tradeOffer;
   const reject = legal.find((a) => a.type === 'respondTrade' && !a.accept) ?? null;
   const accept = legal.find((a) => a.type === 'respondTrade' && a.accept);
+  if (offer && isTradeRequest(offer)) {
+    // Een vraag ("ik wil een steen"): alleen als we er zelf een gebouw mee afmaken, evenveel kaarten terug
+    // van wat daarvoor nog ontbreekt; anders nee.
+    if (!reject || nearWin(s, offer.from) || !hasResources(s.players[p]!.hand, offer.receive)) return reject;
+    const n = totalResources(offer.receive);
+    for (const r of RESOURCES) {
+      if (offer.receive[r] > 0) continue;
+      const gets = { ...emptyResources(), [r]: n };
+      if (completesBuild(s, p, gets, offer.receive)) {
+        return { type: 'counterTrade', offerId: offer.id, give: { ...offer.receive }, receive: gets };
+      }
+    }
+    return reject;
+  }
   if (!offer || !accept || nearWin(s, offer.from)) return reject;
   const gives = RESOURCES.reduce((n, r) => n + offer.receive[r], 0);
   const gets = RESOURCES.reduce((n, r) => n + offer.give[r], 0);

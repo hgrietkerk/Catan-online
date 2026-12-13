@@ -4570,6 +4570,24 @@ button.withdraw {
   margin: 0;
 }
 
+/* Vijf grondstoffen naast elkaar, ook in het smalle zijpaneel. */
+.counter-editor .stepper {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+
+.counter-editor .stepper-item .chip {
+  justify-content: center;
+  gap: 0.15rem;
+  padding: 0.15rem 0.2rem;
+  width: 100%;
+}
+
+.counter-editor .stepper-item button {
+  padding: 0;
+}
+
 /* ---------- Spraak en video ---------- */
 
 .call {

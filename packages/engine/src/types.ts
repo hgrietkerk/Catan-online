@@ -102,7 +102,7 @@ export interface TradeTerms {
 export interface TradeOffer {
   id: number;
   from: PlayerId;
-  /** Wat de aanbieder geeft. */
+  /** Wat de aanbieder geeft. Leeg bij een vraag ("ik wil een steen", zie `isTradeRequest`). */
   give: ResourceCount;
   /** Wat de aanbieder ervoor terug wil. */
   receive: ResourceCount;

@@ -6,10 +6,12 @@ import {
   createGame,
   createRandom,
   eventsFor,
+  isTradeRequest,
   legalActions,
   publicPoints,
   reviewGame,
   tradeHelperAnswer,
+  tradeHelperCounter,
   viewFor,
   type Action,
   type GameEvent,
@@ -24,6 +26,7 @@ import {
   gameName,
   DEFAULT_SETTINGS,
   filterProfanity,
+  formatResources,
   isAsyncGame,
   type AdminRoom,
   type Banner,
@@ -263,19 +266,26 @@ export function waitingFor(game: GameState): PlayerId[] {
 /**
  * Wat de anderen tot nu toe op een ruilvoorstel zeiden, voor het seintje aan wie het voorstel deed:
  * "Je ruilvoorstel: Bram wil ruilen, Cem zegt nee. Ruil je met Bram?" `null` zolang niemand reageerde.
+ * Bij een vraag staat erbij wat ieder ervoor wil: "Je vraag om 1 baksteen: Bram wil er 1 hout voor, Cem zegt nee."
  * `sig` verandert bij elke nieuwe reactie, zodat elke reactie één seintje geeft.
  */
 export function tradeReplies(offer: TradeOffer, names: string[]): { sig: string; body: string } | null {
-  const who = (r: string) => offer.responses.flatMap((x, p) => (x === r ? [names[p] ?? `Speler ${p + 1}`] : []));
+  const nameOf = (p: number) => names[p] ?? `Speler ${p + 1}`;
+  const who = (r: string) => offer.responses.flatMap((x, p) => (x === r ? [nameOf(p)] : []));
   const yes = who('accepted');
   const counter = who('countered');
   const no = who('rejected');
   const open = who('pending').length;
   if (yes.length + counter.length + no.length === 0) return null;
   const list = (n: string[]) => (n.length === 1 ? n[0]! : `${n.slice(0, -1).join(', ')} en ${n.at(-1)}`);
+  const request = isTradeRequest(offer);
+  const bids = offer.responses.flatMap((x, p) => {
+    const terms = x === 'countered' ? offer.counters?.[p] : null;
+    return terms ? [`${nameOf(p)} wil er ${formatResources(terms.receive)} voor`] : [];
+  });
   const parts = [
     yes.length > 0 && `${list(yes)} ${yes.length === 1 ? 'wil' : 'willen'} ruilen`,
-    counter.length > 0 && `${list(counter)} ${counter.length === 1 ? 'doet' : 'doen'} een tegenbod`,
+    counter.length > 0 && (request ? bids.join(', ') : `${list(counter)} ${counter.length === 1 ? 'doet' : 'doen'} een tegenbod`),
     no.length > 0 && `${list(no)} ${no.length === 1 ? 'zegt' : 'zeggen'} nee`,
   ].filter(Boolean);
   const partners = [...yes, ...counter];
@@ -284,7 +294,9 @@ export function tradeReplies(offer: TradeOffer, names: string[]): { sig: string;
   const waiting = open > 0 ? `Nog ${open} ${open === 1 ? 'antwoord' : 'antwoorden'} open.` : '';
   return {
     sig: offer.responses.map((r) => (r === null ? '-' : r[0])).join(''),
-    body: [`Je ruilvoorstel: ${parts.join(', ')}.`, choose, waiting].filter(Boolean).join(' '),
+    body: [`${request ? `Je vraag om ${formatResources(offer.receive)}` : 'Je ruilvoorstel'}: ${parts.join(', ')}.`, choose, waiting]
+      .filter(Boolean)
+      .join(' '),
   };
 }
 
@@ -1165,7 +1177,12 @@ export class RoomManager {
       if (!m.tradeBot || m.bot || this.isAutopilot(room, m, now)) continue;
       const yes = tradeHelperAnswer(game, m.id);
       if (yes === null || waited < (yes ? this.opts.tradeBotYesMs : this.opts.tradeBotNoMs)) continue;
-      if (this.apply(room, m, { type: 'respondTrade', offerId: offer.id, accept: yes }, 'bot')) return true;
+      // Op een vraag ("ik wil een steen") is ja een bod: wat je ervoor wilt hebben.
+      const counter = yes && isTradeRequest(offer) ? tradeHelperCounter(game, m.id) : null;
+      const action: Action = counter
+        ? { type: 'counterTrade', offerId: offer.id, ...counter }
+        : { type: 'respondTrade', offerId: offer.id, accept: yes };
+      if (this.apply(room, m, action, 'bot')) return true;
     }
     return false;
   }
@@ -1630,9 +1647,12 @@ export class RoomManager {
           // En wie de bot laat antwoorden op ruilvoorstellen, hoeft er niet voor te komen kijken.
           const from = room.member(offer.from);
           if (!from || this.isAutopilot(room, from, now) || m.tradeBot) continue;
+          const asker = names[offer.from] ?? 'Iemand';
           messages.set(m, {
             key: `${turnKey}|ruil|${offer.id}`,
-            body: `${names[offer.from] ?? 'Iemand'} doet je een ruilvoorstel.${left}`,
+            body: isTradeRequest(offer)
+              ? `${asker} vraagt ${formatResources(offer.receive)}. Wat wil je ervoor?${left}`
+              : `${asker} doet je een ruilvoorstel.${left}`,
           });
         } else if (offer && reply) {
           // Er is gereageerd op jouw ruilvoorstel. Loopt je klok weer, dan staat erbij hoeveel tijd je nog hebt.
