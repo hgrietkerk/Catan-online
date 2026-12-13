@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { MyGame } from '@catan-online/protocol';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -115,6 +116,14 @@ describe('wisselen tussen je kamers', () => {
     expect(html).toContain('title="Naar kamer AAAAA: Jij bent aan zet · beurt 12 · met Anna, Bram en Bot Bo"');
     expect(html).toContain('title="Naar kamer K7M2P: wachtkamer"');
     expect(renderToStaticMarkup(<RoomTabs rooms={[]} onSwitch={noop} />)).toBe('');
+  });
+
+  it('ook op de telefoon in de kopbalk (niet alleen in het Menu), en nooit helemaal weggedrukt', () => {
+    const screen = readFileSync(new URL('../src/components/OnlineScreen.tsx', import.meta.url), 'utf8');
+    expect(screen).toContain('barExtra={<RoomTabs rooms={otherRooms}');
+    const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+    const rule = css.slice(css.indexOf('.gamebar > .room-tabs {'), css.indexOf('}', css.indexOf('.gamebar > .room-tabs {')));
+    expect(rule).toContain('min-width: 5.5rem');
   });
 
   it('menu (telefoon): dezelfde kamers, met wat erover te zeggen valt', () => {
