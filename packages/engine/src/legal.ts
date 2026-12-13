@@ -5,6 +5,7 @@ import {
   legalRoadEdges,
   legalSettlementVertices,
   legalSetupRoadEdges,
+  isTradeRequest,
   stealCandidates,
   tradeRatio,
 } from './rules.js';
@@ -38,7 +39,8 @@ export function legalActions(s: GameState, p: PlayerId): Action[] {
     const offer = s.tradeOffer;
     if (s.phase !== 'main' || !offer || offer.responses[p] !== 'pending') return [];
     const actions: Action[] = [{ type: 'respondTrade', offerId: offer.id, accept: false }];
-    if (hasResources(s.players[p]!.hand, offer.receive)) {
+    // Op een vraag ("ik wil een steen") antwoord je met wat je ervoor wilt (`counterTrade`), niet met ja.
+    if (!isTradeRequest(offer) && hasResources(s.players[p]!.hand, offer.receive)) {
       actions.push({ type: 'respondTrade', offerId: offer.id, accept: true });
     }
     return actions;

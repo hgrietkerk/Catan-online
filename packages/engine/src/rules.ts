@@ -3,7 +3,7 @@
  * (validatie) en `legalActions` (opties tonen), zodat beide altijd overeenkomen.
  */
 import { graphForBoard, otherVertex, STANDARD_GRAPH, type BoardGraph } from './board/graph.js';
-import { emptyResources } from './resources.js';
+import { emptyResources, totalResources } from './resources.js';
 import {
   RESOURCES,
   TERRAIN_RESOURCE,
@@ -155,6 +155,15 @@ export function handSize(s: GameState, p: PlayerId): number {
 // ---------------------------------------------------------------------------
 // Handel
 // ---------------------------------------------------------------------------
+
+/**
+ * Een vraag in plaats van een aanbod: "ik wil een steen", zonder te zeggen wat je ervoor geeft. Wie het heeft,
+ * zegt met een tegenbod wat die ervoor wil (of wijst af); de vrager kiest daarna. Zomaar aannemen kan niet,
+ * want dan geef je iets weg voor niets.
+ */
+export function isTradeRequest(offer: { give: ResourceCount }): boolean {
+  return totalResources(offer.give) === 0;
+}
 
 /** Beste bankratio voor een grondstof: 2 (eigen haven), 3 (algemene haven) of 4. */
 export function tradeRatio(s: GameState, p: PlayerId, resource: Resource): number {

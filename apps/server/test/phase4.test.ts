@@ -332,6 +332,31 @@ describe('automatische piloot', () => {
       expect((await store.load())[0]!.room.members.find((m) => m.id === b)!.tradeBot).toBeUndefined();
     });
 
+    it('op een vraag ("ik wil erts") doet de bot een bod: het erts voor het graan dat nog ontbreekt', () => {
+      const { manager, send, time, a, b, c, conn, response, room } = tradeTable();
+      send(conn(b), { type: 'botMode', mode: 'trade' });
+      send(conn(c), { type: 'botMode', mode: 'trade' });
+      send(conn(a), { type: 'action', seq: 1, action: { type: 'offerTrade', give: {}, receive: { ore: 1 } } });
+      manager.tick();
+      const id = room().game!.tradeOffer!.id;
+      time.advance(7_000);
+      manager.tick();
+      expect(response(b)).toBe('countered');
+      expect(room().game!.tradeOffer!.counters![b]).toEqual({
+        give: { wood: 0, brick: 0, wool: 0, grain: 0, ore: 1 },
+        receive: { wood: 0, brick: 0, wool: 0, grain: 1, ore: 0 },
+      });
+      // c heeft er niets aan: na een minuut nee.
+      expect(response(c)).toBe('pending');
+      time.advance(54_000);
+      manager.tick();
+      expect(response(c)).toBe('rejected');
+      // De vrager kiest het bod van b.
+      send(conn(a), { type: 'action', seq: 2, action: { type: 'confirmTrade', offerId: id, partner: b } });
+      expect(room().game!.players[a]!.hand).toMatchObject({ grain: 0, ore: 1 });
+      expect(room().game!.players[b]!.hand).toMatchObject({ grain: 1, ore: 0 });
+    });
+
     it('wie zelf eerder antwoordt, gaat voor; zonder ruilhulp antwoordt de bot niet', () => {
       const { manager, send, time, b, c, conn, offer, response } = tradeTable();
       send(conn(b), { type: 'botMode', mode: 'trade' });

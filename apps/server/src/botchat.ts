@@ -10,6 +10,7 @@ import {
   hiddenPoints,
   knightsPlayed,
   publicPoints,
+  RESOURCES,
   type GameEvent,
   type GameState,
   type PlayerId,
@@ -161,7 +162,11 @@ export function describeTable(input: SituationInput): string {
     if (game.dice) lines.push(`Laatste worp: ${game.dice[0] + game.dice[1]}.`);
     if (game.tradeOffer) {
       const o = game.tradeOffer;
-      lines.push(`Open ruilvoorstel van ${names[o.from]}: geeft ${formatResources(o.give)} en wil ${formatResources(o.receive)}.`);
+      lines.push(
+        RESOURCES.every((r) => o.give[r] === 0)
+          ? `Open vraag van ${names[o.from]}: wil ${formatResources(o.receive)} en hoort graag wat de anderen ervoor willen.`
+          : `Open ruilvoorstel van ${names[o.from]}: geeft ${formatResources(o.give)} en wil ${formatResources(o.receive)}.`,
+      );
     }
   }
   lines.push(`Wie het eerst ${input.victoryPoints} punten heeft, wint. Stand:`);

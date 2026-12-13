@@ -77,8 +77,9 @@ export function TradeDialog({ view, me, names, legal, dispatch, responders, onCl
   const canGive = (r: Resource) => (mode === 'bank' ? hand[r] >= ratios[r] : give[r] < hand[r]);
   const canAsk = (r: Resource) => (mode === 'bank' ? view.bank[r] > 0 && r !== bankGive : true);
 
+  // Niets geven mag: dan is het een vraag ("ik wil een steen") en zeggen de anderen wat ze ervoor willen.
+  const request = mode === 'players' && totalResources(give) === 0 && totalResources(ask) > 0;
   const playersValid =
-    totalResources(give) > 0 &&
     totalResources(ask) > 0 &&
     targets.length > 0 &&
     RESOURCES.every((r) => give[r] === 0 || (ask[r] === 0 && give[r] <= hand[r])) &&
@@ -92,10 +93,12 @@ export function TradeDialog({ view, me, names, legal, dispatch, responders, onCl
     totalResources(give) === 0 && totalResources(ask) === 0
       ? mode === 'bank'
         ? 'Tik op wat je aan de bank geeft en wat je ervoor terug wilt.'
-        : 'Tik op de kaarten die je wilt geven en die je terug wilt.'
+        : 'Tik op wat je wilt hebben en wat je ervoor geeft. Geef je niets op, dan vraag je het rond en zeggen de anderen wat ze ervoor willen.'
       : mode === 'bank'
         ? `Jij geeft ${totalResources(give) > 0 ? listResources(give) : '…'} aan de bank en krijgt ${totalResources(ask) > 0 ? listResources(ask) : '…'}.`
-        : `Jij geeft ${totalResources(give) > 0 ? listResources(give) : '…'} en vraagt ${totalResources(ask) > 0 ? listResources(ask) : '…'}.`;
+        : request
+          ? `Jij vraagt ${listResources(ask)}. De anderen zeggen wat ze ervoor willen (of nee); daarna kies jij.`
+          : `Jij geeft ${listResources(give)} en vraagt ${totalResources(ask) > 0 ? listResources(ask) : '…'}.`;
 
   const submit = () => {
     if (mode === 'bank') {
@@ -167,7 +170,7 @@ export function TradeDialog({ view, me, names, legal, dispatch, responders, onCl
               {summary}
             </p>
             <button type="button" className="primary big" disabled={mode === 'bank' ? !bankValid : !playersValid} onClick={submit}>
-              {mode === 'bank' ? 'Ruil met de bank' : 'Aanbieden'}
+              {mode === 'bank' ? 'Ruil met de bank' : request ? 'Vraag rond' : 'Aanbieden'}
             </button>
           </>
         )}

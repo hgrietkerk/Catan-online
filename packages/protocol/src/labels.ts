@@ -66,7 +66,10 @@ export function describeEvent(e: GameEvent, names: string[]): string | null {
     case 'bankTraded':
       return `${n(e.player)} ruilde ${e.giveCount} ${RESOURCE_LABEL[e.give]} met de bank voor 1 ${RESOURCE_LABEL[e.receive]}.`;
     case 'tradeOffered':
-      return `${n(e.offer.from)} biedt ${formatResources(e.offer.give)} voor ${formatResources(e.offer.receive)}.`;
+      // Zonder iets te geven is het een vraag: de anderen zeggen wat ze ervoor willen.
+      return RESOURCES.every((r) => e.offer.give[r] === 0)
+        ? `${n(e.offer.from)} vraagt ${formatResources(e.offer.receive)}. Wat wil je ervoor?`
+        : `${n(e.offer.from)} biedt ${formatResources(e.offer.give)} voor ${formatResources(e.offer.receive)}.`;
     case 'tradeResponded':
       return `${n(e.player)} ${e.accept ? 'accepteert' : 'weigert'} het aanbod.`;
     case 'tradeCountered':

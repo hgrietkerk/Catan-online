@@ -130,7 +130,7 @@ beantwoorden is. Wanneer het antwoord gegeven wordt (een paar tellen, of een min
 - 7: gelijktijdig afleggen (> 7 kaarten → helft), rover verplaatsen, stelen (automatisch bij één slachtoffer).
 - Ontwikkelingskaarten: niet in de koopbeurt, max. 1 per beurt, ook vóór het gooien; overwinningspunten blijven verborgen.
 - Langste handelsroute (incl. doorbreken en gelijkspel-regels) en grootste riddermacht.
-- Bankhandel 4:1, havens 3:1 en 2:1; spelershandel met aanbod → reacties → bevestiging (twee-fasen, voorkomt dubbele acceptatie). Een ontvanger kan ook een **tegenbod** doen (`counterTrade`: wat hij/zij geeft en wil); de aanbieder bevestigt dat met `confirmTrade` op dezelfde manier. Moeilijke bots beoordelen tegenbiedingen op hun eigen aanbod.
+- Bankhandel 4:1, havens 3:1 en 2:1; spelershandel met aanbod → reacties → bevestiging (twee-fasen, voorkomt dubbele acceptatie). Een ontvanger kan ook een **tegenbod** doen (`counterTrade`: wat hij/zij geeft en wil); de aanbieder bevestigt dat met `confirmTrade` op dezelfde manier. Moeilijke bots beoordelen tegenbiedingen op hun eigen aanbod. Een aanbod zonder iets te geven is een **vraag** (`isTradeRequest`: "ik wil een steen"): daarop kun je niet zomaar ja zeggen (`respondTrade` met `accept` wordt geweigerd, dan gaf je iets weg), alleen een bod doen met `counterTrade` of nee zeggen. Bots bieden wat gevraagd wordt voor evenveel kaarten van wat ze het meest missen (`requestReply`; de ultra-bot alleen als hij er een gebouw mee afmaakt), of zeggen nee.
 - Winst zodra de actieve speler in de eigen beurt het puntendoel haalt (ook bij het begin van de beurt).
 
 **Huisregels** (via `createGame`): `victoryPointsToWin` en `discardLimit`. De rover mag naar elke andere tegel.

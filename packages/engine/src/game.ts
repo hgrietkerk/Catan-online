@@ -34,6 +34,7 @@ import {
   resolveLongestRoad,
   satisfiesDistanceRule,
   setupResourcesFor,
+  isTradeRequest,
   stealCandidates,
   totalPoints,
   tradeRatio,
@@ -439,7 +440,8 @@ const HANDLERS: Handlers = {
     const give = normalizeResources(action.give);
     const receive = normalizeResources(action.receive);
     check(give && receive, 'INVALID_TRADE', 'Ongeldig aanbod.');
-    check(totalResources(give) > 0 && totalResources(receive) > 0, 'INVALID_TRADE', 'Beide kanten moeten kaarten bevatten.');
+    // Niets geven mag: dan is het een vraag ("ik wil een steen") en zeggen de anderen wat ze ervoor willen.
+    check(totalResources(receive) > 0, 'INVALID_TRADE', 'Zeg welke kaarten je wilt hebben.');
     check(RESOURCES.every((r) => give[r] === 0 || receive[r] === 0), 'INVALID_TRADE', 'Dezelfde grondstof aan beide kanten.');
     check(hasResources(s.players[p]!.hand, give), 'INSUFFICIENT_RESOURCES', 'Die kaarten heb je niet.');
 
@@ -470,6 +472,7 @@ const HANDLERS: Handlers = {
     check(offer.responses[p] !== null, 'INVALID_TRADE', 'Dit aanbod is niet aan jou gericht.');
     check(offer.responses[p] === 'pending', 'INVALID_TRADE', 'Je hebt al op dit aanbod gereageerd.');
     if (accept) {
+      check(!isTradeRequest(offer), 'INVALID_TRADE', 'Zeg wat je ervoor wilt hebben, of wijs de vraag af.');
       check(hasResources(s.players[p]!.hand, offer.receive), 'INSUFFICIENT_RESOURCES', 'Je hebt de gevraagde kaarten niet.');
     }
     offer.responses[p] = accept ? 'accepted' : 'rejected';

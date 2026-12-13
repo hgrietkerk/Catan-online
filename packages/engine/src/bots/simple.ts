@@ -6,9 +6,10 @@
  */
 import { otherVertex } from '../board/graph.js';
 import { legalActions, mustDiscard } from '../legal.js';
-import { COSTS, emptyResources } from '../resources.js';
+import { COSTS, emptyResources, hasResources, totalResources } from '../resources.js';
 import {
   getGraph,
+  isTradeRequest,
   knightsPlayed,
   LARGEST_ARMY_MINIMUM,
   publicPoints,
@@ -25,6 +26,8 @@ import {
   type PlayerId,
   type Resource,
   type ResourceCount,
+  type TradeOffer,
+  type TradeTerms,
   type VertexId,
 } from '../types.js';
 import type { Random } from './random.js';
@@ -365,8 +368,30 @@ function respondToTrade(s: GameState, p: PlayerId, legal: Action[], level: BotLe
   const offer = s.tradeOffer;
   const reject = legal.find((a) => a.type === 'respondTrade' && !a.accept) ?? null;
   const accept = legal.find((a) => a.type === 'respondTrade' && a.accept);
+  if (offer && isTradeRequest(offer)) {
+    const terms = requestReply(s, p, offer, level);
+    return terms && reject ? { type: 'counterTrade', offerId: offer.id, ...terms } : reject;
+  }
   if (!offer || !accept) return reject;
   return wouldTrade(s, p, offer.give, offer.receive, offer.from, level) ? accept : reject;
+}
+
+/**
+ * Op een vraag ("ik wil een steen"): wat deze bot ervoor wil hebben, of `null` (dan zegt hij nee). Hij geeft
+ * wat gevraagd wordt en vraagt evenveel kaarten terug van wat hij het meest mist voor zijn doel, als die ruil
+ * hem helpt en hij er niets voor opgeeft wat hij zelf nodig heeft. Wat de vrager heeft, weet hij niet.
+ */
+export function requestReply(s: GameState, p: PlayerId, offer: TradeOffer, level: BotLevel): TradeTerms | null {
+  if (!hasResources(s.players[p]!.hand, offer.receive)) return null;
+  const goal = level === 'hard' ? chooseGoalHard(s, p) : chooseGoal(s, p);
+  const missing = missingFor(s, p, goal);
+  const n = totalResources(offer.receive);
+  const wanted = RESOURCES.filter((r) => offer.receive[r] === 0 && missing[r] > 0).sort((a, b) => missing[b] - missing[a]);
+  for (const r of wanted) {
+    const gets = { ...emptyResources(), [r]: n };
+    if (wouldTrade(s, p, gets, offer.receive, offer.from, level)) return { give: { ...offer.receive }, receive: gets };
+  }
+  return null;
 }
 
 /**

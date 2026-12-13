@@ -1,5 +1,7 @@
 import { applyAction } from '../game.js';
 import { legalActions, mustDiscard } from '../legal.js';
+import { hasResources } from '../resources.js';
+import { isTradeRequest } from '../rules.js';
 import { RESOURCES, type Action, type GameEvent, type GameState, type PlayerId, type Resource } from '../types.js';
 
 /** Bron van willekeur voor bots: een functie die een getal in [0, 1) geeft. */
@@ -42,23 +44,35 @@ export function chooseRandomAction(s: GameState, p: PlayerId, random: Random): A
 
   const options = legalActions(s, p);
 
-  // Af en toe een 1-op-1 ruilaanbod doen.
-  if (s.phase === 'main' && s.currentPlayer === p && !s.tradeOffer && random() < 0.05) {
+  // Af en toe een 1-op-1 ruilaanbod doen, en soms alleen een vraag ("ik wil een steen").
+  const chance = random();
+  if (s.phase === 'main' && s.currentPlayer === p && !s.tradeOffer && chance < 0.05) {
     const hand = s.players[p]!.hand;
     const have = RESOURCES.filter((r) => hand[r] > 0);
     if (have.length > 0) {
       const give = pick(have, random);
       const receive = pick(RESOURCES.filter((r) => r !== give), random);
-      return { type: 'offerTrade', give: { [give]: 1 }, receive: { [receive]: 1 } };
+      return { type: 'offerTrade', give: chance < 0.015 ? {} : { [give]: 1 }, receive: { [receive]: 1 } };
     }
   }
 
-  // Af en toe een tegenbod: één eigen kaart voor wat er aangeboden werd.
+  // Af en toe een tegenbod: één eigen kaart voor wat er aangeboden werd. Op een vraag ("ik wil een steen")
+  // vaker: geef wat gevraagd wordt, voor één willekeurige andere kaart.
   const offer = s.tradeOffer;
-  if (s.phase === 'main' && offer && offer.responses[p] === 'pending' && random() < 0.15) {
+  if (s.phase === 'main' && offer && offer.responses[p] === 'pending') {
     const hand = s.players[p]!.hand;
-    const mine = RESOURCES.filter((r) => hand[r] > 0 && offer.give[r] === 0);
-    if (mine.length > 0) return { type: 'counterTrade', offerId: offer.id, give: { [pick(mine, random)]: 1 }, receive: offer.give };
+    if (isTradeRequest(offer)) {
+      if (hasResources(hand, offer.receive) && random() < 0.5) {
+        const wish = pick(
+          RESOURCES.filter((r) => offer.receive[r] === 0),
+          random,
+        );
+        return { type: 'counterTrade', offerId: offer.id, give: { ...offer.receive }, receive: { [wish]: 1 } };
+      }
+    } else if (random() < 0.15) {
+      const mine = RESOURCES.filter((r) => hand[r] > 0 && offer.give[r] === 0);
+      if (mine.length > 0) return { type: 'counterTrade', offerId: offer.id, give: { [pick(mine, random)]: 1 }, receive: offer.give };
+    }
   }
 
   if (options.length === 0) return null;

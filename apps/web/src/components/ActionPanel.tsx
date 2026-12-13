@@ -1,5 +1,7 @@
 import {
   emptyResources,
+  hasResources,
+  isTradeRequest,
   RESOURCES,
   totalResources,
   type Action,
@@ -190,6 +192,8 @@ function DevPicker({
 }
 
 const RESPONSE_LABEL = { pending: 'denkt na…', rejected: 'weigert', accepted: 'accepteert', countered: 'doet een tegenbod' } as const;
+/** Bij een vraag ("ik wil een steen") is een tegenbod gewoon een bod. */
+const REQUEST_LABEL = { pending: 'denkt na…', rejected: 'ruilt niet', accepted: 'accepteert', countered: 'doet een bod' } as const;
 
 /** Een lopend ruilaanbod: wie wat antwoordt, en (als het mag) zelf antwoorden of de ruil afmaken. */
 export function TradeOfferBox({
@@ -203,13 +207,23 @@ export function TradeOfferBox({
 }: Pick<ActionSheetProps, 'view' | 'names' | 'me' | 'legal' | 'dispatch' | 'responders'> & { offer: TradeOffer }) {
   const myTurn = me === view.currentPlayer;
   const [countering, setCountering] = useState<PlayerId | null>(null);
+  // Een vraag: niets aangeboden; wie het heeft zegt wat die ervoor wil, de vrager kiest.
+  const request = isTradeRequest(offer);
+  const labels = request ? REQUEST_LABEL : RESPONSE_LABEL;
   return (
-    <div className="sheet-block trade-offer">
-      <h3>{myTurn ? 'Jouw ruilvoorstel' : `Ruilvoorstel van ${names[offer.from]}`}</h3>
-      <p className="trade-terms">
-        {myTurn ? 'Jij geeft' : `${names[offer.from]} geeft`} <strong>{formatResources(offer.give)}</strong> en vraagt{' '}
-        <strong>{formatResources(offer.receive)}</strong>.
-      </p>
+    <div className={`sheet-block trade-offer${request ? ' trade-request' : ''}`}>
+      <h3>{request ? (myTurn ? 'Jouw vraag' : `Vraag van ${names[offer.from]}`) : myTurn ? 'Jouw ruilvoorstel' : `Ruilvoorstel van ${names[offer.from]}`}</h3>
+      {request ? (
+        <p className="trade-terms">
+          {myTurn ? 'Jij vraagt' : `${names[offer.from]} vraagt`} <strong>{formatResources(offer.receive)}</strong>.{' '}
+          {myTurn ? 'Wie het heeft, zegt wat die ervoor wil; daarna kies jij.' : 'Wat wil je ervoor?'}
+        </p>
+      ) : (
+        <p className="trade-terms">
+          {myTurn ? 'Jij geeft' : `${names[offer.from]} geeft`} <strong>{formatResources(offer.give)}</strong> en vraagt{' '}
+          <strong>{formatResources(offer.receive)}</strong>.
+        </p>
+      )}
       <ul className="responses">
         {offer.responses.map((r, player) => {
           if (r === null) return null;
@@ -224,7 +238,7 @@ export function TradeOfferBox({
                   {names[player]}
                   {player === me && !myTurn ? ' (jij)' : ''}
                 </strong>
-                {!(r === 'pending' && responder) && <span className="muted">{RESPONSE_LABEL[r]}</span>}
+                {!(r === 'pending' && responder) && <span className="muted">{labels[r]}</span>}
                 {r === 'accepted' && myTurn && (
                   <button
                     type="button"
@@ -235,7 +249,15 @@ export function TradeOfferBox({
                   </button>
                 )}
               </div>
-              {r === 'pending' && responder && (
+              {r === 'pending' && responder && request && (
+                <RequestReply
+                  offer={offer}
+                  hand={player === view.me?.id ? view.me.hand : undefined}
+                  onSend={(give, receive) => dispatch(player, { type: 'counterTrade', offerId: offer.id, give, receive })}
+                  onReject={() => dispatch(player, { type: 'respondTrade', offerId: offer.id, accept: false })}
+                />
+              )}
+              {r === 'pending' && responder && !request && (
                 <div className="response-actions">
                   <button
                     type="button"
@@ -260,9 +282,15 @@ export function TradeOfferBox({
               )}
               {counter && (
                 <div className="counter-offer">
-                  <span>
-                    Tegenbod: geeft <strong>{formatResources(counter.give)}</strong>, wil <strong>{formatResources(counter.receive)}</strong>.
-                  </span>
+                  {request ? (
+                    <span>
+                      Wil <strong>{formatResources(counter.receive)}</strong> voor <strong>{formatResources(counter.give)}</strong>.
+                    </span>
+                  ) : (
+                    <span>
+                      Tegenbod: geeft <strong>{formatResources(counter.give)}</strong>, wil <strong>{formatResources(counter.receive)}</strong>.
+                    </span>
+                  )}
                   {myTurn && (
                     <button
                       type="button"
@@ -271,7 +299,7 @@ export function TradeOfferBox({
                       title={canConfirm ? undefined : 'Je hebt de gevraagde kaarten niet'}
                       onClick={() => dispatch(me, { type: 'confirmTrade', offerId: offer.id, partner: player })}
                     >
-                      Akkoord: ruil met {names[player]}
+                      {request ? `Ruil met ${names[player]}` : `Akkoord: ruil met ${names[player]}`}
                     </button>
                   )}
                 </div>
@@ -292,9 +320,53 @@ export function TradeOfferBox({
       </ul>
       {myTurn && (
         <button type="button" className="withdraw" onClick={() => dispatch(me, { type: 'cancelTrade' })}>
-          Aanbod intrekken
+          {request ? 'Vraag intrekken' : 'Aanbod intrekken'}
         </button>
       )}
+    </div>
+  );
+}
+
+/**
+ * Antwoord op een vraag ("ik wil een steen"): zeg wat je ervoor wilt hebben, of nee. Wat je geeft staat al klaar
+ * (wat er gevraagd wordt); heb je dat niet, dan kun je ook iets anders aanbieden.
+ */
+function RequestReply({
+  offer,
+  hand,
+  onSend,
+  onReject,
+}: {
+  offer: TradeOffer;
+  /** Je eigen hand (als die bekend is) als maximum voor wat je geeft. */
+  hand?: ResourceCount;
+  onSend: (give: ResourceCount, receive: ResourceCount) => void;
+  onReject: () => void;
+}) {
+  const [give, setGive] = useState<ResourceCount>(() => ({ ...offer.receive }));
+  const [receive, setReceive] = useState<ResourceCount>(emptyResources);
+  const lacks = hand !== undefined && !hasResources(hand, offer.receive);
+  const valid =
+    totalResources(give) > 0 &&
+    totalResources(receive) > 0 &&
+    RESOURCES.every((r) => give[r] === 0 || receive[r] === 0) &&
+    (!hand || RESOURCES.every((r) => give[r] <= hand[r]));
+  return (
+    <div className="counter-editor request-reply">
+      <p className="small">Jij wilt ervoor:</p>
+      <ResourceStepper value={receive} onChange={setReceive} label="Jij wilt ervoor" />
+      <p className="small">
+        Jij geeft{lacks ? ` (je hebt geen ${formatResources(offer.receive)}, maar je kunt iets anders bieden)` : ''}:
+      </p>
+      <ResourceStepper value={give} onChange={setGive} max={hand} label="Jij geeft" />
+      <div className="button-row">
+        <button type="button" className="primary" disabled={!valid} onClick={() => onSend(give, receive)}>
+          {valid ? `Bied ${formatResources(give)} voor ${formatResources(receive)}` : 'Kies wat je ervoor wilt'}
+        </button>
+        <button type="button" onClick={onReject}>
+          Nee, ruil niet
+        </button>
+      </div>
     </div>
   );
 }
