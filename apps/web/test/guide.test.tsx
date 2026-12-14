@@ -106,6 +106,8 @@ describe('uitleg', () => {
     expect(online).toContain('Zelf iets op het spandoek? Tik op ✈️ in de kopbalk');
     expect(online).toContain('1, 2, 4 of 8 uur');
     expect(online).toContain('Het bericht staat ook in de chat.');
+    // Oogst: de teller gaat omhoog als de kaart landt.
+    expect(online).toContain('de teller in je hand (of bij de stoel) gaat omhoog als de kaart landt');
     // Het bouwfilmpje: wanneer, overslaan, uitzetten en minder beweging.
     expect(online).toContain('dan speelt bij iedereen een bouwfilmpje van een paar seconden');
     expect(online).toContain('ook als een bot of een ander bouwt, niet in de opbouwronde');

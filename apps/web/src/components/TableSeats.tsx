@@ -1,5 +1,7 @@
 import type { PlayerId, PlayerView } from '@catan-online/engine';
+import { useRef } from 'react';
 import { PLAYER_COLORS, PLAYER_INK } from '../game/labels';
+import { useBump } from '../game/useBump';
 import { Avatar } from './Avatar';
 import { StreamVideo } from './StreamVideo';
 
@@ -50,8 +52,11 @@ interface SeatProps {
 }
 
 function CardCount({ n }: { n: number }) {
+  // Tikje als er een kaart bij komt (een oogstkaart die hier landt).
+  const ref = useRef<HTMLSpanElement>(null);
+  useBump(ref, n);
   return (
-    <span className="seat-cards" title={`${n} grondstofkaarten`}>
+    <span ref={ref} className="seat-cards" title={`${n} grondstofkaarten`}>
       <i aria-hidden />
       {n}
     </span>

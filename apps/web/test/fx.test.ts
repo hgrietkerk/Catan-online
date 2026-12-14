@@ -135,6 +135,21 @@ describe('effectenmotor: weg, oogst en feest', () => {
     expect(w.flights).toHaveLength(0);
   });
 
+  it('elke kaart meldt zijn landing, op het moment dat hij aankomt (dan gaat de teller omhoog)', () => {
+    const w = world();
+    const at = { x: 300, y: 300 };
+    const landed: [number, number][] = [];
+    const cards = [0, 1].map((i) => ({ from: at, to: { x: 400, y: 700 }, resource: 'wood' as Resource, onLand: () => landed.push([i, w.t]) }));
+    w.produce([{ at, resource: 'wood' }], cards, 0.55);
+    run(w, 1.8);
+    expect(landed).toEqual([]);
+    run(w, 0.4);
+    expect(landed.map(([i]) => i)).toEqual([0, 1]);
+    // Op het geplande moment (in stappen van 1/60 s): vertrek + vlucht.
+    expect(landed[0]![1]).toBeCloseTo(0.55 + 0.35 + 0.95, 1);
+    expect(landed[1]![1]).toBeCloseTo(0.55 + 0.35 + 0.13 + 0.95, 1);
+  });
+
   it('een kaart vliegt in een boog: van de tegel naar de hand, hoog erboven langs', () => {
     const w = world();
     const from = { x: 300, y: 300 };

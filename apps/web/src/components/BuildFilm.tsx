@@ -1,14 +1,5 @@
 import { graphForBoard, type GameEvent, type GameState, type PlayerId } from '@catan-online/engine';
-import {
-  useEffect,
-  useLayoutEffect as useBrowserLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type CSSProperties,
-  type ReactNode,
-  type RefObject,
-} from 'react';
+import { useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import {
   cityScript,
   FILM,
@@ -22,6 +13,7 @@ import {
 } from '../game/buildFilm';
 import type { FxBoard } from '../game/fxCues';
 import { PLAYER_COLORS } from '../game/labels';
+import { useBrowserLayoutEffect as useLayoutEffect } from '../game/useBrowserLayoutEffect';
 import { BOARD_UNIT } from './Board';
 import { boardElement, locator } from './FxLayer';
 import { City, PIECE_SCALE, roof, Settlement, side } from './TiltPieces';
@@ -35,9 +27,6 @@ interface Props {
   names: string[];
   me: PlayerId | null;
 }
-
-/** Vóór het tekenen in de browser; buiten de browser (tests) gewoon na het tekenen, zonder waarschuwing. */
-const useLayoutEffect = typeof window === 'undefined' ? useEffect : useBrowserLayoutEffect;
 
 /** Het tekenvlak van het huis in stukeenheden; de voet staat op (0, 0). */
 const VIEW = { x: -30, y: -40, w: 60, h: 46 };

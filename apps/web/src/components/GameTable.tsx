@@ -12,6 +12,7 @@ import {
 import { isAsyncGame } from '@catan-online/protocol';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { computeAwards } from '../game/awards';
+import { CardArrivals, incomingFor, withIncoming } from '../game/arrivals';
 import { FilmDirector } from '../game/buildFilm';
 import { loadBuildFilm, saveBuildFilm } from '../game/filmSetting';
 import { describeEvent, PLAYER_COLORS, PLAYER_INK, RESOURCE_LABEL } from '../game/labels';
@@ -203,6 +204,11 @@ export function GameTable(props: GameTableProps) {
   director.still = reducedMotion;
   const film = useSyncExternalStore(director.subscribe, director.current, director.current);
   const filmHidden = film && !film.revealed ? film.shot.vertex : null;
+  // Oogstkaarten die nog onderweg zijn: in je hand en bij de stoelen telt een kaart pas mee als hij geland is.
+  const [arrivals] = useState(() => new CardArrivals());
+  const incoming = useSyncExternalStore(arrivals.subscribe, arrivals.current, arrivals.current);
+  const shown = useMemo(() => withIncoming(view, incoming), [view, incoming]);
+  const arriving = useMemo(() => (me === null ? {} : incomingFor(incoming, me)), [incoming, me]);
   const setDrawer = (next: { open: boolean; tab: DrawerTab }) => {
     setDrawerState(next);
     saveDrawer(next);
@@ -414,7 +420,7 @@ export function GameTable(props: GameTableProps) {
       player={player}
       pos={pos}
       name={names[player] ?? ''}
-      view={view}
+      view={shown}
       media={props.table?.media[player] ?? null}
       bot={props.bots?.[player] ?? false}
       autopilot={props.autopilot?.[player] ?? false}
@@ -539,7 +545,7 @@ export function GameTable(props: GameTableProps) {
               onPrimary={playing && status.primary ? () => me !== null && dispatchAndReset(me, status.primary!.action) : null}
             />
             {pills.map((p) => (
-              <SeatPill key={p} player={p} name={names[p] ?? ''} view={view} />
+              <SeatPill key={p} player={p} name={names[p] ?? ''} view={shown} />
             ))}
             {view.phase === 'gameOver' && !showWinner && (
               <button type="button" className="primary" onClick={() => setShowWinner(true)}>
@@ -611,7 +617,8 @@ export function GameTable(props: GameTableProps) {
           {stacked && tableChat}
           {playing && view.me && (
             <PlayerDock
-              view={view}
+              view={shown}
+              arriving={arriving}
               me={me}
               names={names}
               legal={legal}
@@ -630,7 +637,7 @@ export function GameTable(props: GameTableProps) {
           {me === null && view.phase !== 'gameOver' && <p className="spectator-note panel">Je kijkt mee als toeschouwer.</p>}
         </main>
 
-        <FxLayer events={props.events} board={view} me={me} stage={stageRef} paused={!!cover} film={director} />
+        <FxLayer events={props.events} board={view} me={me} stage={stageRef} paused={!!cover} film={director} arrivals={arrivals} />
         <SeaLife names={names} messages={props.skyMessages} sound={soundOn} />
 
         {drawer.open && (
@@ -659,7 +666,7 @@ export function GameTable(props: GameTableProps) {
                 <>
                   {props.info && <p className="muted small">{props.info}</p>}
                   <PlayerList
-                    view={view}
+                    view={shown}
                     names={names}
                     connected={props.connected}
                     you={props.online ? me : undefined}

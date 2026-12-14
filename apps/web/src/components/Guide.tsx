@@ -426,7 +426,8 @@ function Online({ context }: { context: GuideContext }) {
         <li>
           Bouwen is een feestje: bij een dorp of stad schudt het bord even, met confetti, een lichtbundel,{' '}
           <strong>+1 punt</strong> en vuurwerk. Na een worp vliegen de kaarten <strong>in een boog</strong> van de tegel naar
-          wie ze krijgt. Staat op je apparaat <em>minder beweging</em> aan, dan blijft het rustig.
+          wie ze krijgt; de teller in je hand (of bij de stoel) gaat omhoog als de kaart landt. Staat op je apparaat{' '}
+          <em>minder beweging</em> aan, dan blijft het rustig en staan de kaarten er meteen.
         </li>
         <li>
           Bouwt iemand in het spel een dorp of stad, dan speelt bij iedereen een <strong>bouwfilmpje</strong> van een paar

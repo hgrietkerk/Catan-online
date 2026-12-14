@@ -1,4 +1,4 @@
-import { createGame, legalActions, viewFor, type GameState } from '@catan-online/engine';
+import { createGame, legalActions, viewFor, type GameState, type Resource } from '@catan-online/engine';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { DiceTray, lastRoll } from '../src/components/DiceTray';
@@ -24,11 +24,12 @@ function mainPhase(): GameState {
   return s;
 }
 
-function dock(s: GameState, me: number, playerNames = names) {
+function dock(s: GameState, me: number, playerNames = names, arriving?: Partial<Record<Resource, number>>) {
   const view = viewFor(s, me);
   const legal = legalActions(s, me);
   return renderToStaticMarkup(
     <PlayerDock
+      arriving={arriving}
       view={view}
       me={me}
       names={playerNames}
@@ -53,6 +54,16 @@ describe('PlayerDock', () => {
     // Alleen nieuw gekochte kaarten: gemarkeerd als nog niet speelbaar.
     expect(html).toMatch(/class="card card-dev fresh"[^>]*aria-label="1× Monopolie/);
     expect(html).toContain('Hand: 7 grondstofkaarten');
+  });
+
+  it('een nieuwe grondstof die nog naar je hand vliegt: alvast een lege plek, nog niet als kaart', () => {
+    // De hand in de stand telt de vliegende kaart nog niet mee (zie withIncoming): hout staat op 0.
+    const html = dock(mainPhase(), 0, names, { wood: 1, brick: 1 });
+    expect(html).toMatch(/class="card card-wood arriving"[^>]*aria-label="0× hout"/);
+    expect(html).toMatch(/class="card card-brick"[^>]*aria-label="2× baksteen"/);
+    expect(html).toContain('Hand: 7 grondstofkaarten');
+    // Zonder kaarten onderweg: geen lege plek.
+    expect(dock(mainPhase(), 0)).not.toContain('arriving');
   });
 
   it('laat zien hoeveel punten je hebt van hoeveel', () => {

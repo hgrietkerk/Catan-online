@@ -74,6 +74,8 @@ interface Flight {
   dur: number;
   resource: Resource;
   size: number;
+  /** Geland: dan gaat de teller in je hand (of bij de stoel) omhoog. */
+  onLand?: () => void;
 }
 
 interface Rocket {
@@ -258,7 +260,7 @@ export class FxWorld {
   }
 
   /** Een kaart die in een boog van `from` naar `to` vliegt. */
-  flight(from: Pt, to: Pt, resource: Resource, delay = 0, dur: number = T.cardFlight) {
+  flight(from: Pt, to: Pt, resource: Resource, delay = 0, dur: number = T.cardFlight, onLand?: () => void) {
     const lift = this.rnd(120, 220) * this.sc;
     this.flights.push({
       from,
@@ -268,6 +270,7 @@ export class FxWorld {
       dur,
       resource,
       size: Math.max(0.75, Math.min(1.25, this.sc)),
+      onLand,
     });
   }
 
@@ -320,7 +323,7 @@ export class FxWorld {
    * Oogst na een worp: op elke tegel die opbrengt een lichtbundel, een ring en vonken; daarna vliegen
    * de kaarten één voor één in een boog naar wie ze krijgt.
    */
-  produce(hexes: { at: Pt; resource: Resource }[], cards: { from: Pt; to: Pt; resource: Resource }[], delay = 0) {
+  produce(hexes: { at: Pt; resource: Resource }[], cards: { from: Pt; to: Pt; resource: Resource; onLand?: () => void }[], delay = 0) {
     const u = this.unit;
     for (const h of hexes) {
       this.after(delay, () => {
@@ -330,7 +333,7 @@ export class FxWorld {
       });
     }
     cards.forEach((c, i) => {
-      this.flight({ x: c.from.x, y: c.from.y - u * 0.3 }, c.to, c.resource, delay + T.cardStart + i * T.cardGap);
+      this.flight({ x: c.from.x, y: c.from.y - u * 0.3 }, c.to, c.resource, delay + T.cardStart + i * T.cardGap, T.cardFlight, c.onLand);
     });
   }
 
@@ -407,6 +410,7 @@ export class FxWorld {
       if (p >= 1) {
         this.flights.splice(i, 1);
         this.spark(q.to, 12, [RESOURCE_FX_COLOR[q.resource], GOLD], 190, { g: 80 * this.sc, max: 0.6 });
+        q.onLand?.();
         continue;
       }
       const at = this.flightAt(q, p);

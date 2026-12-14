@@ -3171,6 +3171,11 @@ button.quiet {
   color: var(--text);
 }
 
+/* Een nieuwe grondstof die nog naar je hand vliegt: de plek is er al (daar landt hij), de kaart nog niet. */
+.card.arriving {
+  visibility: hidden;
+}
+
 button.card:hover:not(:disabled) {
   background: var(--card);
   transform: translateY(-3px);
