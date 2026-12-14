@@ -1,5 +1,6 @@
 import { graphForBoard, RESOURCES, type GameEvent, type GameState, type PlayerId, type Resource } from '@catan-online/engine';
 import { useEffect, useRef, type RefObject } from 'react';
+import { cardLandings, type CardArrivals } from '../game/arrivals';
 import { filmedCues, NO_FILM, type FilmDirector } from '../game/buildFilm';
 import { FxWorld, type Pt } from '../game/fx';
 import { fxCues, shouldPlay, type FxBoard, type FxCue } from '../game/fxCues';
@@ -7,6 +8,7 @@ import { fxCues, shouldPlay, type FxBoard, type FxCue } from '../game/fxCues';
 export { shouldPlay };
 import { FX_TIMING } from '../game/fxTiming';
 import { PLAYER_COLORS } from '../game/labels';
+import { useBrowserLayoutEffect } from '../game/useBrowserLayoutEffect';
 import { useMediaQuery } from '../game/useMediaQuery';
 import { BOARD_UNIT } from './Board';
 import { ResourceIcon } from './BoardIcons';
@@ -27,6 +29,8 @@ interface Props {
   paused?: boolean;
   /** De regisseur van de bouwfilmpjes: tijdens een filmpje wachten de effecten tot het bord is uitgezoomd. */
   film?: FilmDirector;
+  /** Kaarten die nog onderweg zijn: de tellers gaan pas omhoog als ze landen. */
+  arrivals?: CardArrivals;
 }
 
 /**
@@ -34,7 +38,7 @@ interface Props {
  * gebeurtenissen (bouwen, een weg, een worp met oogst, extra punten, winst) speelt hij de effecten uit
  * `FxWorld` af; de tekenlus loopt alleen zolang er iets te zien is. Uit bij *verminderde beweging*.
  */
-export function FxLayer({ events, board, me, stage, paused = false, film }: Props) {
+export function FxLayer({ events, board, me, stage, paused = false, film, arrivals }: Props) {
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
   const canvas = useRef<HTMLCanvasElement>(null);
   const iconHost = useRef<HTMLDivElement>(null);
@@ -53,7 +57,8 @@ export function FxLayer({ events, board, me, stage, paused = false, film }: Prop
     });
   }, []);
 
-  useEffect(() => {
+  // Vóór het tekenen: zo staan de nieuwe kaarten nog niet in je hand als ze nog moeten wegvliegen.
+  useBrowserLayoutEffect(() => {
     const from = seen.current;
     seen.current = events.length;
     const plan = film ? film.plan(events, from, board) : NO_FILM;
@@ -61,14 +66,17 @@ export function FxLayer({ events, board, me, stage, paused = false, film }: Prop
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
     const cues = filmedCues(fxCues(events.slice(from), board), plan);
     if (cues.length === 0) return;
+    // De kaarten van de oogst zijn onderweg: de tellers wachten tot ze landen.
+    const landing = new Map<FxCue, number[]>();
+    for (const cue of cues) if (cue.kind === 'produce' && arrivals) landing.set(cue, arrivals.hold(cardLandings(cue, plan.delay)));
     if (plan.delay <= 0) {
-      play(cues);
+      play(cues, landing);
       return;
     }
     // Tijdens een bouwfilmpje is het bord ingezoomd: pas daarna kloppen de plekken weer.
     const t = setTimeout(() => {
       waiting.current.delete(t);
-      play(cues);
+      play(cues, landing);
     }, plan.delay * 1000);
     waiting.current.add(t);
     // Alleen bij nieuwe gebeurtenissen.
@@ -81,15 +89,20 @@ export function FxLayer({ events, board, me, stage, paused = false, film }: Prop
       if (l) cancelAnimationFrame(l.raf);
       for (const t of waiting.current) clearTimeout(t);
       waiting.current.clear();
+      arrivals?.clear();
       boardElement(stage.current)?.style.removeProperty('translate');
     },
-    [stage],
+    [stage, arrivals],
   );
 
-  function play(cues: FxCue[]) {
+  function play(cues: FxCue[], landing = new Map<FxCue, number[]>()) {
     const el = canvas.current;
     const svg = stage.current?.querySelector<SVGSVGElement>('svg.board');
-    if (!el || !svg) return;
+    if (!el || !svg) {
+      // Geen bord om vanaf te vliegen: de kaarten zijn er meteen.
+      for (const ids of landing.values()) for (const id of ids) arrivals?.land(id);
+      return;
+    }
     const world = loop.current?.world ?? new FxWorld();
     const graph = graphForBoard(board.board);
     const at = locator(svg);
@@ -122,9 +135,18 @@ export function FxLayer({ events, board, me, stage, paused = false, film }: Prop
             if (!t) targets.set(key, (t = cardTarget(p, r, me, stage.current)));
             return t;
           };
+          const ids = landing.get(cue) ?? [];
           world.produce(
             cue.hexes.map((h) => ({ at: hex(h.hex), resource: h.resource })),
-            cue.cards.map((c) => ({ from: hex(c.hex), to: target(c.player, c.resource), resource: c.resource })),
+            cue.cards.map((c, i) => {
+              const id = ids[i];
+              return {
+                from: hex(c.hex),
+                to: target(c.player, c.resource),
+                resource: c.resource,
+                onLand: id === undefined ? undefined : () => arrivals?.land(id),
+              };
+            }),
             FX_TIMING.produceDelay,
           );
         } else if (cue.kind === 'points') {
@@ -217,7 +239,8 @@ export function locator(svg: SVGSVGElement) {
 
 /**
  * Waar de kaarten van een speler heen vliegen. Jouw kaarten: naar de kaart van die grondstof in je hand
- * (die staat er al, want de hand is al bijgewerkt). Van een ander: naar zijn stoel of pil aan tafel.
+ * (een nieuwe grondstof heeft daar al een lege plek; de teller gaat pas omhoog als de kaart landt). Van
+ * een ander: naar zijn stoel of pil aan tafel.
  */
 function cardTarget(player: PlayerId, resource: Resource, me: PlayerId | null, stage: HTMLElement | null): Pt {
   if (player === me) {

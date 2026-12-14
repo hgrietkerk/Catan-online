@@ -1,7 +1,8 @@
-import { COSTS, RESOURCES, type Action, type DevCardType, type PlayerId, type PlayerView, type ResourceCount } from '@catan-online/engine';
-import type { ReactNode } from 'react';
+import { COSTS, RESOURCES, type Action, type DevCardType, type PlayerId, type PlayerView, type Resource, type ResourceCount } from '@catan-online/engine';
+import { useRef, type ReactNode, type RefObject } from 'react';
 import { DEV_CARD_HELP, DEV_CARD_LABEL, formatResources, PLAYER_COLORS, PLAYER_INK, RESOURCE_LABEL } from '../game/labels';
 import type { BuildMode, TurnStatus } from '../game/turnStatus';
+import { useBump } from '../game/useBump';
 import { DevCardIcon, PieceIcon, ResourceBadge } from './BoardIcons';
 import { has } from './Panels';
 import { StreamVideo } from './StreamVideo';
@@ -30,6 +31,11 @@ interface Props {
   onPickDev: (type: 'monopoly' | 'yearOfPlenty') => void;
   /** Wat je bij de laatste worp kreeg, bijv. "+1 graan". */
   gain?: string | null;
+  /**
+   * Oogstkaarten die nog naar je hand vliegen (de hand in `view` telt ze nog niet mee). Een grondstof die
+   * je nog niet had, krijgt alvast een lege plek: daar landt de kaart, en dan verschijnt hij.
+   */
+  arriving?: Partial<Record<Resource, number>>;
   call?: DockCall | null;
   /** Je eigen camerabeeld (online, als je camera aan staat). */
   selfStream?: MediaStream | null;
@@ -77,7 +83,8 @@ export function PlayerDock(props: Props) {
     if (c.boughtOnTurn === view.turn) g.fresh++;
     dev.set(c.type, g);
   }
-  const resources = RESOURCES.filter((r) => own.hand[r] > 0);
+  const arriving = props.arriving ?? {};
+  const resources = RESOURCES.filter((r) => own.hand[r] > 0 || (arriving[r] ?? 0) > 0);
   const cardCount = resources.reduce((n, r) => n + own.hand[r], 0);
 
   const build: { key: Exclude<BuildMode, null>; label: string; left: number; type: Action['type'] }[] = [
@@ -133,7 +140,7 @@ export function PlayerDock(props: Props) {
           <HandCard
             key={r}
             count={own.hand[r]}
-            className={`card-${r}`}
+            className={own.hand[r] === 0 ? `card-${r} arriving` : `card-${r}`}
             label={RESOURCE_LABEL[r]}
             title={`${own.hand[r]}× ${RESOURCE_LABEL[r]}`}
             icon={<ResourceBadge resource={r} size={32} />}
@@ -157,7 +164,7 @@ export function PlayerDock(props: Props) {
             />
           );
         })}
-        {cardCount === 0 && dev.size === 0 && <span className="dock-empty">Nog geen kaarten</span>}
+        {resources.length === 0 && dev.size === 0 && <span className="dock-empty">Nog geen kaarten</span>}
         {props.gain && (
           <span key={props.gain} className="dock-gain" role="status">
             {props.gain}
@@ -230,6 +237,8 @@ function HandCard(props: {
   icon: ReactNode;
   onClick?: () => void;
 }) {
+  const ref = useRef<HTMLElement>(null);
+  useBump(ref, props.count);
   const face = (
     <>
       {props.icon}
@@ -241,13 +250,20 @@ function HandCard(props: {
   );
   if (props.onClick) {
     return (
-      <button type="button" className={`card ${props.className}`} title={props.title} aria-label={props.title} onClick={props.onClick}>
+      <button
+        ref={ref as RefObject<HTMLButtonElement>}
+        type="button"
+        className={`card ${props.className}`}
+        title={props.title}
+        aria-label={props.title}
+        onClick={props.onClick}
+      >
         {face}
       </button>
     );
   }
   return (
-    <span className={`card ${props.className}`} title={props.title} role="img" aria-label={props.title}>
+    <span ref={ref} className={`card ${props.className}`} title={props.title} role="img" aria-label={props.title}>
       {face}
     </span>
   );

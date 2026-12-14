@@ -75,6 +75,9 @@ export interface OnlineSnapshot {
   review: ReviewState | null;
 }
 
+/** Zo lang wachten nieuwe gebeurtenissen hooguit op de stand die erbij hoort. */
+export const EVENTS_WAIT_MS = 250;
+
 const INITIAL: OnlineSnapshot = {
   status: 'connecting',
   code: null,
@@ -118,6 +121,12 @@ export class OnlineClient {
   private disposed = false;
   private liveId = 0;
   private signalHandler: ((from: string, data: SignalData) => void) | null = null;
+  /**
+   * Nieuwe gebeurtenissen wachten op de nieuwe stand (de server stuurt `events` en meteen daarna `game`):
+   * samen doorgeven, zodat bord, hand en effecten bij elkaar passen. Komt er geen stand, dan na even toch.
+   */
+  private pendingEvents: GameEvent[] = [];
+  private pendingTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     private intent: Intent,
@@ -274,6 +283,7 @@ export class OnlineClient {
     this.disposed = true;
     if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.onVisibility);
     clearTimeout(this.retryTimer);
+    clearTimeout(this.pendingTimer);
     this.ws?.close();
   }
 
@@ -317,6 +327,10 @@ export class OnlineClient {
       case 'welcome': {
         // Een andere kamer (nog een potje): wat bij het vorige spel hoorde, hoort hier niet meer.
         const moved = this.code !== null && this.code !== msg.code;
+        if (moved) {
+          clearTimeout(this.pendingTimer);
+          this.pendingEvents = [];
+        }
         this.code = msg.code;
         this.token = msg.token;
         // Spelers krijgen een token om te hervatten; een toeschouwer (geen token)
@@ -367,11 +381,21 @@ export class OnlineClient {
               paused: msg.timer.paused,
             }
           : null;
-        this.update({ view: msg.view, legal: msg.legal, timer, advice: msg.advice ?? null });
+        this.update({ view: msg.view, legal: msg.legal, timer, advice: msg.advice ?? null, ...this.takeEvents() });
         return;
       }
       case 'events':
-        this.update({ events: msg.replay ? msg.events : [...this.snapshot.events, ...msg.events] });
+        if (msg.replay) {
+          this.takeEvents();
+          this.update({ events: msg.events });
+          return;
+        }
+        this.pendingEvents.push(...msg.events);
+        clearTimeout(this.pendingTimer);
+        this.pendingTimer = setTimeout(() => {
+          const flush = this.takeEvents();
+          if (flush.events) this.update(flush);
+        }, EVENTS_WAIT_MS);
         return;
       case 'chat':
         this.update({
@@ -407,6 +431,16 @@ export class OnlineClient {
         }
         return;
     }
+  }
+
+  /** De wachtende gebeurtenissen, achter de rest (leeg: niets). */
+  private takeEvents(): { events?: GameEvent[] } {
+    clearTimeout(this.pendingTimer);
+    this.pendingTimer = undefined;
+    if (this.pendingEvents.length === 0) return {};
+    const events = [...this.snapshot.events, ...this.pendingEvents];
+    this.pendingEvents = [];
+    return { events };
   }
 
   private addLive(items: DistributiveOmit<LiveItem, 'id' | 'at'>[]): LiveItem[] {
