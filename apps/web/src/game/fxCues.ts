@@ -15,7 +15,8 @@ import {
 } from '@catan-online/engine';
 
 export type FxCue =
-  | { kind: 'build'; piece: 'settlement' | 'city'; vertex: VertexId; player: PlayerId }
+  /** `filmed`: er liep een bouwfilmpje; nu komt alleen nog de klap, "+1 punt" en het vuurwerk (zonder bouwvakkers). */
+  | { kind: 'build'; piece: 'settlement' | 'city'; vertex: VertexId; player: PlayerId; filmed?: boolean }
   | { kind: 'road'; edge: EdgeId; player: PlayerId }
   | { kind: 'produce'; hexes: { hex: number; resource: Resource }[]; cards: { hex: number; resource: Resource; player: PlayerId }[] }
   | { kind: 'points'; player: PlayerId; text: string; edge: EdgeId | null }

@@ -8182,3 +8182,330 @@ button.advice-link[aria-expanded='true'] {
   min-width: 0;
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------- Bouwfilmpje: inzoomen, het huis bouwt zich op, uitzoomen ---------- */
+
+/* Tijdens het filmpje blijft het ingezoomde bord binnen het bordgebied. */
+.board-stage.filming {
+  overflow: hidden;
+}
+
+.board-stage .film,
+.board-stage .film:hover:not(:disabled) {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.film-chrome {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.film-shade {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 70% 62% at 50% 60%, transparent 40%, rgb(16 10 4 / 0.5) 100%);
+}
+
+/* Zwarte balken boven en onder, zoals in de bioscoop; onderin wie er bouwt. */
+.film-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: clamp(26px, 10%, 48px);
+  background: #140e08;
+}
+
+.film-bar.top {
+  top: 0;
+}
+
+.film-bar.bottom {
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 72px;
+}
+
+.film-caption {
+  color: #fbf6e9;
+  font-weight: 600;
+  font-size: clamp(13px, 2.3vw, 17px);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.film-skip {
+  position: absolute;
+  right: 12px;
+  color: #fbf6e9;
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.film-house {
+  position: absolute;
+  pointer-events: none;
+}
+
+.film-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* Elk onderdeel komt op zijn moment (--at, seconden na het begin) in beeld. */
+.fp {
+  transform-box: fill-box;
+  animation-delay: var(--at);
+  animation-fill-mode: both;
+}
+
+.fp-grow {
+  transform-origin: center;
+  animation-name: film-grow;
+  animation-duration: 0.3s;
+  animation-timing-function: ease-out;
+}
+
+.fp-pop {
+  transform-origin: 50% 100%;
+  animation-name: film-pop;
+  animation-duration: 0.24s;
+  animation-timing-function: ease-out;
+}
+
+.fp-drop {
+  animation-name: film-drop;
+  animation-duration: 0.17s;
+  animation-timing-function: cubic-bezier(0.55, 0, 0.85, 0.35);
+}
+
+.fp-rise {
+  transform-origin: 50% 100%;
+  animation-name: film-rise;
+  animation-duration: 0.38s;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+.fp-puff {
+  transform-origin: center;
+  animation-name: film-puff;
+  animation-duration: 0.6s;
+  animation-timing-function: ease-out;
+}
+
+.fp-in {
+  animation-name: film-in;
+  animation-duration: 0.14s;
+}
+
+.fp-out {
+  animation-name: film-out;
+  animation-duration: 0.16s;
+}
+
+.fp-glow {
+  transform-origin: center;
+  animation-name: film-glow;
+  animation-duration: 0.35s;
+}
+
+/* De hamer verschijnt, tikt mee en gaat weer weg. */
+.fp-tool {
+  animation-name: film-in, film-out;
+  animation-duration: 0.15s, 0.2s;
+  animation-delay: var(--at), calc(var(--at) + var(--away));
+  animation-fill-mode: both, forwards;
+}
+
+.film-hammer {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: film-tap 0.13s ease-in-out infinite alternate;
+}
+
+.film-flag {
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+  animation: film-wave 0.45s ease-in-out infinite alternate;
+}
+
+@keyframes film-grow {
+  from {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes film-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes film-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-9px);
+  }
+  50% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes film-rise {
+  from {
+    opacity: 0.6;
+    transform: scaleY(0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes film-puff {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  12% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-2px) scale(1.7);
+  }
+}
+
+@keyframes film-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes film-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes film-glow {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes film-tap {
+  from {
+    transform: rotate(-38deg);
+  }
+  to {
+    transform: rotate(8deg);
+  }
+}
+
+@keyframes film-wave {
+  from {
+    transform: scaleX(1) skewY(0deg);
+  }
+  to {
+    transform: scaleX(0.82) skewY(6deg);
+  }
+}
+
+/* Verminderde beweging: alleen het afgebouwde huis in een lijstje, dat even oplicht en weer verdwijnt. */
+.board-stage .film.still {
+  display: grid;
+  place-items: center;
+  animation: film-still var(--still) ease-in-out both;
+}
+
+.film-card {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 12px 18px 10px;
+  border-radius: 16px;
+  background: rgb(20 14 8 / 0.88);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
+}
+
+.film-card svg {
+  width: min(34vw, 150px);
+  height: auto;
+}
+
+@keyframes film-still {
+  0% {
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Het echte stuk wacht onder het getekende huis tot het filmpje uitzoomt. */
+.film-hidden {
+  opacity: 0 !important;
+}

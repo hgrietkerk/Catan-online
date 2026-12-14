@@ -30,6 +30,11 @@ export const MAX_BANNER_LENGTH = 40;
 export const BANNER_HOURS = [1, 2, 4, 8] as const;
 export type BannerHours = (typeof BANNER_HOURS)[number];
 export const DEFAULT_BANNER_HOURS: BannerHours = 2;
+/**
+ * Na een dorp of stad (niet in de opbouwronde) speelt bij iedereen een bouwfilmpje: inzoomen, het huis
+ * bouwt zich op, uitzoomen. Bots wachten zo lang met hun volgende zet, zodat het filmpje niet wordt afgebroken.
+ */
+export const BUILD_FILM_MS = 3500;
 /** Ruim genoeg voor een WebRTC-beschrijving (SDP) met audio en video. */
 export const MAX_MESSAGE_BYTES = 32 * 1024;
 export const MAX_SDP_LENGTH = 24_000;

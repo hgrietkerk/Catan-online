@@ -1,4 +1,4 @@
-import type { ClientMessage, ServerMessage } from '@catan-online/protocol';
+import { BUILD_FILM_MS, type ClientMessage, type ServerMessage } from '@catan-online/protocol';
 import { describe, expect, it } from 'vitest';
 import { RoomManager, waitingFor, type Connection } from '../src/rooms.js';
 
@@ -214,6 +214,23 @@ describe('tempo van de bots', () => {
     expect(actionsAfter(700, 'fast')).toBeGreaterThan(0);
     expect(actionsAfter(2000, 'slow')).toBe(0);
     expect(actionsAfter(2300, 'slow')).toBeGreaterThan(0);
+  });
+
+  it('na een dorp of stad wacht een bot tot het bouwfilmpje klaar is (niet in de opbouwronde)', () => {
+    const after = (last: 'buildCity' | 'placeSettlement' | 'placeRoad', ms: number, main = true) => {
+      const { manager, room, time } = botGame('fast');
+      if (main) Object.assign(room.game!, { phase: 'main', turn: 3, hasRolled: false, setupIndex: room.game!.setupOrder.length });
+      room.lastActionType = last;
+      const before = room.events.length;
+      time.now += ms;
+      manager.tick();
+      return room.events.length - before;
+    };
+    expect(after('buildCity', BUILD_FILM_MS - 100)).toBe(0);
+    expect(after('buildCity', BUILD_FILM_MS + 100)).toBeGreaterThan(0);
+    expect(after('placeSettlement', BUILD_FILM_MS - 100)).toBe(0);
+    expect(after('placeRoad', 700)).toBeGreaterThan(0);
+    expect(after('placeSettlement', 700, false)).toBeGreaterThan(0);
   });
 });
 

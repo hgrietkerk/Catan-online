@@ -21,6 +21,7 @@ import {
   type TradeOffer,
 } from '@catan-online/engine';
 import {
+  BUILD_FILM_MS,
   cleanName,
   cleanRoomName,
   gameName,
@@ -1271,12 +1272,15 @@ export class RoomManager {
   /**
    * Bedenktijd voor de volgende botzet: langer na het gooien (dobbelstenen en
    * opbrengst bekijken) en aan het begin van een beurt, zodat je kunt volgen wat er gebeurt.
+   * Na een dorp of stad (niet in de opbouwronde) minstens zo lang als het bouwfilmpje duurt.
    */
   private botDelay(room: Room): number {
     const speed = { fast: 0.5, normal: 1, slow: 1.8 }[room.settings.botSpeed] ?? 1;
     const after = room.lastActionType;
     const factor = after === 'rollDice' ? 1.8 : after === 'endTurn' ? 1.3 : after === 'moveRobber' || after === 'steal' ? 1.4 : 1.2;
-    return this.opts.botDelayMs * factor * speed;
+    const delay = this.opts.botDelayMs * factor * speed;
+    const built = (after === 'placeSettlement' || after === 'buildCity') && !room.game?.phase.startsWith('setup');
+    return built && this.opts.botDelayMs > 0 ? Math.max(delay, BUILD_FILM_MS) : delay;
   }
 
   /**

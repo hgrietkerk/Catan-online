@@ -10,8 +10,10 @@ import {
   type Resource,
 } from '@catan-online/engine';
 import { isAsyncGame } from '@catan-online/protocol';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { computeAwards } from '../game/awards';
+import { FilmDirector } from '../game/buildFilm';
+import { loadBuildFilm, saveBuildFilm } from '../game/filmSetting';
 import { describeEvent, PLAYER_COLORS, PLAYER_INK, RESOURCE_LABEL } from '../game/labels';
 import { buildRecaps, recapsSince } from '../game/recap';
 import type { ReviewSource } from '../game/review';
@@ -25,6 +27,7 @@ import { ActionSheet, type BuildMode, type DevPick, type Responder } from './Act
 import { AdvicePanel, adviceTip, loadAdviceHidden, saveAdviceHidden } from './AdvicePanel';
 import { Avatar } from './Avatar';
 import { Board, type Highlights, type RollFlash } from './Board';
+import { BuildFilm } from './BuildFilm';
 import { DiceStats } from './DiceStats';
 import { DiceTray, lastRoll } from './DiceTray';
 import { FxLayer } from './FxLayer';
@@ -186,6 +189,20 @@ export function GameTable(props: GameTableProps) {
   const mood = useMood();
   // Smal scherm: de kopbalk past dan niet meer op één regel met nog een knop; daar staat de keuze in het menu.
   const phoneBar = useMediaQuery('(max-width: 680px)');
+  // Bouwfilmpjes: één regisseur voor het filmpje, de effecten en de geluiden. Aan of uit per apparaat.
+  const [director] = useState(() => new FilmDirector());
+  const [filmOn, setFilmOnState] = useState(loadBuildFilm);
+  const setFilmOn = (next: boolean) => {
+    setFilmOnState(next);
+    saveBuildFilm(next);
+    if (!next) director.skip();
+  };
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  director.enabled = filmOn;
+  director.paused = !!cover;
+  director.still = reducedMotion;
+  const film = useSyncExternalStore(director.subscribe, director.current, director.current);
+  const filmHidden = film && !film.revealed ? film.shot.vertex : null;
   const setDrawer = (next: { open: boolean; tab: DrawerTab }) => {
     setDrawerState(next);
     saveDrawer(next);
@@ -245,7 +262,7 @@ export function GameTable(props: GameTableProps) {
   const mustDiscard = me !== null && (view.pendingDiscards[me] ?? 0) > 0;
   const myMove = view.phase !== 'gameOver' && (legal.length > 0 || mustDiscard);
   const attention = props.attentionKey !== undefined ? props.attentionKey : myMove ? 'mine' : null;
-  const { soundOn, toggleSound } = useGameFeedback(props.events, me, attention, view);
+  const { soundOn, toggleSound } = useGameFeedback(props.events, me, attention, view, director);
   const moment = useMoments(props.events, view, names);
 
   // Wat de anderen deden sinds jouw vorige beurt: overzicht, live-regel en oplichtende stukken.
@@ -497,6 +514,9 @@ export function GameTable(props: GameTableProps) {
             extra={
               <>
                 {menuTilt}
+                <label className="menu-check">
+                  <input type="checkbox" checked={filmOn} onChange={(e) => setFilmOn(e.target.checked)} /> Bouwfilmpjes
+                </label>
                 {props.menuExtra}
               </>
             }
@@ -554,6 +574,7 @@ export function GameTable(props: GameTableProps) {
                 flash={flash}
                 scene={tiltable ? (tilt ? 'tilt' : 'flat') : undefined}
                 mood={mood.part}
+                filmHidden={filmHidden}
                 onVertex={(vertex) => act(mode === 'city' ? { type: 'buildCity', vertex } : { type: 'placeSettlement', vertex })}
                 onEdge={(edge) => act({ type: 'placeRoad', edge })}
                 onHex={(hex) => act({ type: 'moveRobber', hex })}
@@ -578,6 +599,7 @@ export function GameTable(props: GameTableProps) {
                   stale={view.phase === 'roll'}
                 />
               )}
+              <BuildFilm director={director} events={props.events} board={view} stage={stageRef} names={names} me={me} />
             </div>
             {!stacked && tableChat}
             {!stacked && advicePanel}
@@ -608,7 +630,7 @@ export function GameTable(props: GameTableProps) {
           {me === null && view.phase !== 'gameOver' && <p className="spectator-note panel">Je kijkt mee als toeschouwer.</p>}
         </main>
 
-        <FxLayer events={props.events} board={view} me={me} stage={stageRef} paused={!!cover} />
+        <FxLayer events={props.events} board={view} me={me} stage={stageRef} paused={!!cover} film={director} />
         <SeaLife names={names} messages={props.skyMessages} sound={soundOn} />
 
         {drawer.open && (

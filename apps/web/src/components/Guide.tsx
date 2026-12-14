@@ -429,6 +429,14 @@ function Online({ context }: { context: GuideContext }) {
           wie ze krijgt. Staat op je apparaat <em>minder beweging</em> aan, dan blijft het rustig.
         </li>
         <li>
+          Bouwt iemand in het spel een dorp of stad, dan speelt bij iedereen een <strong>bouwfilmpje</strong> van een paar
+          seconden: het bord zoomt in op die plek, het huis bouwt zich op in de kleur van de speler (paaltjes, fundering,
+          muren en dak; bij een stad steigers en een toren met een vlag) en het bord zoomt weer uit. Dat gebeurt ook als een
+          bot of een ander bouwt, niet in de opbouwronde. Tik erop om over te slaan; het spel loopt gewoon door, en bots
+          wachten even tot het filmpje klaar is. Uitzetten kan met <strong>Menu → Bouwfilmpjes</strong>. Met{' '}
+          <em>minder beweging</em> zie je alleen een kaartje met het huis, zonder zoom.
+        </li>
+        <li>
           Met geluid aan hoor je het ook: een bons en hamerslagen bij een huis, een zaag en stenen bij een stad, knerpend
           grind en een houweel bij een weg, een <strong>zwoesj</strong> voor elke kaart die naar een hand vliegt en
           fluitend vuurwerk. Komt het vliegtuigje over, dan hoor je zijn motor aanzwellen en weer wegsterven, van de ene

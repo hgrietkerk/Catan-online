@@ -1,5 +1,6 @@
-import { graphForBoard, RESOURCES, type GameEvent, type PlayerId, type Resource } from '@catan-online/engine';
+import { graphForBoard, RESOURCES, type GameEvent, type GameState, type PlayerId, type Resource } from '@catan-online/engine';
 import { useEffect, useRef, type RefObject } from 'react';
+import { filmedCues, NO_FILM, type FilmDirector } from '../game/buildFilm';
 import { FxWorld, type Pt } from '../game/fx';
 import { fxCues, shouldPlay, type FxBoard, type FxCue } from '../game/fxCues';
 
@@ -18,12 +19,14 @@ interface Props {
   /** Alle gebeurtenissen tot nu toe; alleen wat er nieuw bijkomt, krijgt een effect. */
   events: GameEvent[];
   /** Het bord na die gebeurtenissen. */
-  board: FxBoard;
+  board: FxBoard & { phase: GameState['phase'] };
   me: PlayerId | null;
   /** Het bordgebied (daarin het bord: voor de plekken en het schudden). */
   stage: RefObject<HTMLElement | null>;
   /** Even geen effecten (bijv. als het scherm is afgedekt bij het doorgeven). */
   paused?: boolean;
+  /** De regisseur van de bouwfilmpjes: tijdens een filmpje wachten de effecten tot het bord is uitgezoomd. */
+  film?: FilmDirector;
 }
 
 /**
@@ -31,13 +34,15 @@ interface Props {
  * gebeurtenissen (bouwen, een weg, een worp met oogst, extra punten, winst) speelt hij de effecten uit
  * `FxWorld` af; de tekenlus loopt alleen zolang er iets te zien is. Uit bij *verminderde beweging*.
  */
-export function FxLayer({ events, board, me, stage, paused = false }: Props) {
+export function FxLayer({ events, board, me, stage, paused = false, film }: Props) {
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
   const canvas = useRef<HTMLCanvasElement>(null);
   const iconHost = useRef<HTMLDivElement>(null);
   const icons = useRef<Partial<Record<Resource, HTMLImageElement>>>({});
   const seen = useRef(events.length);
   const loop = useRef<{ world: FxWorld; raf: number; last: number } | null>(null);
+  /** Effecten die wachten tot een bouwfilmpje klaar is. */
+  const waiting = useRef(new Set<ReturnType<typeof setTimeout>>());
 
   // Eigen grondstoficonen als plaatje voor op de vliegende kaarten.
   useEffect(() => {
@@ -51,10 +56,21 @@ export function FxLayer({ events, board, me, stage, paused = false }: Props) {
   useEffect(() => {
     const from = seen.current;
     seen.current = events.length;
+    const plan = film ? film.plan(events, from, board) : NO_FILM;
     if (!shouldPlay(from, events.length) || reduced || paused) return;
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-    const cues = fxCues(events.slice(from), board);
-    if (cues.length > 0) play(cues);
+    const cues = filmedCues(fxCues(events.slice(from), board), plan);
+    if (cues.length === 0) return;
+    if (plan.delay <= 0) {
+      play(cues);
+      return;
+    }
+    // Tijdens een bouwfilmpje is het bord ingezoomd: pas daarna kloppen de plekken weer.
+    const t = setTimeout(() => {
+      waiting.current.delete(t);
+      play(cues);
+    }, plan.delay * 1000);
+    waiting.current.add(t);
     // Alleen bij nieuwe gebeurtenissen.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [events]);
@@ -63,6 +79,8 @@ export function FxLayer({ events, board, me, stage, paused = false }: Props) {
     () => () => {
       const l = loop.current;
       if (l) cancelAnimationFrame(l.raf);
+      for (const t of waiting.current) clearTimeout(t);
+      waiting.current.clear();
       boardElement(stage.current)?.style.removeProperty('translate');
     },
     [stage],
@@ -174,7 +192,7 @@ export function FxLayer({ events, board, me, stage, paused = false }: Props) {
 }
 
 /** Het bord zelf in het bordgebied: de scène (groot scherm) of de SVG (telefoon); dat schudt. */
-function boardElement(stage: HTMLElement | null): HTMLElement | SVGSVGElement | null {
+export function boardElement(stage: HTMLElement | null): HTMLElement | SVGSVGElement | null {
   return stage?.querySelector<HTMLElement | SVGSVGElement>(':scope > .board-scene, :scope > svg.board') ?? null;
 }
 
@@ -182,7 +200,7 @@ function boardElement(stage: HTMLElement | null): HTMLElement | SVGSVGElement | 
  * Van een plek op het bord (SVG-eenheden) naar het scherm. Met een onzichtbaar puntje in de SVG, zodat
  * ook het gekantelde 3D-bord klopt: de browser rekent de kanteling en het perspectief zelf uit.
  */
-function locator(svg: SVGSVGElement) {
+export function locator(svg: SVGSVGElement) {
   const probe = document.createElementNS(SVG_NS, 'circle');
   probe.setAttribute('r', '0.5');
   probe.setAttribute('fill', 'none');
