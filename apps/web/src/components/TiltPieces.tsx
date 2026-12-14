@@ -74,11 +74,11 @@ export function castPoints(kind: StandKind, x: number, y: number, flip = false):
     .join(' ');
 }
 
-const LINE = { stroke: '#1b1b1b', strokeWidth: 1.4, strokeLinejoin: 'round' } as const;
+export const LINE = { stroke: '#1b1b1b', strokeWidth: 1.4, strokeLinejoin: 'round' } as const;
 
 /** Zijvlak en dakvlak: in de schaduw donkerder, in het licht lichter. Het voorvlak houdt de spelerskleur. */
-const side = (lit: boolean) => (lit ? 'rgb(255 255 255 / 0.22)' : 'rgb(0 0 0 / 0.34)');
-const roof = (lit: boolean) => (lit ? 'rgb(255 255 255 / 0.36)' : 'rgb(0 0 0 / 0.16)');
+export const side = (lit: boolean) => (lit ? 'rgb(255 255 255 / 0.22)' : 'rgb(0 0 0 / 0.34)');
+export const roof = (lit: boolean) => (lit ? 'rgb(255 255 255 / 0.36)' : 'rgb(0 0 0 / 0.16)');
 
 function Face({ points, color, shade }: { points: string; color: string; shade?: string }) {
   return (
@@ -89,7 +89,7 @@ function Face({ points, color, shade }: { points: string; color: string; shade?:
   );
 }
 
-function Settlement({ color, lit }: { color: string; lit: boolean }) {
+export function Settlement({ color, lit }: { color: string; lit: boolean }) {
   return (
     <>
       <Face points="8,0 14,-4 14,-15 8,-11" color={color} shade={side(lit)} />
@@ -101,7 +101,7 @@ function Settlement({ color, lit }: { color: string; lit: boolean }) {
   );
 }
 
-function City({ color, lit }: { color: string; lit: boolean }) {
+export function City({ color, lit }: { color: string; lit: boolean }) {
   return (
     <>
       <Face points="-6,-17 0,-21 8,-14 2,-10" color={color} shade={roof(lit)} />

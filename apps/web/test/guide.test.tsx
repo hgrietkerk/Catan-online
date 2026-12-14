@@ -106,6 +106,12 @@ describe('uitleg', () => {
     expect(online).toContain('Zelf iets op het spandoek? Tik op ✈️ in de kopbalk');
     expect(online).toContain('1, 2, 4 of 8 uur');
     expect(online).toContain('Het bericht staat ook in de chat.');
+    // Het bouwfilmpje: wanneer, overslaan, uitzetten en minder beweging.
+    expect(online).toContain('dan speelt bij iedereen een bouwfilmpje van een paar seconden');
+    expect(online).toContain('ook als een bot of een ander bouwt, niet in de opbouwronde');
+    expect(online).toContain('Tik erop om over te slaan');
+    expect(online).toContain('Menu → Bouwfilmpjes');
+    expect(online).toContain('alleen een kaartje met het huis, zonder zoom');
     const leave = text(renderToStaticMarkup(<GuideDialog topic="leave" onClose={noop} />));
     expect(leave).toContain('Tik tijdens het spel op Eiland linksboven of op Menu → Naar startscherm.');
     expect(leave).toContain('Naar het startscherm — plek bewaren');

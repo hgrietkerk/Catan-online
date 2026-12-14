@@ -1,8 +1,9 @@
 import { createGame, graphForBoard } from '@catan-online/engine';
 import { describe, expect, it } from 'vitest';
+import { filmTimes, settlementScript } from '../src/game/buildFilm';
 import type { FxCue } from '../src/game/fxCues';
 import { buildShots, FX_TIMING as T, pointsShots } from '../src/game/fxTiming';
-import { MAX_WHOOSHES, playSfx, renderSfx, sfxPlan, type SfxName, type SfxNote } from '../src/game/sfx';
+import { delayNotes, filmSfxPlan, MAX_WHOOSHES, playSfx, renderSfx, sfxPlan, type SfxName, type SfxNote } from '../src/game/sfx';
 
 const state = createGame({ playerCount: 4, seed: 'geluid' });
 const graph = graphForBoard(state.board);
@@ -217,5 +218,46 @@ describe('de geluiden zelf', () => {
     playSfx(ctx, out, sfxPlan([{ kind: 'road', edge: 5, player: 0 }], 0));
     expect(Math.min(...starts)).toBeGreaterThanOrEqual(10);
     expect(Math.max(...starts)).toBeGreaterThanOrEqual(10 + T.roadBang);
+  });
+});
+
+describe('geluid bij een bouwfilmpje', () => {
+  const shot = (player: number, piece: 'settlement' | 'city' = 'settlement') => ({
+    shot: { id: 1, piece, vertex: 0, player },
+    zoom: true,
+    delay: filmTimes(piece).end,
+  });
+
+  it('de bouwvakkers klinken tijdens het filmpje, op het moment dat het in beeld gebeurt', () => {
+    const notes = filmSfxPlan(shot(0), 0, graph);
+    expect(notes.map((n) => ({ at: n.at, sound: n.sound, vol: n.vol }))).toEqual(settlementScript().sounds);
+    const city = filmSfxPlan(shot(0, 'city'), 0, graph).map((n) => n.sound);
+    expect(city).toContain('saw');
+    expect(city).toContain('stones');
+  });
+
+  it('wat een ander bouwt klinkt zachter; zonder zoom (of zonder filmpje) geen bouwgeluid', () => {
+    const mine = filmSfxPlan(shot(0), 0, graph);
+    const theirs = filmSfxPlan(shot(1), 0, graph);
+    theirs.forEach((n, i) => expect(n.vol).toBeLessThan(mine[i]!.vol));
+    expect(filmSfxPlan({ ...shot(0), zoom: false }, 0, graph)).toEqual([]);
+    expect(filmSfxPlan({ shot: null, zoom: false, delay: 0 }, 0, graph)).toEqual([]);
+  });
+
+  it('na het filmpje alleen nog de klap, het klokje en het vuurwerk', () => {
+    for (const piece of ['settlement', 'city'] as const) {
+      const notes = sfxPlan([{ kind: 'build', piece, vertex: 0, player: 0, filmed: true }], 0, graph);
+      for (const sound of ['hammer', 'saw', 'stones'] as const) expect(of(notes, sound)).toHaveLength(0);
+      expect(of(notes, piece === 'city' ? 'thudHeavy' : 'thud')).toHaveLength(1);
+      expect(of(notes, 'chime')).toHaveLength(1);
+      expect(of(notes, 'whistle').length).toBeGreaterThan(0);
+    }
+  });
+
+  it('de andere geluiden schuiven op tot het bord is uitgezoomd', () => {
+    const notes = sfxPlan([{ kind: 'road', edge: 5, player: 0 }], 0, graph);
+    const later = delayNotes(notes, 3.15);
+    later.forEach((n, i) => expect(close(n.at, notes[i]!.at + 3.15)).toBe(true));
+    expect(delayNotes(notes, 0)).toBe(notes);
   });
 });

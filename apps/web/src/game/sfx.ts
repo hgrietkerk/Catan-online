@@ -9,6 +9,7 @@
  * ook dan; de knop Geluid zet alles uit.
  */
 import type { BoardGraph, PlayerId } from '@catan-online/engine';
+import { filmScript, type FilmPlan } from './buildFilm';
 import type { FxCue } from './fxCues';
 import { buildShots, FX_TIMING as T, pointsShots } from './fxTiming';
 
@@ -73,10 +74,12 @@ export function sfxPlan(cues: FxCue[], me: PlayerId | null, graph?: BoardGraph):
     if (cue.kind === 'build') {
       const pan = vertexPan(cue.vertex);
       const city = cue.piece === 'city';
-      // Het stuk komt neer: klap. Dan "+1 punt" en de bouwvakkers maken het af.
+      // Het stuk komt neer: klap. Dan "+1 punt" en de bouwvakkers maken het af (na een bouwfilmpje zijn ze al klaar).
       add(T.impact, city ? 'thudHeavy' : 'thud', k, pan);
       add(T.impact + 0.1, 'chime', 0.8 * k, pan);
-      if (city) {
+      if (cue.filmed) {
+        // Alleen nog de klap, het klokje en het vuurwerk.
+      } else if (city) {
         add(T.impact + 0.3, 'saw', 0.7 * k, pan);
         add(T.impact + 0.72, 'stones', 0.7 * k, pan);
         [0.9, 1.06, 1.22].forEach((d, i) => add(T.impact + d, 'hammer', (0.75 - i * 0.08) * k, pan));
@@ -107,6 +110,25 @@ export function sfxPlan(cues: FxCue[], me: PlayerId | null, graph?: BoardGraph):
     }
   }
   return notes.sort((a, b) => a.at - b.at);
+}
+
+/**
+ * Het geluid van een bouwfilmpje: paaltjes, fundering, hameren, zagen en stenen, op het moment dat het in
+ * beeld gebeurt. De klap, het klokje en het vuurwerk komen daarna met de gefilmde bouw (`filmed`).
+ */
+export function filmSfxPlan(plan: FilmPlan, me: PlayerId | null, graph?: BoardGraph): SfxNote[] {
+  if (!plan.shot || !plan.zoom) return [];
+  const k = me !== null && plan.shot.player === me ? 1 : OTHERS;
+  const width = graph ? Math.max(1, ...graph.vertices.map((v) => Math.abs(v.position.x))) : 1;
+  const x = graph?.vertices[plan.shot.vertex]?.position.x ?? 0;
+  const pan = Math.round(Math.max(-1, Math.min(1, (x / width) * 0.7)) * 100) / 100;
+  return filmScript(plan.shot.piece).sounds.map((c) => ({ at: c.at, sound: c.sound, vol: Math.round(c.vol * k * 100) / 100, pan }));
+}
+
+/** Een schema later laten beginnen (de effecten na een bouwfilmpje). */
+export function delayNotes(notes: SfxNote[], delay: number): SfxNote[] {
+  if (delay <= 0) return notes;
+  return notes.map((n) => ({ ...n, at: Math.round((n.at + delay) * 1000) / 1000 }));
 }
 
 // ---------- Afspelen ----------

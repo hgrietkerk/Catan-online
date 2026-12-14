@@ -64,6 +64,8 @@ interface BoardProps {
    * Zonder: alleen de platte SVG (telefoon, tablet, achtergrond).
    */
   scene?: 'tilt' | 'flat';
+  /** Tijdens een bouwfilmpje: het stuk op dit hoekpunt even niet tonen (het getekende huis staat ervoor). */
+  filmHidden?: number | null;
   /**
    * Dagdeel: overdag zoals altijd; bij schemer warm met een lage zon, 's nachts blauw met lichtjes.
    * Alleen zee en land kleuren mee: getallen, havens, stukken en keuzes blijven goed leesbaar.
@@ -193,6 +195,7 @@ export const Board = memo(function Board({
   flash,
   scene,
   mood = 'dag',
+  filmHidden = null,
 }: BoardProps) {
   const inset = TILE_SCALE;
   const { graph, pos, bounds, hexPoints, sea } = layoutFor(graphForBoard(state.board));
@@ -542,6 +545,7 @@ export const Board = memo(function Board({
         const k = S * 0.25;
         const color = PLAYER_COLORS[b.owner];
         const isNew = fresh(`v${v}-${b.kind}`);
+        const hidden = filmHidden === v ? ' film-hidden' : '';
         if (tilted) {
           // Staand stuk (in het vlak, buiten de SVG); hier alleen zijn schaduw en de ring als hij net neerkomt.
           const fx = px + (wobble(v, 3) - 0.5) * 4;
@@ -559,18 +563,19 @@ export const Board = memo(function Board({
                 bounds={bounds}
                 flip={flip}
                 drop={isNew}
+                className={hidden.trim() || undefined}
               />
             ),
           });
           return (
-            <g key={`${v}-${b.kind}-${b.owner}`} className={isNew ? 'building-cast drop' : 'building-cast'} aria-hidden>
+            <g key={`${v}-${b.kind}-${b.owner}`} className={(isNew ? 'building-cast drop' : 'building-cast') + hidden} aria-hidden>
               <polygon points={castPoints(b.kind, fx, fy, flip)} className="piece-cast" />
               {isNew && <circle cx={px} cy={py} r={S * 0.27} className="ripple" />}
             </g>
           );
         }
         return (
-          <g key={`${v}-${b.kind}-${b.owner}`} className={isNew ? 'building drop' : 'building'}>
+          <g key={`${v}-${b.kind}-${b.owner}`} className={(isNew ? 'building drop' : 'building') + hidden}>
             <title>{b.kind === 'settlement' ? 'Dorp' : 'Stad'}</title>
             {isNew && <circle cx={px} cy={py} r={S * 0.27} className="ripple" aria-hidden />}
             <ellipse cx={px} cy={py + k * 0.95} rx={k * (b.kind === 'city' ? 1.6 : 1.1)} ry={k * 0.28} className="building-shadow" />
@@ -616,7 +621,7 @@ export const Board = memo(function Board({
           if (!state.vertices[v]) return null;
           const { x, y } = pos(v);
           return (
-            <circle key={`rv${v}`} cx={x * S} cy={y * S} r={S * 0.36} className="recent-ring">
+            <circle key={`rv${v}`} cx={x * S} cy={y * S} r={S * 0.36} className={filmHidden === v ? 'recent-ring film-hidden' : 'recent-ring'}>
               <title>Nieuw sinds je vorige beurt</title>
             </circle>
           );
