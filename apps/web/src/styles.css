@@ -3626,6 +3626,13 @@ button.confirm:hover:not(:disabled) {
   background: #13693d;
 }
 
+/* Kan niet (niet genoeg kaarten): grijs, zodat het niet op een groene knop lijkt die hapert. */
+button.confirm:disabled {
+  background: #d6d1c7;
+  color: #5c5548;
+  opacity: 1;
+}
+
 .response-row button.confirm {
   margin-left: auto;
   min-height: 40px;
