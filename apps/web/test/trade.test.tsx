@@ -1,7 +1,7 @@
 import { applyAction, createGame, legalActions, viewFor, type Action, type GameState } from '@catan-online/engine';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { ActionSheet } from '../src/components/ActionPanel';
+import { ActionSheet, missingCards, resourceList, type Responder } from '../src/components/ActionPanel';
 import { TradeDialog } from '../src/components/TradeDialog';
 import { describeEvent } from '../src/game/labels';
 
@@ -26,7 +26,7 @@ function withOffer(): GameState {
   return s;
 }
 
-const panel = (s: GameState, me: number, responders = [] as { player: number; canAccept: boolean }[], floating = false) =>
+const panel = (s: GameState, me: number, responders = [] as Responder[], floating = false) =>
   renderToStaticMarkup(
     <ActionSheet
       view={viewFor(s, me)}
@@ -55,6 +55,36 @@ describe('tegenbod boven het dock', () => {
     expect(html).toContain('Ruilvoorstel van Anna');
     expect(html).toContain('Tegenbod…');
     expect(html).toContain('Tegenbod: geeft');
+  });
+
+  it('kan je niet accepteren, dan staat eronder wat je mist', () => {
+    const html = panel(withOffer(), 2, [{ player: 2, canAccept: false, missing: { ore: 1 } }]);
+    expect(html).toMatch(/<button type="button" class="confirm" disabled=""[^>]*>Accepteren<\/button>/);
+    expect(html).toContain('<p class="trade-missing">Je mist 1 erts</p>');
+    // Kan het wel, dan geen zinnetje.
+    expect(panel(withOffer(), 2, [{ player: 2, canAccept: true, missing: {} }])).not.toContain('trade-missing');
+  });
+
+  it('aan één scherm: met de naam van wie de kaarten mist', () => {
+    const html = panel(withOffer(), 0, [{ player: 2, canAccept: false, missing: { ore: 1 } }]);
+    expect(html).toContain('<p class="trade-missing">Cem mist 1 erts</p>');
+  });
+
+  it('een tegenbod dat je niet kunt betalen: grijs, met wat je mist', () => {
+    const s = withOffer();
+    s.players[0]!.hand.wood = 1;
+    const html = panel(s, 0);
+    expect(html).toMatch(/<button type="button" class="confirm" disabled=""[^>]*>Akkoord: ruil met Bram<\/button>/);
+    expect(html).toContain('<p class="trade-missing">Je mist 1 hout</p>');
+  });
+
+  it('wat je mist: alleen wat echt ontbreekt, netjes opgesomd', () => {
+    const hand = { wood: 1, brick: 0, wool: 2, grain: 0, ore: 0 };
+    expect(missingCards(hand, { wood: 1, grain: 1, wool: 3 })).toEqual({ grain: 1, wool: 1 });
+    expect(missingCards(hand, { wood: 1 })).toEqual({});
+    expect(resourceList({ grain: 1 })).toBe('1 graan');
+    expect(resourceList({ wood: 2, grain: 1 })).toBe('2 hout en 1 graan');
+    expect(resourceList({ wood: 1, wool: 1, ore: 2 })).toBe('1 hout, 1 wol en 2 erts');
   });
 
   it('wie er niet bij betrokken is, ziet niets', () => {

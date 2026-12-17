@@ -25,6 +25,34 @@ export type { BuildMode };
 export interface Responder {
   player: PlayerId;
   canAccept: boolean;
+  /** Wat deze speler mist om het aanbod te kunnen accepteren (leeg of weggelaten: niets). */
+  missing?: Partial<ResourceCount>;
+}
+
+/** Wat er van `need` ontbreekt in `hand`, per grondstof (alleen wat echt ontbreekt). */
+export function missingCards(hand: ResourceCount, need: Partial<ResourceCount>): Partial<ResourceCount> {
+  const out: Partial<ResourceCount> = {};
+  for (const r of RESOURCES) {
+    const short = (need[r] ?? 0) - hand[r];
+    if (short > 0) out[r] = short;
+  }
+  return out;
+}
+
+/** "1 graan", "1 graan en 2 hout", "1 hout, 1 wol en 2 erts". */
+export function resourceList(count: Partial<ResourceCount>): string {
+  const parts = formatResources(count).split(', ');
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} en ${parts.at(-1)}` : parts[0]!;
+}
+
+/** Onder een grijze knop: waarom het niet kan ("Je mist 1 graan"), zodat je niet blijft tikken. */
+function Missing({ who, missing }: { who: string; missing?: Partial<ResourceCount> }) {
+  if (!missing || !RESOURCES.some((r) => (missing[r] ?? 0) > 0)) return null;
+  return (
+    <p className="trade-missing">
+      {who} mist {resourceList(missing)}
+    </p>
+  );
 }
 
 /** Ontwikkelingskaart waarvoor je nog een grondstof kiest. */
@@ -278,6 +306,7 @@ export function TradeOfferBox({
                   >
                     Tegenbod…
                   </button>
+                  {!responder.canAccept && <Missing who={player === me ? 'Je' : (names[player] ?? 'Deze speler')} missing={responder.missing} />}
                 </div>
               )}
               {counter && (
@@ -302,6 +331,7 @@ export function TradeOfferBox({
                       {request ? `Ruil met ${names[player]}` : `Akkoord: ruil met ${names[player]}`}
                     </button>
                   )}
+                  {myTurn && !canConfirm && view.me && <Missing who="Je" missing={missingCards(view.me.hand, counter.receive)} />}
                 </div>
               )}
               {countering === player && r === 'pending' && (

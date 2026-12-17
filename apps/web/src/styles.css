@@ -3626,6 +3626,14 @@ button.confirm:hover:not(:disabled) {
   background: #13693d;
 }
 
+/* Onder de grijze knop: wat je mist ("Je mist 1 graan"), op een eigen regel. */
+.trade-missing {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: var(--text-mid);
+}
+
 /* Kan niet (niet genoeg kaarten): grijs, zodat het niet op een groene knop lijkt die hapert. */
 button.confirm:disabled {
   background: #d6d1c7;

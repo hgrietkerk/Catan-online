@@ -2,7 +2,7 @@ import { adviseAction, legalActions, reviewGame, viewFor, type PlayerId } from '
 import { useMemo, useState } from 'react';
 import type { ReviewState } from '../game/review';
 import { useHotseatGame, type HotseatGame } from '../game/useHotseatGame';
-import type { Responder } from './ActionPanel';
+import { missingCards, type Responder } from './ActionPanel';
 import { GameTable } from './GameTable';
 import { PlayerDot } from './Panels';
 
@@ -34,7 +34,13 @@ export function HotseatScreen({ initial, onExit }: Props) {
     if (!offer) return [];
     return offer.responses.flatMap((r, player) =>
       r === 'pending'
-        ? [{ player, canAccept: legalActions(state, player).some((a) => a.type === 'respondTrade' && a.accept) }]
+        ? [
+            {
+              player,
+              canAccept: legalActions(state, player).some((a) => a.type === 'respondTrade' && a.accept),
+              missing: missingCards(state.players[player]!.hand, offer.receive),
+            },
+          ]
         : [],
     );
   }, [state]);
