@@ -142,6 +142,8 @@ describe('uitleg', () => {
     expect(online).toContain('Meepraten in de chat mag; achter je naam staat dan kijker');
     expect(online).toContain('Staat er een slotje bij Nu bezig, dan heeft de beheerder het afgeschermd');
     expect(online).toContain('tot je op Op slot tikt');
+    expect(online).toContain('Op het startscherm staat ook de Ranglijst: wie het best speelt, los van hoe vaak.');
+    expect(online).toContain('Vaak spelen levert dus niets extra op.');
   });
 
   it('zegt alleen iets over "dit spel" als er een online spel is', () => {

@@ -1,5 +1,6 @@
 import type { Action, PlayerId, PlayerView } from '@catan-online/engine';
 import {
+  BOT_LEVEL_LABEL,
   BOT_LEVEL_OPTIONS,
   BOT_SPEED_OPTIONS,
   DISCARD_LIMIT_OPTIONS,
@@ -221,13 +222,6 @@ export function OnlineScreen({ intent, onExit, onResume }: Props) {
     />
   );
 }
-
-const BOT_LEVEL_LABEL: Record<BotLevelSetting, string> = {
-  easy: 'Makkelijk',
-  normal: 'Normaal',
-  hard: 'Moeilijk',
-  ultra: 'Ultra',
-};
 
 const BOT_SPEED_LABEL: Record<BotSpeedSetting, string> = {
   fast: 'Snel',

@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { ADMIN_ROOMS_PATH, cleanPin, cleanRoomCode, cleanSeatKeys, LIVE_GAMES_PATH, MY_GAMES_PATH, TURN_PARAM, type ClaimResult, type MyGamesResult, type SeatLookupResult } from '@catan-online/protocol';
+import { ADMIN_ROOMS_PATH, cleanPin, cleanRoomCode, cleanSeatKeys, LIVE_GAMES_PATH, MY_GAMES_PATH, RANKING_PATH, TURN_PARAM, type ClaimResult, type MyGamesResult, type SeatLookupResult } from '@catan-online/protocol';
 import { createKeyGate } from './admin.js';
 import { clientAddress, createLookupLimiter, publicOrigin, renderLinkPreview } from './invite.js';
 import { RoomManager, type RoomManagerOptions } from './rooms.js';
@@ -114,6 +114,20 @@ export function createApp(options: AppOptions): { server: Server; manager: RoomM
   const admin = createKeyGate(options.adminKey);
   const liveKey = options.liveGamesKey?.trim() || null;
   const live = createKeyGate(liveKey);
+  /** Mag dit verzoek *Nu bezig* en de ranglijst zien? Zo niet, dan is het antwoord al verstuurd. */
+  const liveAllowed = (req: IncomingMessage, res: ServerResponse): boolean => {
+    if (!liveKey) return true;
+    if (!live) {
+      sendJson(res, 404, { error: 'Nu bezig staat uit op deze server.', reason: 'off' });
+      return false;
+    }
+    const access = live(req.headers.authorization);
+    if (access === 'ok') return true;
+    if (access === 'missing') sendJson(res, 401, { error: 'Nu bezig is afgeschermd met een wachtwoord.', reason: 'needed' });
+    else if (access === 'locked') sendJson(res, 429, { error: 'Te veel foute pogingen. Probeer het over een minuut opnieuw.', reason: 'locked' });
+    else sendJson(res, 401, { error: 'Dat wachtwoord klopt niet.', reason: 'wrong' });
+    return false;
+  };
 
   const server = createServer((req, res) => {
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
@@ -154,14 +168,18 @@ export function createApp(options: AppOptions): { server: Server; manager: RoomM
     if (path === LIVE_GAMES_PATH) {
       // Alleen wat toeschouwers ook zien. Openbaar, tenzij er een wachtwoord is (`LIVE_GAMES_KEY`).
       if (req.method !== 'GET') return sendJson(res, 405, { error: 'Alleen GET.' });
-      if (liveKey) {
-        if (!live) return sendJson(res, 404, { error: 'Nu bezig staat uit op deze server.', reason: 'off' });
-        const access = live(req.headers.authorization);
-        if (access === 'missing') return sendJson(res, 401, { error: 'Nu bezig is afgeschermd met een wachtwoord.', reason: 'needed' });
-        if (access === 'locked') return sendJson(res, 429, { error: 'Te veel foute pogingen. Probeer het over een minuut opnieuw.', reason: 'locked' });
-        if (access === 'wrong') return sendJson(res, 401, { error: 'Dat wachtwoord klopt niet.', reason: 'wrong' });
-      }
+      if (!liveAllowed(req, res)) return;
       return sendJson(res, 200, { games: manager.liveGames() });
+    }
+    if (path === RANKING_PATH) {
+      // Namen en uitslagen: achter hetzelfde wachtwoord als Nu bezig (als dat er is).
+      if (req.method !== 'GET') return sendJson(res, 405, { error: 'Alleen GET.' });
+      if (!liveAllowed(req, res)) return;
+      void manager.ranking().then(
+        (result) => sendJson(res, 200, result),
+        () => sendJson(res, 503, { error: 'De ranglijst is even niet beschikbaar.' }),
+      );
+      return;
     }
     if (path === MY_GAMES_PATH) {
       if (req.method !== 'POST') return sendJson(res, 405, { error: 'Alleen POST.', reason: 'invalid' });

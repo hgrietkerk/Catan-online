@@ -43,7 +43,7 @@ describe.skipIf(!DATABASE_URL)('PostgresStore (echte database)', () => {
   beforeAll(async () => {
     const client = new pg.Client({ connectionString: DATABASE_URL });
     await client.connect();
-    await client.query('DROP TABLE IF EXISTS room_actions, room_events, rooms, app_config');
+    await client.query('DROP TABLE IF EXISTS room_actions, room_events, rooms, app_config, game_results');
     await client.end();
     store = new PostgresStore(DATABASE_URL!, () => undefined);
     await store.init();
@@ -51,6 +51,24 @@ describe.skipIf(!DATABASE_URL)('PostgresStore (echte database)', () => {
   });
 
   afterAll(() => store?.close());
+
+  it('bewaart uitslagen voor de ranglijst, ook als de kamer weg is, en niet dubbel', async () => {
+    const result = (code: string, at: number, winner = 'Anna') => ({
+      code,
+      at,
+      players: [
+        { name: 'Anna', points: winner === 'Anna' ? 10 : 6, won: winner === 'Anna' },
+        { name: 'Bot Bram', bot: 'ultra' as const, points: winner === 'Anna' ? 7 : 10, won: winner !== 'Anna' },
+      ],
+    });
+    store.save(room('UUUUU', { status: 'finished' }));
+    store.saveResult(result('UUUUU', 2_000));
+    store.saveResult(result('VVVVV', 1_000, 'Bot Bram'));
+    store.saveResult(result('UUUUU', 3_000, 'Bot Bram')); // dubbel: genegeerd
+    store.remove('UUUUU');
+    await store.flush();
+    expect(await store.results()).toEqual([result('VVVVV', 1_000, 'Bot Bram'), result('UUUUU', 2_000)]);
+  });
 
   it('bewaart serverinstellingen (sleutels voor pushmeldingen) en de beurtdeadline', async () => {
     expect(await store.getConfig('vapid')).toBeNull();

@@ -9,6 +9,7 @@ import {
   isTradeRequest,
   legalActions,
   publicPoints,
+  totalPoints,
   reviewGame,
   tradeHelperAnswer,
   tradeHelperCounter,
@@ -56,6 +57,7 @@ import {
   type SeatKey,
   type PushPayload,
   type PushSubscriptionData,
+  type RankingResult,
   type Reaction,
   type RoomInfo,
   type RoomPreview,
@@ -69,8 +71,12 @@ import {
 import { botChatRequest, pickResponder, type BotChatter } from './botchat.js';
 import { advanceClock, shiftClock, type TurnClock } from './clock.js';
 import { hashPin, randomPin, verifyPin } from './pin.js';
+import { buildRanking, type GameResult } from './ranking.js';
 import { checkSmsProof, quietUntil, smsProof, smsText, type QuietHours, type SmsSender } from './sms.js';
 import { MemoryStore, type Appended, type LoadedRoom, type RoomStore, type StoredRoom } from './store.js';
+
+/** Zo lang blijft een berekende ranglijst geldig als er geen nieuwe uitslag bij komt (ms). */
+const RANKING_CACHE_MS = 60_000;
 
 /** Eén verbinding met een browser. Los van `ws`, zodat dit zonder netwerk te testen is. */
 export interface Connection {
@@ -121,6 +127,8 @@ interface Member {
   pin?: string;
   pinFails?: number;
   pinLastFail?: number;
+  /** Tussentijds uitgestapt; sindsdien speelt een bot op deze plek (`bot` is dan ook waar). */
+  quit?: boolean;
 }
 
 interface Spectator {
@@ -670,6 +678,8 @@ export class RoomManager {
       if (room.game && room.status === 'playing') room.clock = restoredClock(room, stored, now);
       room.next = stored.next ?? null;
       this.rooms.set(room.code, room);
+      // Afgelopen vóór er een ranglijst was (of het schrijven mislukte): alsnog bewaren (dubbel wordt genegeerd).
+      if (room.status === 'finished') this.recordResult(room);
     }
     for (const room of this.rooms.values()) {
       const next = room.next ? this.rooms.get(room.next) : undefined;
@@ -989,6 +999,7 @@ export class RoomManager {
     member.conn = null;
     member.call = null;
     member.bot = true;
+    member.quit = true;
     member.away = false;
     member.selfBot = false;
     member.tradeBot = false;
@@ -1181,6 +1192,7 @@ export class RoomManager {
     if (room.game.phase === 'gameOver') {
       room.status = 'finished';
       room.clock = null;
+      this.recordResult(room);
       this.broadcastRoom(room);
       this.opts.log(`kamer ${room.code}: spel afgelopen`);
     }
@@ -2052,6 +2064,54 @@ export class RoomManager {
    * De spellen die nu bezig zijn, voor het startscherm (iedereen mag meekijken), de laatst actieve eerst.
    * Alleen wat elke toeschouwer ook ziet: namen, zichtbare punten, wie er aan zet is.
    */
+  /**
+   * Uitslag voor de ranglijst bewaren. Niet bij een trainingspotje (daar helpt de ultra-bot mee). Wie
+   * uitstapte, telt als zichzelf (laatste), niet als de bot die verder speelde.
+   */
+  private recordResult(room: Room) {
+    const game = room.game;
+    if (!game || game.phase !== 'gameOver' || room.settings.training) return;
+    const result: GameResult = {
+      code: room.code,
+      at: room.lastActivity,
+      players: [...room.members]
+        .sort((a, b) => a.id - b.id)
+        .map((m) => ({
+          name: m.name,
+          ...(m.bot && !m.quit ? { bot: room.settings.botLevel } : {}),
+          points: totalPoints(game, m.id),
+          won: game.winner === m.id,
+          ...(m.quit ? { quit: true } : {}),
+        })),
+    };
+    this.opts.store.saveResult(result);
+    this.rankingCache = null;
+  }
+
+  private rankingCache: { at: number; value: Promise<RankingResult> } | null = null;
+
+  /**
+   * De ranglijst uit alle bewaarde uitslagen. Een minuut lang dezelfde (het startscherm vraagt hem vaak op);
+   * een nieuwe uitslag maakt hem meteen ongeldig.
+   */
+  ranking(): Promise<RankingResult> {
+    const now = this.opts.now();
+    if (!this.rankingCache || now - this.rankingCache.at > RANKING_CACHE_MS) {
+      const store = this.opts.store;
+      const value = store
+        .flush()
+        .then(() => store.results())
+        .then(buildRanking);
+      const entry = { at: now, value };
+      this.rankingCache = entry;
+      // Mislukt (database even weg): de volgende vraag probeert het opnieuw.
+      value.catch(() => {
+        if (this.rankingCache === entry) this.rankingCache = null;
+      });
+    }
+    return this.rankingCache.value;
+  }
+
   liveGames(): LiveGame[] {
     const games: LiveGame[] = [];
     for (const room of this.rooms.values()) {
@@ -2189,7 +2249,7 @@ export class RoomManager {
       status: room.status,
       hostToken: room.hostToken,
       settings: room.settings,
-      members: room.members.map(({ token, name, id, bot, away, selfBot, tradeBot, push, notified, replied, sms, smsSent, pin, pinFails, pinLastFail, next }) => ({
+      members: room.members.map(({ token, name, id, bot, away, selfBot, tradeBot, push, notified, replied, sms, smsSent, pin, pinFails, pinLastFail, next, quit }) => ({
         token,
         name,
         id,
@@ -2205,6 +2265,7 @@ export class RoomManager {
         ...(pin ? { pin } : {}),
         ...(pinFails ? { pinFails, ...(pinLastFail ? { pinLastFail } : {}) } : {}),
         ...(next ? { next } : {}),
+        ...(quit ? { quit } : {}),
       })),
       chat: room.chat,
       ...(room.next ? { next: room.next } : {}),

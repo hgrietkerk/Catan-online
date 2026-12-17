@@ -2,6 +2,7 @@ import type { Action, GameEvent, GameState, PlayerId } from '@catan-online/engin
 import type { Banner, ChatMessage, PushSubscriptionData, RoomSettings, RoomStatus } from '@catan-online/protocol';
 import pg from 'pg';
 import type { TurnClock } from './clock.js';
+import type { GameResult } from './ranking.js';
 
 /** Alles wat nodig is om een kamer na een herstart te herstellen. */
 export interface StoredRoom {
@@ -33,6 +34,8 @@ export interface StoredRoom {
     pinLastFail?: number;
     /** Na afloop: je plek (token) in de wachtkamer van het volgende potje. */
     next?: string;
+    /** Tussentijds uitgestapt (een bot speelde verder): telt op de ranglijst als laatste. */
+    quit?: boolean;
   }[];
   chat: ChatMessage[];
   /** Na afloop: de kamer van het volgende potje ("nog een potje"). */
@@ -95,6 +98,13 @@ export interface RoomStore {
   /** Kleine serverinstellingen die een herstart moeten overleven (zoals de sleutels voor pushmeldingen). */
   getConfig(key: string): Promise<unknown>;
   setConfig(key: string, value: unknown): Promise<void>;
+  /**
+   * Uitslag van een afgelopen potje voor de ranglijst. Blijft bewaard als de kamer zelf opgeruimd wordt; een
+   * tweede uitslag met dezelfde kamercode wordt genegeerd.
+   */
+  saveResult(result: GameResult): void;
+  /** Alle bewaarde uitslagen, oudste eerst. */
+  results(): Promise<GameResult[]>;
 }
 
 /** In het geheugen: standaard zonder database, en handig in tests (overleeft een nieuwe RoomManager). */
@@ -139,6 +149,14 @@ export class MemoryStore implements RoomStore {
   async setConfig(key: string, value: unknown) {
     this.config.set(key, structuredClone(value));
   }
+
+  private readonly finished = new Map<string, GameResult>();
+  saveResult(result: GameResult): void {
+    if (!this.finished.has(result.code)) this.finished.set(result.code, structuredClone(result));
+  }
+  async results(): Promise<GameResult[]> {
+    return structuredClone([...this.finished.values()].sort((a, b) => a.at - b.at));
+  }
 }
 
 const SCHEMA = `
@@ -169,6 +187,11 @@ CREATE INDEX IF NOT EXISTS rooms_updated_at ON rooms (updated_at);
 CREATE TABLE IF NOT EXISTS app_config (
   key   text PRIMARY KEY,
   value jsonb NOT NULL
+);
+CREATE TABLE IF NOT EXISTS game_results (
+  code        text PRIMARY KEY,
+  finished_at timestamptz NOT NULL,
+  data        jsonb NOT NULL
 );
 `;
 
@@ -294,6 +317,23 @@ export class PostgresStore implements RoomStore {
       'INSERT INTO app_config (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value',
       [key, JSON.stringify(value)],
     );
+  }
+
+  saveResult(result: GameResult): void {
+    const snapshot = structuredClone(result);
+    this.enqueue((client) =>
+      client
+        .query(
+          'INSERT INTO game_results (code, finished_at, data) VALUES ($1, to_timestamp($2 / 1000.0), $3) ON CONFLICT (code) DO NOTHING',
+          [snapshot.code, snapshot.at, JSON.stringify(snapshot)],
+        )
+        .then(() => undefined),
+    );
+  }
+
+  async results(): Promise<GameResult[]> {
+    const { rows } = await this.pool.query('SELECT data FROM game_results ORDER BY finished_at, code');
+    return rows.map((r) => r.data as GameResult);
   }
 
   /** Schrijfacties op volgorde, elk in een eigen transactie; fouten worden gelogd, niet doorgegooid. */

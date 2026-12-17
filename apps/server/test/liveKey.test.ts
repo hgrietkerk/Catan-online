@@ -3,7 +3,7 @@ import { request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { LIVE_GAMES_PATH, type ServerMessage } from '@catan-online/protocol';
+import { LIVE_GAMES_PATH, RANKING_PATH, type ServerMessage } from '@catan-online/protocol';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
 import { createApp } from '../src/app.js';
@@ -30,10 +30,10 @@ describe('nu bezig afgeschermd met een wachtwoord', () => {
     for (const app of Object.values(apps)) await app.close();
   });
 
-  const get = (which: keyof typeof apps, authorization?: string) =>
+  const get = (which: keyof typeof apps, authorization?: string, path = LIVE_GAMES_PATH) =>
     new Promise<{ status: number; body: Record<string, unknown> }>((resolve, reject) => {
       const headers: Record<string, string> = authorization ? { authorization } : {};
-      const req = request({ host: '127.0.0.1', port: ports[which], path: LIVE_GAMES_PATH, headers }, (res) => {
+      const req = request({ host: '127.0.0.1', port: ports[which], path, headers }, (res) => {
         let text = '';
         res.on('data', (c) => (text += c));
         res.on('end', () => resolve({ status: res.statusCode!, body: JSON.parse(text) }));
@@ -74,6 +74,14 @@ describe('nu bezig afgeschermd met een wachtwoord', () => {
     expect(ok.status).toBe(200);
     expect(ok.body.games).toEqual([expect.objectContaining({ host: 'HG' })]);
     ws.close();
+  });
+
+  it('de ranglijst: zonder wachtwoord op de server open, anders achter hetzelfde wachtwoord als Nu bezig', async () => {
+    expect(await get('open', undefined, RANKING_PATH)).toEqual({ status: 200, body: { players: [], games: 0 } });
+    expect((await get('dicht', undefined, RANKING_PATH)).body.reason).toBe('needed');
+    expect((await get('dicht', 'Bearer fout-fout', RANKING_PATH)).body.reason).toBe('wrong');
+    expect(await get('dicht', `Bearer ${KEY}`, RANKING_PATH)).toEqual({ status: 200, body: { players: [], games: 0 } });
+    expect((await get('kort', undefined, RANKING_PATH)).status).toBe(404);
   });
 
   it('zonder wachtwoord vragen telt niet als foute poging (het startscherm vraagt het steeds op)', async () => {
