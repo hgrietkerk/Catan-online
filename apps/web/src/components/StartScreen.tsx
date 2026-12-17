@@ -6,11 +6,13 @@ import type { HotseatGame, HouseRules as HouseRulesOptions } from '../game/useHo
 import type { Intent } from '../online/client';
 import { activityTime, activityTitle, LIVE_PROBLEMS, liveSummary, useLiveGames, type LiveAccess, type LiveProblem } from '../online/liveGames';
 import { gameSummary, refreshSeats } from '../online/myRooms';
+import { useRanking } from '../online/ranking';
 import { loadName, loadPin, loadSessions, rememberSessions, saveName, savePin, type StoredSession } from '../online/session';
 import { AdminPanel } from './AdminPanel';
 import { GuideButton } from './Guide';
 import { DEFAULT_RULES, HouseRules, type HouseRulesValue } from './HouseRules';
 import { findMyGames, myGamesMessage, PinInput } from './Pin';
+import { Ranking } from './Ranking';
 import { GameLabel, sameNames } from './RoomName';
 import { StartBackdrop } from './StartBackdrop';
 
@@ -57,6 +59,7 @@ export function StartScreen(props: Props) {
   const [known, setKnown] = useState<MyGame[]>([]);
   const resumeRef = useRef<HTMLElement>(null);
   const live = useLiveGames();
+  const ranking = useRanking(live.access === 'open', live.unlocked);
   /** Net door de beheerder gestopt: meteen uit Nu bezig (de lijst ververst pas elke 30 seconden). */
   const [stopped, setStopped] = useState<string[]>([]);
 
@@ -113,6 +116,15 @@ export function StartScreen(props: Props) {
         sessions={sessions}
         onOnline={props.onOnline}
       />
+      {live.access === 'open' && <Ranking ranking={ranking} me={loadName()} />}
+      {live.access === 'locked' && (
+        <LiveLocked
+          title="Ranglijst"
+          id="ranking"
+          onUnlock={live.unlock}
+          text="De ranglijst zit achter hetzelfde wachtwoord als Nu bezig. Vul het wachtwoord in dat je van de beheerder kreeg; dan zie je allebei."
+        />
+      )}
       <AdminPanel
         onStopped={(code) => {
           setStopped((list) => [...list, code]);
@@ -312,10 +324,23 @@ const LockIcon = () => (
 );
 
 /**
- * Nu bezig met een wachtwoord op de server: ingeklapt, alleen de kop. Uitklappen geeft het wachtwoordveld;
- * het wachtwoord blijft daarna op dit apparaat bewaard.
+ * Nu bezig (of de ranglijst) met een wachtwoord op de server: ingeklapt, alleen de kop. Uitklappen geeft het
+ * wachtwoordveld; het wachtwoord blijft daarna op dit apparaat bewaard en opent allebei.
  */
-export function LiveLocked({ onUnlock, initialOpen = false }: { onUnlock?: (key: string) => Promise<LiveProblem | null>; initialOpen?: boolean }) {
+export function LiveLocked({
+  onUnlock,
+  initialOpen = false,
+  title = 'Nu bezig',
+  id = 'live',
+  text = 'De spellen die lopen zijn afgeschermd. Vul het wachtwoord in dat je van de beheerder kreeg; het blijft op dit apparaat bewaard. Meekijken met de link van een speler kan altijd.',
+}: {
+  onUnlock?: (key: string) => Promise<LiveProblem | null>;
+  initialOpen?: boolean;
+  title?: string;
+  /** Voorvoegsel voor de ids (er kunnen twee van deze blokken op het startscherm staan). */
+  id?: string;
+  text?: string;
+}) {
   const [open, setOpen] = useState(initialOpen);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -332,11 +357,18 @@ export function LiveLocked({ onUnlock, initialOpen = false }: { onUnlock?: (key:
     setProblem(result ? LIVE_PROBLEMS[result] : null);
   };
   return (
-    <section className="panel live-games live-locked" aria-labelledby="live-title">
+    <section className="panel live-games live-locked" aria-labelledby={`${id}-title`}>
       <h2 className="live-toggle-h">
-        <button type="button" className="live-toggle" id="live-title" aria-expanded={open} aria-controls="live-unlock" onClick={() => setOpen(!open)}>
+        <button
+          type="button"
+          className="live-toggle"
+          id={`${id}-title`}
+          aria-expanded={open}
+          aria-controls={`${id}-unlock`}
+          onClick={() => setOpen(!open)}
+        >
           <LockIcon />
-          <span className="live-toggle-title">Nu bezig</span>
+          <span className="live-toggle-title">{title}</span>
           <span className="live-toggle-hint">{open ? 'Inklappen' : 'Met wachtwoord'}</span>
           <svg className="menu-chevron" viewBox="0 0 12 8" width="12" height="8" aria-hidden>
             <path d="M1.5 1.5 6 6l4.5-4.5" />
@@ -344,11 +376,8 @@ export function LiveLocked({ onUnlock, initialOpen = false }: { onUnlock?: (key:
         </button>
       </h2>
       {open && (
-        <div id="live-unlock" className="live-unlock">
-          <p className="muted small">
-            De spellen die lopen zijn afgeschermd. Vul het wachtwoord in dat je van de beheerder kreeg; het blijft op dit apparaat
-            bewaard. Meekijken met de link van een speler kan altijd.
-          </p>
+        <div id={`${id}-unlock`} className="live-unlock">
+          <p className="muted small">{text}</p>
           <form className="admin-login" onSubmit={(e) => void submit(e)}>
             <label className="field">
               Wachtwoord

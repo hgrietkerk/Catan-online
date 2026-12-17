@@ -3,6 +3,15 @@
  * (wat een pratende bot over het spel weet).
  */
 import { RESOURCES, type DevCardType, type GameEvent, type Resource, type ResourceCount } from '@catan-online/engine';
+import type { BotLevelSetting } from './index.js';
+
+/** Niveau van de bots, zoals in de wachtkamer en op de ranglijst. */
+export const BOT_LEVEL_LABEL: Record<BotLevelSetting, string> = {
+  easy: 'Makkelijk',
+  normal: 'Normaal',
+  hard: 'Moeilijk',
+  ultra: 'Ultra',
+};
 
 export const RESOURCE_LABEL: Record<Resource, string> = {
   wood: 'hout',

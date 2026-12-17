@@ -190,6 +190,44 @@ export interface LiveGame {
 }
 
 // ---------------------------------------------------------------------------
+// Ranglijst
+// ---------------------------------------------------------------------------
+
+/**
+ * De ranglijst voor het startscherm (`GET`, antwoord `RankingResult`). Hetzelfde wachtwoord als *Nu bezig*
+ * (`LIVE_GAMES_KEY`), met dezelfde antwoorden als het ontbreekt of niet klopt (`LiveGamesProblem`).
+ */
+export const RANKING_PATH = '/api/ranglijst';
+
+/** Iedereen begint met deze score; wie gemiddeld speelt, blijft er ongeveer op. */
+export const RANKING_START = 1000;
+
+/** Onder dit aantal potjes is een score nog voorlopig (hij kan dan nog flink bewegen). */
+export const RANKING_PROVISIONAL_GAMES = 3;
+
+/** Eén regel van de ranglijst: een speler (op naam) of een bot van een bepaald niveau. */
+export interface RankingEntry {
+  /** De naam zoals de speler hem het laatst schreef; bij een bot het niveau ("Ultra"). */
+  name: string;
+  /** Alleen bij een bot: het niveau. */
+  bot?: BotLevelSetting;
+  /** Score (Elo): hoger is beter, `RANKING_START` is gemiddeld. Hangt niet af van hoeveel je speelt. */
+  rating: number;
+  /** Meegetelde potjes en hoeveel daarvan gewonnen. */
+  games: number;
+  wins: number;
+  /** Laatst gespeeld (ms sinds 1970). */
+  at: number;
+}
+
+export interface RankingResult {
+  /** Hoogste score eerst. */
+  players: RankingEntry[];
+  /** Aantal meegetelde potjes. */
+  games: number;
+}
+
+// ---------------------------------------------------------------------------
 // Beheer (alleen met de beheersleutel uit `ADMIN_KEY` op de server)
 // ---------------------------------------------------------------------------
 
