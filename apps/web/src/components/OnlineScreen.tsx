@@ -34,7 +34,7 @@ import { OtherDeviceDialog } from './OtherDevice';
 import { BannerDialog } from './BannerDialog';
 import { skyMessages } from '../game/banners';
 import { CallPanel } from './CallPanel';
-import type { Responder } from './ActionPanel';
+import { missingCards, type Responder } from './ActionPanel';
 import { Chat } from './Chat';
 import { StartBackdrop } from './StartBackdrop';
 import { Pregame } from './StartScreen';
@@ -653,8 +653,9 @@ function OnlineGame({ snapshot, room, client, call, push, sms, onLeave, onPause,
   const responders = useMemo<Responder[]>(() => {
     const offer = view.tradeOffer;
     if (me === null || !offer || offer.responses[me] !== 'pending') return [];
-    return [{ player: me, canAccept: snapshot.legal.some((a) => a.type === 'respondTrade' && a.accept) }];
-  }, [view.tradeOffer, me, snapshot.legal]);
+    const canAccept = snapshot.legal.some((a) => a.type === 'respondTrade' && a.accept);
+    return [{ player: me, canAccept, ...(view.me ? { missing: missingCards(view.me.hand, offer.receive) } : {}) }];
+  }, [view.tradeOffer, view.me, me, snapshot.legal]);
 
   const dispatch = (_player: PlayerId, action: Action) => {
     client.sendAction(action);

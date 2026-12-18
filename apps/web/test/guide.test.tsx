@@ -144,6 +144,7 @@ describe('uitleg', () => {
     expect(online).toContain('tot je op Op slot tikt');
     expect(online).toContain('Op het startscherm staat ook de Ranglijst: wie het best speelt, los van hoe vaak.');
     expect(online).toContain('Vaak spelen levert dus niets extra op.');
+    expect(online).toContain('Alleen spelers tegen spelers tellen: bots staan er niet op, en een potje tegen alleen bots telt niet mee.');
   });
 
   it('zegt alleen iets over "dit spel" als er een online spel is', () => {

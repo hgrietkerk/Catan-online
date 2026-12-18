@@ -353,9 +353,9 @@ function Online({ context }: { context: GuideContext }) {
           Op het startscherm staat ook de <strong>Ranglijst</strong>: wie het best speelt, los van hoe vaak. Iedereen begint op
           1000. Na elk potje word je vergeleken met elke tegenstander aan tafel: eindig je hoger, dan krijg je punten van die
           speler, eindig je lager, dan lever je er in, en van een sterke tegenstander winnen levert meer op dan van een zwakke.
-          Vaak spelen levert dus niets extra op. Bots staan er per niveau tussen, zonder plek. Spelers herken je aan hun naam;
-          trainingspotjes tellen niet mee en wie uit een spel stapt, eindigt als laatste. De ranglijst zit achter hetzelfde
-          slotje als Nu bezig.
+          Vaak spelen levert dus niets extra op. Alleen spelers tegen spelers tellen: bots staan er niet op, en een potje tegen
+          alleen bots telt niet mee. Spelers herken je aan hun naam; trainingspotjes tellen niet mee en wie uit een spel stapt,
+          eindigt als laatste. De ranglijst zit achter hetzelfde slotje als Nu bezig.
         </li>
       </ul>
 

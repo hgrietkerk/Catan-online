@@ -69,23 +69,28 @@ describe('ranglijst: berekening', () => {
 
   it('een sterke tegenstander verslaan levert meer op dan een zwakke', () => {
     const history: GameResult[] = [];
-    // Eva wint steeds van de makkelijke bots, die zakken; Fenna verliest steeds van de ultra-bots, die stijgen.
-    for (let i = 0; i < 10; i++) history.push(game('Eva', { bot: 'easy' }), game({ bot: 'ultra' }, 'Fenna'));
+    // Eva wint steeds van Fenna: Eva staat hoog, Fenna laag.
+    for (let i = 0; i < 10; i++) history.push(game('Eva', 'Fenna'));
     const before = buildRanking(history);
-    const vsEasy = buildRanking([...history, game('Gijs', { bot: 'easy' })]);
-    const vsUltra = buildRanking([...history, game('Hans', { bot: 'ultra' })]);
-    expect(row(vsUltra, 'Hans').rating - RANKING_START).toBeGreaterThan(row(vsEasy, 'Gijs').rating - RANKING_START);
-    expect(row(before, 'Makkelijk').rating).toBeLessThan(RANKING_START);
-    expect(row(before, 'Ultra').rating).toBeGreaterThan(RANKING_START);
+    expect(row(before, 'Eva').rating).toBeGreaterThan(RANKING_START);
+    expect(row(before, 'Fenna').rating).toBeLessThan(RANKING_START);
+    const vsWeak = buildRanking([...history, game('Gijs', 'Fenna')]);
+    const vsStrong = buildRanking([...history, game('Hans', 'Eva')]);
+    expect(row(vsStrong, 'Hans').rating - RANKING_START).toBeGreaterThan(row(vsWeak, 'Gijs').rating - RANKING_START);
   });
 
-  it('bots per niveau: één regel, niet tegen elkaar vergeleken, één potje per spel', () => {
-    const r = buildRanking([game({ name: 'Bot Anna', bot: 'normal' }, 'Ivo', { name: 'Bot Bram', bot: 'normal' })]);
-    expect(r.players.map((p) => p.name).sort()).toEqual(['Ivo', 'Normaal']);
-    expect(row(r, 'Normaal')).toMatchObject({ bot: 'normal', games: 1, wins: 1 });
-    // Twee keer verwacht 0,5, één keer gewonnen en één keer verloren: per plek gemiddeld, dus Ivo staat gelijk.
-    expect(row(r, 'Ivo').rating).toBe(RANKING_START);
-    expect(row(r, 'Normaal').rating).toBe(RANKING_START);
+  it('bots tellen niet mee: winnen van bots levert niets op en bots staan er niet op', () => {
+    const farm: GameResult[] = [];
+    for (let i = 0; i < 30; i++) farm.push(game('Anna', { bot: 'easy' }), game('Anna', { bot: 'easy' }, { bot: 'easy' }));
+    expect(buildRanking(farm)).toEqual({ players: [], games: 0 });
+    // Een bot wint, Ivo wordt tweede, Jet derde: alleen Ivo boven Jet telt; niemand heeft gewonnen.
+    const r = buildRanking([...farm, game({ name: 'Bot Anna', bot: 'ultra' }, 'Ivo', { bot: 'normal' }, 'Jet')]);
+    expect(r.games).toBe(1);
+    expect(r.players).toEqual([
+      expect.objectContaining({ name: 'Ivo', rating: RANKING_START + RANKING_K / 2, games: 1, wins: 0 }),
+      expect.objectContaining({ name: 'Jet', rating: RANKING_START - RANKING_K / 2, games: 1, wins: 0 }),
+    ]);
+    expect(r.players.some((p) => 'bot' in p)).toBe(false);
   });
 
   it('wie uitstapt, eindigt onderaan en wint niet, ook als de bot op zijn plek won', () => {
@@ -100,8 +105,8 @@ describe('ranglijst: berekening', () => {
     expect(row(r, 'Lisa').games).toBe(2);
   });
 
-  it('een potje met alleen één speler (of alleen bots van één niveau) telt niet', () => {
-    expect(buildRanking([game({ bot: 'hard' }, { bot: 'hard' })])).toEqual({ players: [], games: 0 });
+  it('een potje met maar één speler (de rest bots) of alleen bots telt niet', () => {
+    expect(buildRanking([game('Kees', { bot: 'hard' }), game({ bot: 'hard' }, { bot: 'ultra' })])).toEqual({ players: [], games: 0 });
   });
 });
 
@@ -131,7 +136,7 @@ function quickGame(settings: Partial<{ training: boolean; botLevel: 'easy' | 'ul
 }
 
 describe('ranglijst: uitslagen bewaren', () => {
-  it('een afgelopen potje komt op de ranglijst, met de bot op zijn niveau', async () => {
+  it('een afgelopen potje komt op de ranglijst; de bot wordt bewaard (met zijn niveau) maar staat er niet op', async () => {
     const { manager, store, room, code } = quickGame({ botLevel: 'ultra' });
     expect(room.status).toBe('finished');
     const [result] = await store.results();
@@ -140,7 +145,7 @@ describe('ranglijst: uitslagen bewaren', () => {
     expect(result!.players.filter((p) => p.won)).toHaveLength(1);
     const ranking = await manager.ranking();
     expect(ranking.games).toBe(1);
-    expect(ranking.players.map((p) => p.name).sort()).toEqual(['Anna', 'Bram', 'Ultra']);
+    expect(ranking.players.map((p) => p.name).sort()).toEqual(['Anna', 'Bram']);
   });
 
   it('een trainingspotje telt niet mee', async () => {
