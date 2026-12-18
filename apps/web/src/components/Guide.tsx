@@ -355,7 +355,9 @@ function Online({ context }: { context: GuideContext }) {
           speler, eindig je lager, dan lever je er in, en van een sterke tegenstander winnen levert meer op dan van een zwakke.
           Vaak spelen levert dus niets extra op. Alleen spelers tegen spelers tellen: bots staan er niet op, en een potje tegen
           alleen bots telt niet mee. Spelers herken je aan hun naam; trainingspotjes tellen niet mee en wie uit een spel stapt,
-          eindigt als laatste. De ranglijst zit achter hetzelfde slotje als Nu bezig.
+          eindigt als laatste. Ben je even druk, dan mag de bot hooguit 2 van je beurten spelen; speelt hij er meer (ook als
+          je tijd verliep of je verbinding wegviel), dan eindig je in dat potje ook als laatste. De ruilbot mag altijd. De
+          ranglijst zit achter hetzelfde slotje als Nu bezig.
         </li>
       </ul>
 
@@ -593,11 +595,17 @@ function Leave() {
         </li>
         <li>De anderen zien bij jouw naam <strong>bot speelt</strong>. Seintjes krijg je zolang niet.</li>
         <li>
+          Voor de <strong>ranglijst</strong> mag de bot hooguit 2 van je beurten spelen. Speelt hij er meer, ook omdat je tijd
+          verliep of je verbinding wegviel, dan eindig je in dat potje als laatste. In het menu en boven het bord zie je hoeveel
+          beurten de bot al voor je speelde.
+        </li>
+        <li>
           Wil je alleen geen ruilvoorstellen missen? Kies <strong>Ruilen</strong>: je speelt zelf, en de bot beantwoordt de
           ruilvoorstellen van de anderen. Kun je met de ruil een <strong>dorp of stad</strong> bouwen, dan zegt hij na een paar
           tellen ja (wie het voorstel deed, kiest daarna nog of de ruil doorgaat). Anders zegt hij na een minuut nee, zodat
           niet meteen opvalt dat er een bot antwoordt. Antwoord je zelf eerder, dan telt jouw antwoord. De anderen zien niet
-          dat je dit aan hebt, en een seintje over een ruilvoorstel krijg je dan niet.
+          dat je dit aan hebt, en een seintje over een ruilvoorstel krijg je dan niet. De ruilbot telt niet mee voor de
+          ranglijst.
         </li>
       </ul>
 

@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { EndGameDialog, homeMessage, LobbyCancelDialog, lobbyHomeMessage, QuitGameDialog, quitMessage } from '../src/components/EndGameDialog';
-import { BotModePicker, botModeOf, selfBotMessage } from '../src/components/SelfBot';
+import { BotModePicker, botModeOf, botTurnsNote, selfBotMessage } from '../src/components/SelfBot';
 
 const noop = () => {};
 /** Zichtbare tekst, zonder tags en met gewone spaties. */
@@ -95,5 +95,21 @@ describe('bot voor mij', () => {
   it('de melding boven het bord zegt waarom de bot speelt', () => {
     expect(selfBotMessage(true)).toContain('De bot speelt nu voor jou');
     expect(selfBotMessage(false)).toContain('de tijd een paar keer verliep');
+  });
+});
+
+describe('bot voor mij en de ranglijst', () => {
+  it('zegt hoeveel beurten de bot mag spelen, en hoeveel hij er al speelde', () => {
+    expect(botTurnsNote(0)).toBe('Speelt de bot meer dan 2 van je beurten, dan eindig je op de ranglijst als laatste. De ruilbot mag altijd.');
+    expect(botTurnsNote(2)).toBe(
+      'De bot speelde al 2 van je beurten. Speelt de bot meer dan 2 van je beurten, dan eindig je op de ranglijst als laatste. De ruilbot mag altijd.',
+    );
+    expect(botTurnsNote(3)).toBe('De bot speelde 3 van je beurten: op de ranglijst eindig je in dit potje als laatste.');
+  });
+
+  it('in het menu alleen als het potje voor de ranglijst telt', () => {
+    const noop = () => {};
+    expect(renderToStaticMarkup(<BotModePicker mode="off" onChange={noop} ranked botTurns={1} />)).toContain('De bot speelde al 1 van je beurten.');
+    expect(renderToStaticMarkup(<BotModePicker mode="off" onChange={noop} />)).not.toContain('ranglijst');
   });
 });

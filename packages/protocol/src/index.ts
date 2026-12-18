@@ -202,6 +202,12 @@ export const RANKING_PATH = '/api/ranglijst';
 /** Iedereen begint met deze score; wie gemiddeld speelt, blijft er ongeveer op. */
 export const RANKING_START = 1000;
 
+/**
+ * Zoveel van je eigen beurten mag de bot voor je spelen (je bent even druk; zo loopt het spel door). Speelt hij er
+ * meer, dan eindig je in dat potje op de ranglijst als laatste. De ruilbot (alleen ruilvoorstellen) telt niet mee.
+ */
+export const RANKING_MAX_BOT_TURNS = 2;
+
 /** Onder dit aantal potjes is een score nog voorlopig (hij kan dan nog flink bewegen). */
 export const RANKING_PROVISIONAL_GAMES = 3;
 
@@ -589,6 +595,8 @@ export interface RoomPlayer {
   autopilot: boolean;
   /** De bot speelt omdat deze speler daar zelf voor koos (zie `away`). */
   selfBot?: boolean;
+  /** Zoveel eigen beurten speelde de bot al voor deze speler (zie `RANKING_MAX_BOT_TURNS`); ontbreekt bij 0. */
+  botTurns?: number;
   /** Na afloop: zit al in de wachtkamer van het volgende potje (zie `RoomInfo.next`). */
   rematch: boolean;
   /** Vaste sleutel voor spraak/video (verandert niet als de beurtvolgorde wordt geloot). */

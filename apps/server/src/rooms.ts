@@ -75,6 +75,9 @@ import { buildRanking, type GameResult } from './ranking.js';
 import { checkSmsProof, quietUntil, smsProof, smsText, type QuietHours, type SmsSender } from './sms.js';
 import { MemoryStore, type Appended, type LoadedRoom, type RoomStore, type StoredRoom } from './store.js';
 
+/** Welke beurt het is, om botbeurten één keer per beurt te tellen (de opbouwronde heeft een beurt per plaatsing). */
+const turnKey = (game: GameState) => (game.turn > 0 ? `b${game.turn}` : `o${game.setupIndex}`);
+
 /** Zo lang blijft een berekende ranglijst geldig als er geen nieuwe uitslag bij komt (ms). */
 const RANKING_CACHE_MS = 60_000;
 
@@ -129,6 +132,13 @@ interface Member {
   pinLastFail?: number;
   /** Tussentijds uitgestapt; sindsdien speelt een bot op deze plek (`bot` is dan ook waar). */
   quit?: boolean;
+  /**
+   * Zoveel eigen beurten speelde de bot voor deze mens (Bot voor mij, of omdat de tijd verliep of de verbinding
+   * wegviel; de ruilbot telt niet), en welke beurt het laatst geteld is. Meer dan `RANKING_MAX_BOT_TURNS`: laatste
+   * op de ranglijst.
+   */
+  botTurns?: number;
+  botTurn?: string;
 }
 
 interface Spectator {
@@ -1244,7 +1254,21 @@ export class RoomManager {
       // Bots spelen op het niveau van de kamer; de invaller voor een mens speelt "normaal".
       const level = member.bot ? room.settings.botLevel : 'normal';
       const action = chooseBotAction(game, p, this.random, level);
-      if (action && this.apply(room, member, action, 'bot')) return true;
+      if (action) {
+        // Een eigen beurt van een mens die de bot speelt, telt voor de ranglijst (één keer per beurt).
+        const before = { botTurns: member.botTurns, botTurn: member.botTurn };
+        const key = turnKey(game);
+        const counted = !member.bot && game.currentPlayer === p && member.botTurn !== key;
+        if (counted) {
+          member.botTurns = (member.botTurns ?? 0) + 1;
+          member.botTurn = key;
+        }
+        if (this.apply(room, member, action, 'bot')) {
+          if (counted) this.broadcastRoom(room);
+          return true;
+        }
+        Object.assign(member, before);
+      }
       // Een bot die op reacties op zijn ruilvoorstel wacht, wacht niet eeuwig op mensen.
       if (!action && game.tradeOffer?.from === p && now - room.lastChange > this.opts.offerPatienceMs) {
         if (this.apply(room, member, { type: 'cancelTrade' }, 'bot')) return true;
@@ -2082,6 +2106,7 @@ export class RoomManager {
           points: totalPoints(game, m.id),
           won: game.winner === m.id,
           ...(m.quit ? { quit: true } : {}),
+          ...(!m.bot && m.botTurns ? { botTurns: m.botTurns } : {}),
         })),
     };
     this.opts.store.saveResult(result);
@@ -2172,6 +2197,7 @@ export class RoomManager {
         bot: m.bot,
         autopilot: !m.bot && this.isAutopilot(room, m, now),
         ...(!m.bot && m.away && m.selfBot ? { selfBot: true } : {}),
+        ...(!m.bot && m.botTurns ? { botTurns: m.botTurns } : {}),
         rematch: Boolean(m.next && nextRoom?.members.some((x) => x.token === m.next)),
         key: m.key,
         call: m.call && m.conn ? { ...m.call } : null,
@@ -2249,7 +2275,7 @@ export class RoomManager {
       status: room.status,
       hostToken: room.hostToken,
       settings: room.settings,
-      members: room.members.map(({ token, name, id, bot, away, selfBot, tradeBot, push, notified, replied, sms, smsSent, pin, pinFails, pinLastFail, next, quit }) => ({
+      members: room.members.map(({ token, name, id, bot, away, selfBot, tradeBot, push, notified, replied, sms, smsSent, pin, pinFails, pinLastFail, next, quit, botTurns, botTurn }) => ({
         token,
         name,
         id,
@@ -2266,6 +2292,7 @@ export class RoomManager {
         ...(pinFails ? { pinFails, ...(pinLastFail ? { pinLastFail } : {}) } : {}),
         ...(next ? { next } : {}),
         ...(quit ? { quit } : {}),
+        ...(botTurns ? { botTurns, ...(botTurn ? { botTurn } : {}) } : {}),
       })),
       chat: room.chat,
       ...(room.next ? { next: room.next } : {}),
