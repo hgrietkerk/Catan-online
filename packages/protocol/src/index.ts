@@ -205,15 +205,13 @@ export const RANKING_START = 1000;
 /** Onder dit aantal potjes is een score nog voorlopig (hij kan dan nog flink bewegen). */
 export const RANKING_PROVISIONAL_GAMES = 3;
 
-/** Eén regel van de ranglijst: een speler (op naam) of een bot van een bepaald niveau. */
+/** Eén regel van de ranglijst: een speler, herkend aan zijn naam. Bots staan er niet op. */
 export interface RankingEntry {
-  /** De naam zoals de speler hem het laatst schreef; bij een bot het niveau ("Ultra"). */
+  /** De naam zoals de speler hem het laatst schreef. */
   name: string;
-  /** Alleen bij een bot: het niveau. */
-  bot?: BotLevelSetting;
   /** Score (Elo): hoger is beter, `RANKING_START` is gemiddeld. Hangt niet af van hoeveel je speelt. */
   rating: number;
-  /** Meegetelde potjes en hoeveel daarvan gewonnen. */
+  /** Meegetelde potjes (met minstens één andere speler) en hoeveel daarvan gewonnen. */
   games: number;
   wins: number;
   /** Laatst gespeeld (ms sinds 1970). */

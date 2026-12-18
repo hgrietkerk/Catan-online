@@ -15,26 +15,20 @@ const entry = (name: string, rating: number, extra: Partial<RankingEntry> = {}):
 
 const ranking: RankingResult = {
   games: 7,
-  players: [
-    entry('Anna', 1040, { games: 6, wins: 4 }),
-    entry('Ultra', 1030, { bot: 'ultra' }),
-    entry('Bram', 1010, { games: 1, wins: 1 }),
-    entry('Cem', 1010),
-    entry('Dewi', 960),
-  ],
+  players: [entry('Anna', 1040, { games: 6, wins: 4 }), entry('Bram', 1010, { games: 1, wins: 1 }), entry('Cem', 1010), entry('Dewi', 960)],
 };
 
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
 describe('ranglijst op het startscherm', () => {
-  it('plekken: alleen spelers krijgen een nummer, gelijke score is gelijke plek', () => {
-    expect(rankingPlaces(ranking.players)).toEqual([1, null, 2, 2, 4]);
+  it('plekken: gelijke score is gelijke plek', () => {
+    expect(rankingPlaces(ranking.players)).toEqual([1, 2, 2, 4]);
   });
 
   it('in de kop: je eigen plek, anders wie er bovenaan staat', () => {
     expect(rankingHint(ranking, 'cem')).toBe('Jij staat 2e');
     expect(rankingHint(ranking, 'Anna')).toBe('Jij staat bovenaan');
-    expect(rankingHint(ranking, 'Ultra')).toBe('Anna staat bovenaan');
+    expect(rankingHint(ranking, 'Zoë')).toBe('Anna staat bovenaan');
     expect(rankingHint(ranking)).toBe('Anna staat bovenaan');
     expect(rankingHint({ games: 0, players: [] })).toBe('Nog geen potjes');
     expect(rankingHint(null)).toBe('');
@@ -47,14 +41,13 @@ describe('ranglijst op het startscherm', () => {
     expect(html).not.toContain('ladder-list');
   });
 
-  it('open: score, potjes en gewonnen; jij, bots en voorlopige scores herkenbaar', () => {
+  it('open: score, potjes en gewonnen; jij en voorlopige scores herkenbaar; bots tellen niet mee', () => {
     const html = renderToStaticMarkup(<Ranking ranking={ranking} me="bram" initialOpen />);
     const t = text(html);
     expect(t).toContain('1 Anna 6 potjes · 4 gewonnen 1040');
-    expect(t).toContain('· Bot ultra 5 potjes · 2 gewonnen 1030');
     expect(t).toContain('2 Bram jij voorlopig 1 potje · 1 gewonnen 1010');
     expect(html.match(/ladder-row is-me/g)).toHaveLength(1);
-    expect(html.match(/ladder-row is-bot/g)).toHaveLength(1);
+    expect(t).toContain('bots staan niet op de lijst, en een potje tegen alleen bots telt niet mee');
     expect(html).toContain('medal-1');
     expect(t).toContain('Hoe werkt de score?');
     expect(t).toContain('niet hoe vaak');

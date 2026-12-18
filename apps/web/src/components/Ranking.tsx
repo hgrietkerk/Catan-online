@@ -5,13 +5,9 @@ import { loadRankingOpen, saveRankingOpen } from '../online/ranking';
 /** Zoveel regels staan er meteen; de rest na "Toon iedereen". */
 export const RANKING_SHOWN = 10;
 
-/**
- * Plek per regel: alleen spelers krijgen een nummer (gelijke score = gelijke plek); bots staan er ter vergelijking
- * tussen, zonder nummer.
- */
-export function rankingPlaces(players: readonly RankingEntry[]): (number | null)[] {
-  const humans = players.filter((p) => !p.bot);
-  return players.map((p) => (p.bot ? null : 1 + humans.filter((q) => q.rating > p.rating).length));
+/** Plek per regel: gelijke score is gelijke plek. */
+export function rankingPlaces(players: readonly RankingEntry[]): number[] {
+  return players.map((p) => 1 + players.filter((q) => q.rating > p.rating).length);
 }
 
 const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase('nl') === b.trim().toLocaleLowerCase('nl');
@@ -20,9 +16,9 @@ const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase('nl') === 
 export function rankingHint(ranking: RankingResult | null, me?: string): string {
   if (!ranking) return '';
   const places = rankingPlaces(ranking.players);
-  const mine = me ? ranking.players.findIndex((p) => !p.bot && sameName(p.name, me)) : -1;
+  const mine = me ? ranking.players.findIndex((p) => sameName(p.name, me)) : -1;
   if (mine >= 0) return places[mine] === 1 ? 'Jij staat bovenaan' : `Jij staat ${places[mine]}e`;
-  const leader = ranking.players.find((p) => !p.bot);
+  const leader = ranking.players[0];
   return leader ? `${leader.name} staat bovenaan` : 'Nog geen potjes';
 }
 
@@ -59,27 +55,24 @@ export function Ranking({ ranking, me, initialOpen }: { ranking: RankingResult |
           <p className="muted small">Wie speelt het best? De score zegt hoe goed je speelt, niet hoe vaak.</p>
           {players.length === 0 ? (
             <p className="muted small">
-              {ranking ? 'Nog geen afgelopen potjes. Na het eerste potje staat hier wie er bovenaan staat.' : 'De ranglijst wordt geladen…'}
+              {ranking
+                ? 'Nog geen afgelopen potjes tegen elkaar. Na het eerste potje met minstens twee spelers staat hier wie er bovenaan staat.'
+                : 'De ranglijst wordt geladen…'}
             </p>
           ) : (
             <ol className="ladder-list">
               {shown.map((p, i) => {
-                const place = places[i] ?? null;
-                const isMe = !p.bot && !!me && sameName(p.name, me);
+                const place = places[i]!;
+                const isMe = !!me && sameName(p.name, me);
                 const provisional = p.games < RANKING_PROVISIONAL_GAMES;
                 return (
-                  <li
-                    key={p.bot ? `bot:${p.bot}` : `naam:${p.name}`}
-                    className={`ladder-row${p.bot ? ' is-bot' : ''}${isMe ? ' is-me' : ''}`}
-                  >
-                    <span className={`ladder-place${place !== null && place <= 3 ? ` medal-${place}` : ''}`} aria-hidden={place === null}>
-                      {place ?? '·'}
-                    </span>
+                  <li key={p.name} className={`ladder-row${isMe ? ' is-me' : ''}`}>
+                    <span className={`ladder-place${place <= 3 ? ` medal-${place}` : ''}`}>{place}</span>
                     <span className="ladder-who">
                       <span className="ladder-name">
-                        {p.bot ? `Bot ${p.name.toLocaleLowerCase('nl')}` : p.name}
+                        {p.name}
                         {isMe && <span className="badge">jij</span>}
-                        {provisional && !p.bot && (
+                        {provisional && (
                           <span
                             className="badge muted-badge"
                             title={`Minder dan ${RANKING_PROVISIONAL_GAMES} potjes: de score kan nog flink bewegen.`}
@@ -120,8 +113,9 @@ export function Ranking({ ranking, me, initialOpen }: { ranking: RankingResult |
               je score redelijk vast; daarvoor staat er &quot;voorlopig&quot; bij.
             </p>
             <p>
-              Bots staan er per niveau tussen, zonder plek: zo zie je hoe je het tegen ze doet, en winnen van makkelijke bots levert weinig
-              op. Spelers herken je aan hun naam. Trainingspotjes tellen niet mee; wie uit een spel stapt, eindigt als laatste.
+              Alleen spelers tegen spelers: bots staan niet op de lijst, en een potje tegen alleen bots telt niet mee. Zitten er naast bots
+              minstens twee spelers aan tafel, dan telt alleen hoe jullie onderling eindigden. Spelers herken je aan hun naam.
+              Trainingspotjes tellen niet mee; wie uit een spel stapt, eindigt als laatste.
             </p>
           </details>
         </div>
