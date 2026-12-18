@@ -99,6 +99,15 @@ describe('ranglijst: berekening', () => {
     expect(row(r, 'Kim')).toMatchObject({ wins: 0, rating: RANKING_START + RANKING_K / 2 });
   });
 
+  it('de bot mag hooguit 2 van je beurten spelen; meer en je eindigt als laatste (en wint niet)', () => {
+    const ok = buildRanking([game({ name: 'Lot', botTurns: 2 }, 'Mia')]);
+    expect(row(ok, 'Lot')).toMatchObject({ wins: 1, rating: RANKING_START + RANKING_K / 2 });
+    const busy = buildRanking([game({ name: 'Lot', botTurns: 3 }, 'Mia', 'Noor')]);
+    expect(row(busy, 'Lot')).toMatchObject({ wins: 0, rating: RANKING_START - RANKING_K / 2 });
+    expect(row(busy, 'Mia').rating).toBeGreaterThan(row(busy, 'Noor').rating);
+    expect(places(game({ name: 'Lot', botTurns: 3 }, 'Mia', { name: 'Noor', quit: true }).players)).toEqual([2, 1, 2]);
+  });
+
   it('dezelfde naam met andere hoofdletters is dezelfde speler; de laatste schrijfwijze blijft', () => {
     const r = buildRanking([game('lisa', 'Mo'), game('Mo', 'Lisa')]);
     expect(r.players.map((p) => p.name).sort()).toEqual(['Lisa', 'Mo']);
@@ -110,8 +119,8 @@ describe('ranglijst: berekening', () => {
   });
 });
 
-/** Een spel van Anna en Bram met een bot, waarin de bots alles doen; wie in de opbouw 2 punten haalt, wint. */
-function quickGame(settings: Partial<{ training: boolean; botLevel: 'easy' | 'ultra' }> = {}) {
+/** Een spel van Anna en Bram met een bot, waarin de bots alles doen; wie als eerste `points` punten haalt (standaard 2, dus meteen na de opbouw), wint. */
+function quickGame(settings: Partial<{ training: boolean; botLevel: 'easy' | 'ultra' }> = {}, points = 2) {
   const time = { now: 1_000_000 };
   const store = new MemoryStore();
   const make = () => new RoomManager({ now: () => time.now, store, botDelayMs: 0 });
@@ -125,10 +134,10 @@ function quickGame(settings: Partial<{ training: boolean; botLevel: 'easy' | 'ul
   send(anna, { type: 'addBot' });
   send(anna, { type: 'start' });
   const room = manager.rooms.get(code)!;
-  room.game!.config.victoryPointsToWin = 2;
+  room.game!.config.victoryPointsToWin = points;
   send(anna, { type: 'away' });
   send(bram, { type: 'away' });
-  for (let i = 0; i < 2000 && room.status !== 'finished'; i++) {
+  for (let i = 0; i < 5000 && room.status !== 'finished'; i++) {
     time.now += 10_000;
     manager.tick();
   }
@@ -146,6 +155,48 @@ describe('ranglijst: uitslagen bewaren', () => {
     const ranking = await manager.ranking();
     expect(ranking.games).toBe(1);
     expect(ranking.players.map((p) => p.name).sort()).toEqual(['Anna', 'Bram']);
+  });
+
+  it('de server telt de eigen beurten die de bot voor je speelt, één keer per beurt', async () => {
+    const time = { now: 1_000_000 };
+    const manager = new RoomManager({ now: () => time.now, store: new MemoryStore(), botDelayMs: 0 });
+    const send = (c: FakeConn, m: ClientMessage) => manager.handle(c, m);
+    const [anna, bram] = [new FakeConn(), new FakeConn()];
+    send(anna, { type: 'create', name: 'Anna' });
+    const code = anna.last('welcome')!.code;
+    send(bram, { type: 'join', code, name: 'Bram' });
+    send(anna, { type: 'start' });
+    const room = manager.rooms.get(code)!;
+    send(anna, { type: 'away' });
+    send(bram, { type: 'away' });
+    const turns = (name: string) => room.members.find((m) => m.name === name)!.botTurns ?? 0;
+    // De opbouwronde: twee plaatsingen per speler, elk een eigen beurt (dorp en weg samen tellen één keer).
+    for (let i = 0; i < 500 && room.game!.turn === 0; i++) {
+      time.now += 10_000;
+      manager.tick();
+    }
+    expect([turns('Anna'), turns('Bram')]).toEqual([2, 2]);
+    for (let i = 0; i < 500 && room.game!.turn < 3; i++) {
+      time.now += 10_000;
+      manager.tick();
+    }
+    expect(turns('Anna') + turns('Bram')).toBe(4 + 2);
+    // Iedereen ziet het (bij de spelers in de kamer).
+    const info = anna.last('room')!.room.players;
+    expect(info.find((p) => p.name === 'Anna')!.botTurns).toBe(turns('Anna'));
+  });
+
+  it('wie de bot alles liet spelen, staat op de ranglijst als laatste (en wint niet)', async () => {
+    // Tot 4 punten: dan speelt de bot voor allebei meer dan 2 beurten.
+    const { manager, store, room } = quickGame({}, 4);
+    expect(room.status).toBe('finished');
+    const [result] = await store.results();
+    expect(result!.players.filter((p) => !p.bot).map((p) => (p.botTurns ?? 0) > 2)).toEqual([true, true]);
+    const ranking = await manager.ranking();
+    expect(ranking.players.map((p) => [p.rating, p.wins])).toEqual([
+      [RANKING_START, 0],
+      [RANKING_START, 0],
+    ]);
   });
 
   it('een trainingspotje telt niet mee', async () => {

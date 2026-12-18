@@ -36,6 +36,9 @@ export interface StoredRoom {
     next?: string;
     /** Tussentijds uitgestapt (een bot speelde verder): telt op de ranglijst als laatste. */
     quit?: boolean;
+    /** Zoveel eigen beurten speelde de bot voor deze speler, en de laatst getelde beurt (`turnKey` in rooms). */
+    botTurns?: number;
+    botTurn?: string;
   }[];
   chat: ChatMessage[];
   /** Na afloop: de kamer van het volgende potje ("nog een potje"). */

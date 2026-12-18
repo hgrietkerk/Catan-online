@@ -1,4 +1,4 @@
-import { RANKING_START, type BotLevelSetting, type RankingEntry, type RankingResult } from '@catan-online/protocol';
+import { RANKING_MAX_BOT_TURNS, RANKING_START, type BotLevelSetting, type RankingEntry, type RankingResult } from '@catan-online/protocol';
 
 /**
  * De uitslag van één afgelopen potje, zoals hij bewaard wordt voor de ranglijst. Een kamer heeft hooguit één
@@ -19,6 +19,8 @@ export interface GameResult {
     won: boolean;
     /** De speler stapte tussentijds uit (een bot speelde verder): telt als laatste. */
     quit?: boolean;
+    /** Zoveel eigen beurten speelde de bot voor deze speler; meer dan `RANKING_MAX_BOT_TURNS` telt als laatste. */
+    botTurns?: number;
   }[];
 }
 
@@ -31,11 +33,17 @@ export function rankingKey(player: GameResult['players'][number]): string {
 }
 
 /**
- * Plek aan tafel (1 = beste): de winnaar bovenaan, dan op punten (gelijke punten = gelijke plek), uitgestapte
- * spelers onderaan.
+ * Telt als laatste, wat er ook op het bord gebeurde: uitgestapt, of de bot speelde meer dan `RANKING_MAX_BOT_TURNS`
+ * van je eigen beurten.
+ */
+export const forfeited = (p: GameResult['players'][number]): boolean => !!p.quit || (p.botTurns ?? 0) > RANKING_MAX_BOT_TURNS;
+
+/**
+ * Plek aan tafel (1 = beste): de winnaar bovenaan, dan op punten (gelijke punten = gelijke plek), en onderaan wie
+ * uitstapte of de bot te vaak liet spelen (`forfeited`).
  */
 export function places(players: GameResult['players']): number[] {
-  const order = (p: GameResult['players'][number]) => (p.quit ? -2 : p.won ? Infinity : p.points);
+  const order = (p: GameResult['players'][number]) => (forfeited(p) ? -2 : p.won ? Infinity : p.points);
   return players.map((p) => 1 + players.filter((q) => order(q) > order(p)).length);
 }
 
@@ -52,6 +60,9 @@ export function places(players: GameResult['players']): number[] {
  * potje met maar één mens (de rest bots) telt dus helemaal niet; zo kun je de lijst niet opkrikken door steeds van
  * makkelijke bots te winnen. Zit er naast twee of meer mensen ook een bot aan tafel, dan telt alleen hoe de mensen
  * onderling eindigden.
+ *
+ * De bot mag hooguit `RANKING_MAX_BOT_TURNS` van je eigen beurten spelen (je bent even druk); speelde hij er meer,
+ * dan eindig je als laatste, net als wie uitstapt. De ruilbot telt niet mee.
  */
 export function buildRanking(results: readonly GameResult[]): RankingResult {
   const table = new Map<string, RankingEntry>();
@@ -83,8 +94,8 @@ export function buildRanking(results: readonly GameResult[]): RankingResult {
       entry.name = seat.p.name;
       entry.rating += change[i]!;
       entry.games++;
-      // Een uitgestapte speler wint nooit, ook niet als de bot op zijn plek het potje won.
-      if (seat.p.won && !seat.p.quit) entry.wins++;
+      // Wie uitstapte of de bot te vaak liet spelen, wint nooit, ook niet als de bot op zijn plek het potje won.
+      if (seat.p.won && !forfeited(seat.p)) entry.wins++;
       entry.at = result.at;
       table.set(seat.key, entry);
     });

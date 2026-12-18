@@ -1,4 +1,10 @@
-import { RANKING_PROVISIONAL_GAMES, RANKING_START, type RankingEntry, type RankingResult } from '@catan-online/protocol';
+import {
+  RANKING_MAX_BOT_TURNS,
+  RANKING_PROVISIONAL_GAMES,
+  RANKING_START,
+  type RankingEntry,
+  type RankingResult,
+} from '@catan-online/protocol';
 import { useState } from 'react';
 import { loadRankingOpen, saveRankingOpen } from '../online/ranking';
 
@@ -115,7 +121,9 @@ export function Ranking({ ranking, me, initialOpen }: { ranking: RankingResult |
             <p>
               Alleen spelers tegen spelers: bots staan niet op de lijst, en een potje tegen alleen bots telt niet mee. Zitten er naast bots
               minstens twee spelers aan tafel, dan telt alleen hoe jullie onderling eindigden. Spelers herken je aan hun naam.
-              Trainingspotjes tellen niet mee; wie uit een spel stapt, eindigt als laatste.
+              Trainingspotjes tellen niet mee. Wie uit een spel stapt, eindigt als laatste, en dat geldt ook als de bot meer dan{' '}
+              {RANKING_MAX_BOT_TURNS} van je beurten speelde (zelf aangezet, of omdat je tijd verliep of je verbinding wegviel). De ruilbot
+              mag altijd.
             </p>
           </details>
         </div>

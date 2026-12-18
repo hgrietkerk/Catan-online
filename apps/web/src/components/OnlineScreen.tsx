@@ -27,7 +27,7 @@ import { usePush, type PushControls } from '../online/usePush';
 import { useSms, type SmsControls } from '../online/useSms';
 import { GuideButton } from './Guide';
 import { EndGameDialog, homeMessage, LobbyCancelDialog, lobbyHomeMessage, QuitGameDialog, quitMessage } from './EndGameDialog';
-import { BotModePicker, botModeOf, selfBotMessage } from './SelfBot';
+import { BotModePicker, botModeOf, botTurnsNote, selfBotMessage } from './SelfBot';
 import { RoomNameField, RoomTitle } from './RoomName';
 import { NotifyPanel, whatsappLink } from './NotifyPanel';
 import { OtherDeviceDialog } from './OtherDevice';
@@ -642,6 +642,9 @@ function OnlineGame({ snapshot, room, client, call, push, sms, onLeave, onPause,
     return list;
   }, [room.players]);
   const onAutopilot = me !== null && autopilot[me] === true && view.phase !== 'gameOver';
+  // Telt dit potje voor de ranglijst? Niet bij training, en pas met minstens twee mensen aan tafel.
+  const ranked = !room.settings.training && room.players.filter((p) => !p.bot).length >= 2;
+  const myBotTurns = room.players.find((p) => p.id === me)?.botTurns ?? 0;
   const selfBot = room.players.find((p) => p.id === me)?.selfBot === true;
   // De anderen rondom het bord, of (uit) alles in de zijbalk zodat het bord groter wordt.
   const [around, setAround] = useState(loadSeatsAround);
@@ -738,7 +741,12 @@ function OnlineGame({ snapshot, room, client, call, push, sms, onLeave, onPause,
         menuExtra={
           <>
             {me !== null && view.phase !== 'gameOver' && (
-              <BotModePicker mode={botModeOf(onAutopilot, room.tradeBot === true)} onChange={(mode) => client.botMode(mode)} />
+              <BotModePicker
+                mode={botModeOf(onAutopilot, room.tradeBot === true)}
+                onChange={(mode) => client.botMode(mode)}
+                ranked={ranked}
+                botTurns={myBotTurns}
+              />
             )}
             {phoneBar && otherRooms.length > 0 && <MenuRooms rooms={otherRooms} current={nameOf(room)} onSwitch={onSwitch} />}
           </>
@@ -783,6 +791,7 @@ function OnlineGame({ snapshot, room, client, call, push, sms, onLeave, onPause,
             {onAutopilot && (
               <div className="warning" role="status">
                 <p>{selfBotMessage(selfBot)}</p>
+                {ranked && <p className="small">{botTurnsNote(myBotTurns)}</p>}
                 <button type="button" className="primary" onClick={() => client.back()}>
                   Zelf verder spelen
                 </button>
