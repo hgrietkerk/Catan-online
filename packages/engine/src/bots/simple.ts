@@ -72,11 +72,11 @@ export function chooseBotAction(s: GameState, p: PlayerId, random: Random, level
       return best(of('placeRoad'), (a) => roadValue(s, a.edge, p, level), random);
     case 'roll': {
       const knight = of('playKnight')[0];
-      if (knight && (robberHurtsMe(s, p) || knightWinsArmy(s, p))) return knight;
+      if (knight && (robberHurtsMe(s, p) || knightWinsArmy(s, p) || nearWinnerFree(s, p, level))) return knight;
       return { type: 'rollDice' };
     }
     case 'moveRobber':
-      return best(of('moveRobber'), (a) => robberValue(s, a.hex, p, level), random);
+      return best(robberTargets(s, p, of('moveRobber'), level), (a) => robberValue(s, a.hex, p, level), random);
     case 'steal':
       return best(of('steal'), (a) => publicPoints(s, a.victim) * 10 + totalCards(s, a.victim), random);
     case 'main':
@@ -233,7 +233,9 @@ function hardMainPhase(s: GameState, p: PlayerId, legal: Action[], random: Rando
   const roads = of('placeRoad').filter((a) => roadValue(s, a.edge, p, 'hard') > 0);
   const goal = chooseGoalHard(s, p);
 
-  if (of('playKnight').length && (robberHurtsMe(s, p) || knightWinsArmy(s, p))) return { type: 'playKnight' };
+  if (of('playKnight').length && (robberHurtsMe(s, p) || knightWinsArmy(s, p) || nearWinnerFree(s, p, 'hard'))) {
+    return { type: 'playKnight' };
+  }
   if (of('playRoadBuilding').length && roads.length > 0) return { type: 'playRoadBuilding' };
   const missing = missingFor(s, p, goal);
   const plenty = of('playYearOfPlenty');
@@ -292,7 +294,9 @@ function mainPhase(s: GameState, p: PlayerId, legal: Action[], random: Random): 
   if (goal === 'road' && roads.length > 0) return best(roads, (a) => roadValue(s, a.edge, p), random)!;
 
   // Ontwikkelingskaarten spelen
-  if (of('playKnight').length && (robberHurtsMe(s, p) || knightWinsArmy(s, p))) return { type: 'playKnight' };
+  if (of('playKnight').length && (robberHurtsMe(s, p) || knightWinsArmy(s, p) || nearWinnerFree(s, p, 'normal'))) {
+    return { type: 'playKnight' };
+  }
   if (of('playRoadBuilding').length && roads.length > 0) return { type: 'playRoadBuilding' };
   const missing = missingFor(s, p, goal);
   const plenty = of('playYearOfPlenty');
@@ -398,18 +402,37 @@ export function requestReply(s: GameState, p: PlayerId, offer: TradeOffer, level
 export function wouldTrade(s: GameState, p: PlayerId, gets: ResourceCount, gives: ResourceCount, partner: PlayerId, level: BotLevel): boolean {
   const hand = s.players[p]!.hand;
   if (!hasResources(hand, gives)) return false;
-  const caution = level === 'hard' ? 3 : 2;
-  if (level !== 'easy' && publicPoints(s, partner) >= s.config.victoryPointsToWin - caution) return false;
+  if (refusesNearWinner(s, partner, level)) return false;
   const goal = level === 'hard' ? chooseGoalHard(s, p) : chooseGoal(s, p);
   const missing = missingFor(s, p, goal);
   const cost = (goal === 'devCard' ? COSTS.devCard : COSTS[goal]) as Partial<ResourceCount>;
-  const helps = RESOURCES.some((r) => gets[r] > 0 && missing[r] > 0);
+  // Helpt de ruil: iets wat hij mist voor zijn doel, of voor een ander gebouw dat hij kan maken.
+  const helps = RESOURCES.some((r) => gets[r] > 0 && (missing[r] > 0 || otherGoalsMiss(s, p, goal, r)));
   const spare = RESOURCES.every((r) => gives[r] === 0 || hand[r] - gives[r] >= (cost[r] ?? 0));
   const got = totalResources(gets);
   const given = totalResources(gives);
   const generous = got > given && spare;
   if (level === 'easy') return helps || generous; // vriendelijk: let niet op eerlijkheid
   return (helps && spare && got >= given) || generous;
+}
+
+/** Ruilt een bot van dit niveau niet met `partner` omdat die bijna wint? (Ook voor de uitleg bij zijn nee.) */
+export function refusesNearWinner(s: GameState, partner: PlayerId, level: BotLevel): boolean {
+  const cutoff = nearWinCutoff(s, level);
+  return cutoff !== null && publicPoints(s, partner) >= cutoff;
+}
+
+/**
+ * Mist `p` deze grondstof voor een ander gebouw dan zijn doel dat hij nu zou kunnen maken (een stad op een eigen
+ * dorp, een dorp aan zijn wegen, of een ontwikkelingskaart)? Wegen tellen niet: die komen vanzelf.
+ */
+function otherGoalsMiss(s: GameState, p: PlayerId, goal: Goal, r: Resource): boolean {
+  const me = s.players[p]!;
+  const others: Goal[] = [];
+  if (me.pieces.cities > 0 && s.vertices.some((b) => b?.owner === p && b.kind === 'settlement')) others.push('city');
+  if (me.pieces.settlements > 0 && reachableSpots(s, p).some((v) => touchesOwnRoad(s, p, v))) others.push('settlement');
+  if (s.devDeck.length > 0) others.push('devCard');
+  return others.some((g) => g !== goal && missingFor(s, p, g)[r] > 0);
 }
 
 function chooseDiscard(s: GameState, p: PlayerId, count: number, level: BotLevel = 'normal'): Partial<ResourceCount> {
@@ -543,6 +566,57 @@ function robberValue(s: GameState, hex: HexId, p: PlayerId, level: BotLevel = 'n
     else score += weight * (1 + publicPoints(s, b.owner) / leaderWeight) + (totalCards(s, b.owner) > 0 ? 1 : 0);
   }
   return score;
+}
+
+/**
+ * Vanaf zoveel open punten ziet een bot iemand als bijna-winnaar: daar ruilt hij niet meer mee, en daar gaat de
+ * rover heen (en hij speelt er een ridder voor). Makkelijk let daar niet op (`null`).
+ */
+export function nearWinCutoff(s: GameState, level: BotLevel): number | null {
+  return nearWinCutoffFor(level, s.config.victoryPointsToWin);
+}
+
+/** Hetzelfde, los van een spelstand (voor het scherm: waarom een bot nee zegt). */
+export function nearWinCutoffFor(level: BotLevel, victoryPointsToWin: number): number | null {
+  if (level === 'easy') return null;
+  return victoryPointsToWin - (level === 'normal' ? 2 : 3);
+}
+
+/** De tegenstanders van `p` die bijna winnen, met de meeste open punten eerst. */
+export function nearWinners(s: GameState, p: PlayerId, level: BotLevel): PlayerId[] {
+  const cutoff = nearWinCutoff(s, level);
+  if (cutoff === null) return [];
+  return s.players
+    .map((pl) => pl.id)
+    .filter((q) => q !== p && publicPoints(s, q) >= cutoff)
+    .sort((a, b) => publicPoints(s, b) - publicPoints(s, a));
+}
+
+/** Raakt de rover op `hex` speler `q` (een gebouw van q aan een tegel met een getal)? */
+function hexHits(s: GameState, hex: HexId, q: PlayerId): boolean {
+  if (s.board.hexes[hex]!.number === null) return false;
+  return getGraph(s).hexes[hex]!.vertices.some((v) => s.vertices[v]?.owner === q);
+}
+
+/**
+ * Rover-zetten die wie bijna wint raken: eerst de bijna-winnaar met de meeste punten; is die niet te raken, dan
+ * de volgende. Wint er niemand bijna (of is niemand te raken), dan alle zetten.
+ */
+export function robberTargets<T extends { hex: HexId }>(s: GameState, p: PlayerId, moves: T[], level: BotLevel): T[] {
+  for (const q of nearWinners(s, p, level)) {
+    const hits = moves.filter((m) => hexHits(s, m.hex, q));
+    if (hits.length > 0) return hits;
+  }
+  return moves;
+}
+
+/**
+ * Wint iemand bijna en staat de rover nog niet bij hem, terwijl dat wel kan? Dan is een ridder de moeite waard.
+ */
+export function nearWinnerFree(s: GameState, p: PlayerId, level: BotLevel): boolean {
+  const threats = nearWinners(s, p, level);
+  if (threats.length === 0 || threats.some((q) => hexHits(s, s.robber, q))) return false;
+  return s.board.hexes.some((_, hex) => hex !== s.robber && hexHits(s, hex, threats[0]!));
 }
 
 export function robberHurtsMe(s: GameState, p: PlayerId): boolean {

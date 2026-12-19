@@ -80,6 +80,8 @@ function tradeReason(s: GameState, p: PlayerId, gets: ResourceCount, gives: Reso
       return `Zo kom je dichter bij ${GOAL_NL[goal]}.`;
     case 'generous':
       return 'Je krijgt meer kaarten dan je geeft, en je geeft alleen wat je over hebt.';
+    case 'useful':
+      return 'Dat kun je goed gebruiken voor een ander gebouw, en je geeft niets weg wat je nodig hebt.';
     case 'nearWin':
       return `${from} staat met ${publicPoints(s, partner)} punten bijna te winnen: help die niet.`;
     case 'unfair':

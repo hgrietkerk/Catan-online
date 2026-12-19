@@ -233,8 +233,9 @@ function Rules({ context }: { context: GuideContext }) {
         </li>
         <li>
           <strong>Met spelers</strong>: doe een voorstel. De anderen nemen het aan, weigeren of doen een tegenbod. Bots ook:
-          past je voorstel ze niet, dan stellen ze vaak iets anders voor. Wie bijna wint, helpen ze niet. Ruilen kan alleen
-          met wie aan de beurt is.
+          ze zeggen ja als ze krijgen wat ze voor een gebouw missen en niets afgeven wat ze zelf nodig hebben, en anders stellen
+          ze vaak iets anders voor. Wie bijna wint (8 punten bij normale bots, 7 bij moeilijke en ultra), helpen ze niet; dan
+          staat er bij hun antwoord <strong>Nee: je staat bijna te winnen</strong>. Ruilen kan alleen met wie aan de beurt is.
         </li>
         <li>
           <strong>Iets vragen</strong>: kies alleen wat je wilt hebben (bijvoorbeeld 1 baksteen) en laat <em>Jij geeft</em> leeg.
@@ -253,6 +254,10 @@ function Rules({ context }: { context: GuideContext }) {
         <li>
           Wie gooide, zet de <strong>rover</strong> (de struikrover met de steek en de staf) op een ander land en steelt een willekeurige kaart van iemand met een dorp of
           stad aan dat land. Zolang de rover er staat, levert dat land niets op.
+        </li>
+        <li>
+          Bots zetten de rover bij wie voorstaat, en wie bijna wint krijgt hem altijd als dat kan; ze spelen daar ook een ridder
+          voor. Bots weten niet wie een mens is, en van jouw kaarten zien ze alleen hoeveel het er zijn, net als iedereen.
         </li>
       </ul>
 

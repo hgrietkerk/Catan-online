@@ -4,6 +4,7 @@ import {
   TERRAIN_RESOURCE,
   type Action,
   type Advice,
+  type BotLevel,
   type GameEvent,
   type PlayerId,
   type PlayerView,
@@ -70,6 +71,8 @@ export interface GameTableProps {
   online?: boolean;
   connected?: boolean[];
   bots?: boolean[];
+  /** Niveau van de bots in deze kamer (voor de uitleg als een bot niet wil ruilen). */
+  botLevel?: BotLevel;
   autopilot?: boolean[];
   /** Trainingsmodus: wat de ultra-bot nu zou doen (paneel onder de beurtbalk en een ring op het bord). */
   advice?: Advice | null;
@@ -176,6 +179,10 @@ export function GameTable(props: GameTableProps) {
   const [mode, setMode] = useState<BuildMode>(null);
   const [devPick, setDevPick] = useState<DevPick>(null);
   const [tradeOpen, setTradeOpen] = useState(false);
+  const botRefusal = useMemo(
+    () => (props.bots && props.botLevel ? { bots: props.bots, level: props.botLevel } : undefined),
+    [props.bots, props.botLevel],
+  );
   const [showWinner, setShowWinner] = useState(true);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [drawer, setDrawerState] = useState(loadDrawer);
@@ -404,6 +411,7 @@ export function GameTable(props: GameTableProps) {
       setDevPick={setDevPick}
       tradeOpen={tradeOpen}
       floating={!stacked}
+      botRefusal={botRefusal}
     />
   );
   const tabs: [DrawerTab, string][] = [
@@ -707,6 +715,7 @@ export function GameTable(props: GameTableProps) {
           dispatch={dispatchAndReset}
           responders={props.responders}
           onClose={() => setTradeOpen(false)}
+          botRefusal={botRefusal}
         />
       )}
 

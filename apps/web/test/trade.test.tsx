@@ -1,7 +1,7 @@
-import { applyAction, createGame, legalActions, viewFor, type Action, type GameState } from '@catan-online/engine';
+import { applyAction, createGame, graphForBoard, legalActions, viewFor, type Action, type GameState } from '@catan-online/engine';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { ActionSheet, missingCards, resourceList, type Responder } from '../src/components/ActionPanel';
+import { ActionSheet, missingCards, refusalNote, resourceList, type BotRefusal, type Responder } from '../src/components/ActionPanel';
 import { TradeDialog } from '../src/components/TradeDialog';
 import { describeEvent } from '../src/game/labels';
 
@@ -26,7 +26,7 @@ function withOffer(): GameState {
   return s;
 }
 
-const panel = (s: GameState, me: number, responders = [] as Responder[], floating = false) =>
+const panel = (s: GameState, me: number, responders = [] as Responder[], floating = false, botRefusal?: BotRefusal) =>
   renderToStaticMarkup(
     <ActionSheet
       view={viewFor(s, me)}
@@ -39,6 +39,7 @@ const panel = (s: GameState, me: number, responders = [] as Responder[], floatin
       setDevPick={() => {}}
       tradeOpen={false}
       floating={floating}
+      botRefusal={botRefusal}
     />,
   );
 
@@ -153,5 +154,37 @@ describe('ruilvenster', () => {
         names,
       ),
     ).toBe('Bram doet een tegenbod: geeft 1 erts en wil 2 hout.');
+  });
+});
+
+describe('waarom een bot nee zegt', () => {
+  /** Anna (0) heeft `points` punten in steden en doet een aanbod; Bram (1, een bot) zegt nee. */
+  function refused(points: number) {
+    const s = withOffer();
+    const g = graphForBoard(s.board);
+    g.hexes[16]!.vertices.slice(0, Math.ceil(points / 2)).forEach((v, i, all) => {
+      s.vertices[v] = { owner: 0, kind: i === all.length - 1 && points % 2 ? 'settlement' : 'city' };
+    });
+    s.tradeOffer!.responses[1] = 'rejected';
+    return s;
+  }
+  const bots = [false, true, false];
+
+  it('staat de aanbieder bijna te winnen, dan staat dat bij het nee van de bot', () => {
+    const s = refused(8);
+    expect(refusalNote(viewFor(s, 0), s.tradeOffer!, 1, 0, names, { bots, level: 'normal' })).toBe('Nee: je staat bijna te winnen');
+    expect(refusalNote(viewFor(s, 2), s.tradeOffer!, 1, 2, names, { bots, level: 'normal' })).toBe('Nee: Anna staat bijna te winnen');
+    expect(panel(s, 0, [], false, { bots, level: 'normal' }).replace(/<[^>]+>/g, ' ')).toContain('Nee: je staat bijna te winnen');
+    expect(panel(s, 0).replace(/<[^>]+>/g, ' ')).not.toContain('bijna te winnen');
+  });
+
+  it('alleen bij een bot, alleen vanaf de grens van zijn niveau, en niet bij makkelijk', () => {
+    const s = refused(7);
+    const view = viewFor(s, 0);
+    expect(refusalNote(view, s.tradeOffer!, 1, 0, names, { bots, level: 'normal' })).toBeNull();
+    expect(refusalNote(view, s.tradeOffer!, 1, 0, names, { bots, level: 'hard' })).toBe('Nee: je staat bijna te winnen');
+    expect(refusalNote(view, s.tradeOffer!, 1, 0, names, { bots, level: 'easy' })).toBeNull();
+    expect(refusalNote(view, s.tradeOffer!, 1, 0, names, { bots: [false, false, false], level: 'hard' })).toBeNull();
+    expect(refusalNote(view, s.tradeOffer!, 1, 0, names)).toBeNull();
   });
 });
