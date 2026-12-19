@@ -1,7 +1,7 @@
 import { emptyResources, RESOURCES, totalResources, type Action, type PlayerId, type PlayerView, type Resource, type ResourceCount } from '@catan-online/engine';
 import { useEffect, useRef, useState } from 'react';
 import { formatResources, RESOURCE_LABEL } from '../game/labels';
-import { TradeOfferBox, type Responder } from './ActionPanel';
+import { TradeOfferBox, type BotRefusal, type Responder } from './ActionPanel';
 import { Avatar } from './Avatar';
 import { ResourceBadge } from './BoardIcons';
 
@@ -13,6 +13,7 @@ interface Props {
   dispatch: (player: PlayerId, action: Action) => boolean;
   responders: Responder[];
   onClose: () => void;
+  botRefusal?: BotRefusal;
 }
 
 type Mode = 'players' | 'bank';
@@ -27,7 +28,7 @@ function listResources(count: Partial<ResourceCount>): string {
  * Ruilen in een eigen venster: met spelers (een aanbod, daarna wie wat antwoordt)
  * of met de bank (tegen je beste verhouding, 4:1 of via een haven 3:1 of 2:1).
  */
-export function TradeDialog({ view, me, names, legal, dispatch, responders, onClose }: Props) {
+export function TradeDialog({ view, me, names, legal, dispatch, responders, onClose, botRefusal }: Props) {
   const own = view.me;
   const hand = own?.hand ?? emptyResources();
   const ratios = own?.tradeRatios ?? { wood: 4, brick: 4, wool: 4, grain: 4, ore: 4 };
@@ -120,7 +121,16 @@ export function TradeDialog({ view, me, names, legal, dispatch, responders, onCl
         </div>
 
         {offer ? (
-          <TradeOfferBox view={view} names={names} me={me} legal={legal} dispatch={dispatch} responders={responders} offer={offer} />
+          <TradeOfferBox
+            view={view}
+            names={names}
+            me={me}
+            legal={legal}
+            dispatch={dispatch}
+            responders={responders}
+            offer={offer}
+            botRefusal={botRefusal}
+          />
         ) : (
           <>
             <div className="seg wide" role="group" aria-label="Met wie ruil je?">

@@ -2,6 +2,8 @@ import {
   emptyResources,
   hasResources,
   isTradeRequest,
+  nearWinCutoffFor,
+  type BotLevel,
   RESOURCES,
   totalResources,
   type Action,
@@ -20,6 +22,24 @@ import { Avatar } from './Avatar';
 import { ResourceButtons, ResourceStepper } from './ResourcePicker';
 
 export type { BuildMode };
+
+/** Welke spelers bots zijn en op welk niveau ze spelen (voor de uitleg bij hun nee). */
+export interface BotRefusal {
+  bots: boolean[];
+  level: BotLevel;
+}
+
+/**
+ * Waarom een bot nee zei, als dat is omdat de aanbieder bijna wint (bots ruilen dan nooit): "Nee: je staat bijna te
+ * winnen". `null` als het om iets anders kan gaan (of het geen bot is).
+ */
+export function refusalNote(view: PlayerView, offer: TradeOffer, player: PlayerId, me: PlayerId, names: string[], refusal?: BotRefusal): string | null {
+  if (!refusal?.bots[player] || offer.responses[player] !== 'rejected') return null;
+  const cutoff = nearWinCutoffFor(refusal.level, view.config.victoryPointsToWin);
+  const points = view.players[offer.from]?.publicPoints ?? 0;
+  if (cutoff === null || points < cutoff) return null;
+  return offer.from === me ? 'Nee: je staat bijna te winnen' : `Nee: ${names[offer.from] ?? 'de aanbieder'} staat bijna te winnen`;
+}
 
 /** Een speler voor wie dit scherm op een ruilaanbod mag reageren. */
 export interface Responder {
@@ -70,6 +90,8 @@ export interface ActionSheetProps {
   setDevPick: (pick: DevPick) => void;
   /** Het ruilvenster is open: daar staat je eigen aanbod al. */
   tradeOpen: boolean;
+  /** Wie een bot is (per speler) en op welk niveau: zegt een bot nee omdat de aanbieder bijna wint, dan staat dat erbij. */
+  botRefusal?: BotRefusal;
   /**
    * Groot scherm: een smal paneel dat rechts naast het bord zweeft, zoals de chat. Te verslepen aan de
    * greep bovenaan en breder of smaller te maken aan de hoek rechtsonder; plek en breedte worden onthouden.
@@ -232,7 +254,8 @@ export function TradeOfferBox({
   dispatch,
   responders,
   offer,
-}: Pick<ActionSheetProps, 'view' | 'names' | 'me' | 'legal' | 'dispatch' | 'responders'> & { offer: TradeOffer }) {
+  botRefusal,
+}: Pick<ActionSheetProps, 'view' | 'names' | 'me' | 'legal' | 'dispatch' | 'responders' | 'botRefusal'> & { offer: TradeOffer }) {
   const myTurn = me === view.currentPlayer;
   const [countering, setCountering] = useState<PlayerId | null>(null);
   // Een vraag: niets aangeboden; wie het heeft zegt wat die ervoor wil, de vrager kiest.
@@ -266,7 +289,9 @@ export function TradeOfferBox({
                   {names[player]}
                   {player === me && !myTurn ? ' (jij)' : ''}
                 </strong>
-                {!(r === 'pending' && responder) && <span className="muted">{labels[r]}</span>}
+                {!(r === 'pending' && responder) && (
+                  <span className="muted">{refusalNote(view, offer, player, me, names, botRefusal) ?? labels[r]}</span>
+                )}
                 {r === 'accepted' && myTurn && (
                   <button
                     type="button"

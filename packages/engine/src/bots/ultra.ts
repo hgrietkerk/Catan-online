@@ -61,9 +61,13 @@ import {
   isSpot,
   knightWinsArmy,
   missingFor,
+  nearWinCutoff,
+  nearWinnerFree,
+  nearWinners,
   production,
   reachableSpots,
   robberHurtsMe,
+  robberTargets,
   scarcity,
   totalCards,
   touchesOwnRoad,
@@ -117,9 +121,14 @@ export function chooseUltraAction(s: GameState, p: PlayerId, random: Random): Ac
       if (of('playKnight').length && wantsKnight(s, p)) return { type: 'playKnight' };
       return { type: 'rollDice' };
     case 'moveRobber':
-      return best(of('moveRobber'), (a) => robberValue(s, a.hex, p), random);
-    case 'steal':
-      return best(of('steal'), (a) => publicPoints(s, a.victim) * 2 + totalCards(s, a.victim), random);
+      return best(robberTargets(s, p, of('moveRobber'), 'ultra'), (a) => robberValue(s, a.hex, p), random);
+    case 'steal': {
+      // Van wie bijna wint, als die er staat; anders van wie voorstaat en kaarten heeft.
+      const threats = nearWinners(s, p, 'ultra');
+      const steals = of('steal');
+      const fromThreat = steals.filter((a) => a.victim === threats.find((q) => steals.some((x) => x.victim === q)));
+      return best(fromThreat.length > 0 ? fromThreat : steals, (a) => publicPoints(s, a.victim) * 2 + totalCards(s, a.victim), random);
+    }
     case 'main':
       if (of('playKnight').length && wantsKnight(s, p)) return { type: 'playKnight' };
       return mainPhase(s, p, legal, random);
@@ -194,7 +203,8 @@ export function chooseGoal(s: GameState, p: PlayerId): Goal {
 }
 
 /** Het doel van `chooseGoal` en hoe ver het nog weg is (lager is dichterbij, gewogen naar wat het oplevert). */
-function goalChoice(s: GameState, p: PlayerId): { goal: Goal; score: number } {
+/** De doelen die `p` nu kan nastreven. */
+function goalOptions(s: GameState, p: PlayerId): Goal[] {
   const me = s.players[p]!;
   const goals: Goal[] = [];
   const hasSettlement = s.vertices.some((b) => b?.owner === p && b.kind === 'settlement');
@@ -204,6 +214,11 @@ function goalChoice(s: GameState, p: PlayerId): { goal: Goal; score: number } {
   if (spotOnRoad) goals.push('settlement');
   if (!spotOnRoad && spots.length > 0 && me.pieces.roads > 0) goals.push('road');
   if (s.devDeck.length > 0) goals.push('devCard');
+  return goals;
+}
+
+function goalChoice(s: GameState, p: PlayerId): { goal: Goal; score: number } {
+  const goals = goalOptions(s, p);
   if (goals.length === 0) return { goal: 'road', score: distanceTo(s, p, 'road') / TUNING.worth.road };
   let bestGoal: Goal = goals[0]!;
   let bestScore = Infinity;
@@ -294,7 +309,7 @@ export function monopolyChoice(s: GameState, p: PlayerId, goal: Goal): Resource 
 // ---------------------------------------------------------------------------
 
 export function nearWin(s: GameState, p: PlayerId): boolean {
-  return publicPoints(s, p) >= s.config.victoryPointsToWin - 3;
+  return publicPoints(s, p) >= nearWinCutoff(s, 'ultra')!;
 }
 
 /** Maakt deze ruil (wij krijgen `gets`, geven `gives`) een stad of dorp betaalbaar? */
@@ -319,8 +334,8 @@ function respond(s: GameState, p: PlayerId, legal: Action[]): Action | null {
   return answerOffer(s, p, legal, judge, tradeNeeds(s.players[p]!.hand, COST[chooseGoal(s, p)]));
 }
 
-/** Waarom de ultra-bot een ruil wel doet (`build`, `closer`, `generous`) of niet. */
-export type TradeWhy = 'build' | 'closer' | 'generous' | 'missing' | 'nearWin' | 'unfair' | 'needed' | 'useless';
+/** Waarom de ultra-bot een ruil wel doet (`build`, `closer`, `useful`, `generous`) of niet. */
+export type TradeWhy = 'build' | 'closer' | 'useful' | 'generous' | 'missing' | 'nearWin' | 'unfair' | 'needed' | 'useless';
 
 /**
  * Zou de ultra-bot deze ruil met `partner` doen (`gets` krijgt hij, `gives` geeft hij)? Ja als hij er een stad
@@ -344,7 +359,16 @@ export function judgeTrade(s: GameState, p: PlayerId, gets: ResourceCount, gives
   const then = goalChoice(withHand(s, p, after), p).score;
   if (then < before - 0.1) return { ok: true, why: 'closer' };
   if (got > given && then <= before + 1e-9) return { ok: true, why: 'generous' };
+  // Evenveel kaarten, het doel komt niet verder weg, en een ander gebouw komt wel dichterbij.
+  if (got === given && then <= before + 1e-9 && otherGoalCloser(s, p, after)) return { ok: true, why: 'useful' };
   return { ok: false, why: 'useless' };
+}
+
+/** Komt met deze hand een ander mogelijk doel (dan het gekozen) duidelijk dichterbij? Wegen tellen niet mee. */
+function otherGoalCloser(s: GameState, p: PlayerId, after: ResourceCount): boolean {
+  const goal = chooseGoal(s, p);
+  const then = withHand(s, p, after);
+  return goalOptions(s, p).some((g) => g !== goal && g !== 'road' && distanceTo(then, p, g) < distanceTo(s, p, g) - 0.1);
 }
 
 /** Dezelfde stand, maar met een andere hand voor `p` (om een ruil door te rekenen). */
@@ -459,7 +483,7 @@ export function roadRaceOpen(s: GameState, p: PlayerId): boolean {
 
 /** Ridders spelen zodra het kan: elke ridder telt voor de riddermacht en zet de rover bij een ander. */
 export function wantsKnight(s: GameState, p: PlayerId): boolean {
-  if (robberHurtsMe(s, p) || knightWinsArmy(s, p)) return true;
+  if (robberHurtsMe(s, p) || knightWinsArmy(s, p) || nearWinnerFree(s, p, 'ultra')) return true;
   if (s.largestArmyHolder === p) {
     // Al de grootste: alleen bijspelen als iemand dichtbij komt of het om de winst gaat.
     const rival = Math.max(0, ...s.players.filter((pl) => pl.id !== p).map((pl) => knightsPlayed(s, pl.id)));

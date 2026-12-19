@@ -51,6 +51,13 @@ describe('uitleg', () => {
     expect(rules).toContain('Online zie je alleen je eigen terugblik');
   });
 
+  it('spelregels: hoe bots ruilen en de rover zetten', () => {
+    const rules = text(renderToStaticMarkup(<GuideDialog topic="rules" onClose={noop} />));
+    expect(rules).toContain('dan staat er bij hun antwoord Nee: je staat bijna te winnen');
+    expect(rules).toContain('wie bijna wint krijgt hem altijd als dat kan');
+    expect(rules).toContain('Bots weten niet wie een mens is, en van jouw kaarten zien ze alleen hoeveel het er zijn');
+  });
+
   it('spelregels: de tijd per beurt, met de tijd van dit spel', () => {
     const live = text(renderToStaticMarkup(<GuideDialog topic="rules" context={{ turnSeconds: 120 }} onClose={noop} />));
     expect(live).toContain('In dit spel heb je 2 minuten per beurt.');
