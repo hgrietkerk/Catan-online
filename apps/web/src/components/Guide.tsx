@@ -238,6 +238,11 @@ function Rules({ context }: { context: GuideContext }) {
           staat er bij hun antwoord <strong>Nee: je staat bijna te winnen</strong>. Ruilen kan alleen met wie aan de beurt is.
         </li>
         <li>
+          Krijg je een <strong>tegenbod</strong>, dan kies je <strong>Akkoord</strong> of <strong>Nee</strong>. Bij Nee blijft je
+          eigen voorstel staan: de ander ziet dat je zijn tegenbod niet wilt en kan alsnog op je voorstel ingaan, het weigeren of
+          iets anders bieden. Een bot biedt na een nee niet nog eens hetzelfde.
+        </li>
+        <li>
           <strong>Iets vragen</strong>: kies alleen wat je wilt hebben (bijvoorbeeld 1 baksteen) en laat <em>Jij geeft</em> leeg.
           Tik op <strong>Vraag rond</strong>. Wie het heeft, zegt wat die ervoor wil ("1 hout") of zegt nee. Jij ziet alle
           biedingen onder elkaar en tikt op <strong>Ruil met …</strong> bij het bod dat je wilt betalen, of trekt je vraag in.

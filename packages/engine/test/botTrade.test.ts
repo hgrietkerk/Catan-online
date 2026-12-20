@@ -102,6 +102,23 @@ describe('bots en ruilaanbiedingen', () => {
     expect(judgeTrade(s, 1, hand({ wood: 2 }), hand({ wool: 1 }), 0)).toEqual({ ok: false, why: 'nearWin' });
   });
 
+  it('is hun tegenbod afgewezen, dan bieden ze niet nog eens hetzelfde maar zeggen ze nee (op elk niveau)', () => {
+    let tried = 0;
+    for (const level of LEVELS) {
+      // Bram spaart voor een stad en heeft wol over: op 1 wol voor 1 baksteen doet hij een tegenbod (iets wat hij mist).
+      const { s } = offerTo({ wool: 2, ore: 1 }, { brick: 1 }, { give: { brick: 1 }, receive: { wool: 1 } });
+      const first = answer(s, level);
+      if (first?.type !== 'counterTrade') continue;
+      tried++;
+      const countered = act(s, 1, first);
+      const declined = act(countered, 0, { type: 'declineCounter', offerId: s.tradeOffer!.id, partner: 1 });
+      const again = answer(declined, level);
+      expect(again?.type, level).toBe('respondTrade');
+      expect(again).not.toMatchObject({ type: 'counterTrade' });
+    }
+    expect(tried).toBeGreaterThan(1);
+  });
+
   it('elk antwoord van elke bot is een geldige zet, ook in hele spellen', () => {
     // Steekproef: voor alle niveaus en een paar aanbiedingen is het antwoord toegestaan.
     const offers = [

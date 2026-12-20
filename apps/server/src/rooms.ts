@@ -1768,11 +1768,15 @@ export class RoomManager {
           const from = room.member(offer.from);
           if (!from || this.isAutopilot(room, from, now) || m.tradeBot) continue;
           const asker = names[offer.from] ?? 'Iemand';
+          // Je tegenbod is afgewezen: daarover een eigen seintje (het voorstel zelf staat nog).
+          const declined = offer.declined?.[p] === true;
           messages.set(m, {
-            key: `${turnKey}|ruil|${offer.id}`,
-            body: isTradeRequest(offer)
-              ? `${asker} vraagt ${formatResources(offer.receive)}. Wat wil je ervoor?${left}`
-              : `${asker} doet je een ruilvoorstel.${left}`,
+            key: `${turnKey}|ruil|${offer.id}${declined ? '|nee' : ''}`,
+            body: declined
+              ? `${asker} wil je ${isTradeRequest(offer) ? 'bod' : 'tegenbod'} niet; het voorstel staat nog.${left}`
+              : isTradeRequest(offer)
+                ? `${asker} vraagt ${formatResources(offer.receive)}. Wat wil je ervoor?${left}`
+                : `${asker} doet je een ruilvoorstel.${left}`,
           });
         } else if (offer && reply) {
           // Er is gereageerd op jouw ruilvoorstel. Loopt je klok weer, dan staat erbij hoeveel tijd je nog hebt.

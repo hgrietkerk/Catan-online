@@ -39,12 +39,13 @@ export function tradeGain(s: GameState, p: PlayerId, gets: ResourceCount, gives:
 /**
  * "Bot voor mij" bij ruilen: het antwoord op het open ruilvoorstel aan `p`. Ja (`true`) als het een dorp of
  * stad oplevert, anders nee (`false`); `null` als er voor `p` niets te beantwoorden is. Bij een vraag ("ik wil
- * een steen") betekent ja: een bod doen met `tradeHelperCounter`.
+ * een steen") betekent ja: een bod doen met `tradeHelperCounter`; is dat bod al afgewezen, dan nee.
  */
 export function tradeHelperAnswer(s: GameState, p: PlayerId): boolean | null {
   const offer = s.tradeOffer;
   if (s.phase !== 'main' || !offer || offer.responses[p] !== 'pending') return null;
-  if (isTradeRequest(offer)) return tradeHelperCounter(s, p) !== null;
+  // Is het bod al afgewezen, dan niet nog eens hetzelfde bieden: nee.
+  if (isTradeRequest(offer)) return !offer.declined?.[p] && tradeHelperCounter(s, p) !== null;
   // Het aanbod is gezien vanuit wie het doet: p krijgt wat die geeft.
   return tradeGain(s, p, offer.give, offer.receive) !== null;
 }

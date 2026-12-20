@@ -1,7 +1,7 @@
 import { applyAction, createGame, graphForBoard, legalActions, viewFor, type Action, type GameState } from '@catan-online/engine';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { ActionSheet, missingCards, refusalNote, resourceList, type BotRefusal, type Responder } from '../src/components/ActionPanel';
+import { ActionSheet, declinedNote, missingCards, refusalNote, resourceList, type BotRefusal, type Responder } from '../src/components/ActionPanel';
 import { TradeDialog } from '../src/components/TradeDialog';
 import { describeEvent } from '../src/game/labels';
 
@@ -86,6 +86,28 @@ describe('tegenbod boven het dock', () => {
     expect(resourceList({ grain: 1 })).toBe('1 graan');
     expect(resourceList({ wood: 2, grain: 1 })).toBe('2 hout en 1 graan');
     expect(resourceList({ wood: 1, wool: 1, ore: 2 })).toBe('1 hout, 1 wol en 2 erts');
+  });
+
+  it('de aanbieder kan ook nee zeggen tegen een tegenbod; het voorstel blijft dan staan', () => {
+    const html = panel(withOffer(), 0);
+    expect(html).toMatch(/<div class="counter-actions"><button type="button" class="confirm"[^>]*>Akkoord: ruil met Bram<\/button><button type="button" aria-label="Nee tegen het tegenbod van Bram"[^>]*>Nee<\/button>/);
+    expect(html).toContain('title="Je voorstel blijft staan; Bram kan er alsnog op ingaan."');
+    // Wie alleen meekijkt of zelf reageert, ziet die knop niet.
+    expect(panel(withOffer(), 2, [{ player: 2, canAccept: false }])).not.toContain('Nee tegen het tegenbod');
+  });
+
+  it('na een nee: wie het tegenbod deed, ziet dat het voorstel nog staat en kan opnieuw kiezen', () => {
+    const s = withOffer();
+    const r = applyAction(s, 0, { type: 'declineCounter', offerId: s.tradeOffer!.id, partner: 1 });
+    if (!r.ok) throw new Error(r.error.message);
+    const html = panel(r.state, 1, [{ player: 1, canAccept: false, missing: { wood: 0 } }]);
+    expect(html).toContain('<p class="trade-declined">Anna wil je tegenbod niet. Het voorstel staat nog: accepteer het, weiger, of doe een ander tegenbod.</p>');
+    expect(html).toContain('Weigeren');
+    expect(html).toContain('Tegenbod…');
+    expect(declinedNote({ ...r.state.tradeOffer!, give: { wood: 0, brick: 0, wool: 0, grain: 0, ore: 0 } }, names)).toBe(
+      'Anna wil je bod niet. De vraag staat nog: doe een ander bod of zeg nee.',
+    );
+    expect(describeEvent({ type: 'counterDeclined', offerId: 1, from: 0, partner: 1 }, names)).toBe('Anna wil het tegenbod van Bram niet; het voorstel staat nog.');
   });
 
   it('wie er niet bij betrokken is, ziet niets', () => {

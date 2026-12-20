@@ -52,6 +52,8 @@ export function answerOffer(s: GameState, p: PlayerId, legal: Action[], judge: T
   if (!offer || !reject) return reject;
   const accept = legal.find((a) => a.type === 'respondTrade' && a.accept);
   if (accept && !isTradeRequest(offer) && judge(offer.give, offer.receive)) return accept;
+  // Is ons tegenbod al afgewezen, dan niet nog eens hetzelfde voorstellen: het voorstel zelf wilden we niet, dus nee.
+  if (offer.declined?.[p]) return reject;
   const terms = counterTerms(s, p, offer, judge, needs);
   return terms ? { type: 'counterTrade', offerId: offer.id, ...terms } : reject;
 }

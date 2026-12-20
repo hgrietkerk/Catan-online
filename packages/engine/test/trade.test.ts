@@ -139,6 +139,42 @@ describe('handel tussen spelers', () => {
     expectError(s, 0, { type: 'confirmTrade', offerId: id, partner: 1 }, 'INSUFFICIENT_RESOURCES');
   });
 
+  it('tegenbod afwijzen: het voorstel blijft staan en de ander kan er alsnog op ingaan', () => {
+    let s = act(setup(), 0, { type: 'offerTrade', give: { wood: 1 }, receive: { ore: 1 } });
+    const id = s.tradeOffer!.id;
+    s = act(s, 1, { type: 'counterTrade', offerId: id, give: { ore: 1 }, receive: { wood: 2 } });
+    expect(legalActions(s, 0)).toContainEqual({ type: 'declineCounter', offerId: id, partner: 1 });
+    expect(legalActions(s, 0)).not.toContainEqual({ type: 'declineCounter', offerId: id, partner: 2 }); // Cem deed geen tegenbod
+
+    const declined = actWithEvents(s, 0, { type: 'declineCounter', offerId: id, partner: 1 });
+    s = declined.state;
+    expect(declined.events).toEqual([{ type: 'counterDeclined', offerId: id, from: 0, partner: 1 }]);
+    expect(s.tradeOffer!.responses[1]).toBe('pending');
+    expect(s.tradeOffer!.counters![1]).toBeNull();
+    expect(s.tradeOffer!.declined).toEqual([false, true, false, false]);
+    expect(legalActions(s, 0).some((a) => a.type === 'confirmTrade' || a.type === 'declineCounter')).toBe(false);
+
+    // Bram gaat alsnog op het oorspronkelijke voorstel in.
+    expect(legalActions(s, 1)).toContainEqual({ type: 'respondTrade', offerId: id, accept: true });
+    s = act(s, 1, { type: 'respondTrade', offerId: id, accept: true });
+    const { state } = actWithEvents(s, 0, { type: 'confirmTrade', offerId: id, partner: 1 });
+    expect(state.players[0]!.hand).toEqual(hand({ wood: 1, ore: 1 }));
+  });
+
+  it('tegenbod afwijzen: alleen de aanbieder, alleen een echt tegenbod; daarna mag een nieuw tegenbod', () => {
+    let s = act(setup(), 0, { type: 'offerTrade', give: { wood: 1 }, receive: { ore: 1 } });
+    const id = s.tradeOffer!.id;
+    const decline = { type: 'declineCounter' as const, offerId: id, partner: 1 };
+    expectError(s, 0, decline, 'INVALID_TRADE'); // nog geen tegenbod
+    s = act(s, 1, { type: 'counterTrade', offerId: id, give: { ore: 1 }, receive: { wood: 2 } });
+    expectError(s, 1, decline, 'NOT_YOUR_TURN');
+    expectError(s, 0, { ...decline, offerId: id + 1 }, 'NO_TRADE_OFFER');
+    expectError(s, 0, { ...decline, partner: 9 }, 'INVALID_TRADE');
+    s = act(s, 0, decline);
+    s = act(s, 1, { type: 'counterTrade', offerId: id, give: { ore: 1 }, receive: { wood: 1, brick: 0 } });
+    expect(s.tradeOffer!.responses[1]).toBe('countered');
+  });
+
   it('een nieuw aanbod of het einde van de beurt annuleert het open aanbod', () => {
     let s = act(setup(), 0, { type: 'offerTrade', give: { wood: 1 }, receive: { ore: 1 } });
     const first = s.tradeOffer!.id;

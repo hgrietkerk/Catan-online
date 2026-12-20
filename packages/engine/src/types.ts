@@ -113,6 +113,11 @@ export interface TradeOffer {
    * wat hij/zij geeft en wat hij/zij ervoor wil. Ontbreekt in oudere opgeslagen spellen.
    */
   counters?: (TradeTerms | null)[];
+  /**
+   * Per speler: de aanbieder wees een tegenbod van deze speler af (`declineCounter`). Diens antwoord staat dan weer
+   * open: het oorspronkelijke voorstel geldt nog. Ontbreekt als er niets is afgewezen.
+   */
+  declined?: boolean[];
 }
 
 export interface GameConfig {
@@ -203,6 +208,8 @@ export type Action =
   /** Een ontvanger stelt andere voorwaarden voor: wat hij/zij zelf geeft en ervoor wil. */
   | { type: 'counterTrade'; offerId: number; give: Partial<ResourceCount>; receive: Partial<ResourceCount> }
   | { type: 'confirmTrade'; offerId: number; partner: PlayerId }
+  /** De aanbieder zegt nee tegen het tegenbod van `partner`; het eigen voorstel blijft staan. */
+  | { type: 'declineCounter'; offerId: number; partner: PlayerId }
   | { type: 'cancelTrade' }
   | { type: 'endTurn' };
 
@@ -234,6 +241,8 @@ export type GameEvent =
   /** `give`/`receive` vanuit de speler die het tegenbod doet. */
   | { type: 'tradeCountered'; offerId: number; player: PlayerId; give: ResourceCount; receive: ResourceCount }
   | { type: 'tradeCompleted'; offerId: number; from: PlayerId; partner: PlayerId; give: ResourceCount; receive: ResourceCount }
+  /** De aanbieder (`from`) wees het tegenbod van `partner` af; diens antwoord staat weer open. */
+  | { type: 'counterDeclined'; offerId: number; from: PlayerId; partner: PlayerId }
   | { type: 'tradeCancelled'; offerId: number }
   | { type: 'longestRoadChanged'; player: PlayerId | null; length: number }
   | { type: 'largestArmyChanged'; player: PlayerId | null; knights: number }

@@ -85,6 +85,8 @@ export function describeEvent(e: GameEvent, names: string[]): string | null {
       return `${n(e.player)} doet een tegenbod: geeft ${formatResources(e.give)} en wil ${formatResources(e.receive)}.`;
     case 'tradeCompleted':
       return `${n(e.from)} en ${n(e.partner)} ruilden ${formatResources(e.give)} tegen ${formatResources(e.receive)}.`;
+    case 'counterDeclined':
+      return `${n(e.from)} wil het tegenbod van ${n(e.partner)} niet; het voorstel staat nog.`;
     case 'tradeCancelled':
       return null;
     case 'longestRoadChanged':

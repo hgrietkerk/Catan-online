@@ -519,6 +519,20 @@ const HANDLERS: Handlers = {
     events.push({ type: 'tradeCompleted', offerId, from: p, partner, give, receive });
   },
 
+  declineCounter({ s, p, events }, { offerId, partner }) {
+    requireTurn(s, p);
+    requirePhase(s, 'main');
+    const offer = s.tradeOffer;
+    check(offer && offer.id === offerId, 'NO_TRADE_OFFER', 'Dit aanbod bestaat niet (meer).');
+    check(isPlayerId(s, partner) && offer.responses[partner] === 'countered', 'INVALID_TRADE', 'Deze speler heeft geen tegenbod gedaan.');
+    // Het tegenbod vervalt; de ander kan weer op het oorspronkelijke voorstel reageren.
+    offer.responses[partner] = 'pending';
+    if (offer.counters) offer.counters[partner] = null;
+    offer.declined ??= s.players.map(() => false);
+    offer.declined[partner] = true;
+    events.push({ type: 'counterDeclined', offerId, from: p, partner });
+  },
+
   cancelTrade({ s, p, events }) {
     requireTurn(s, p);
     check(s.tradeOffer, 'NO_TRADE_OFFER', 'Er is geen open aanbod.');

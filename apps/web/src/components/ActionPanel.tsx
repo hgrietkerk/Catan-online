@@ -41,6 +41,14 @@ export function refusalNote(view: PlayerView, offer: TradeOffer, player: PlayerI
   return offer.from === me ? 'Nee: je staat bijna te winnen' : `Nee: ${names[offer.from] ?? 'de aanbieder'} staat bijna te winnen`;
 }
 
+/** Voor wie een tegenbod deed dat de aanbieder afwees: het voorstel staat nog, wat nu? */
+export function declinedNote(offer: TradeOffer, names: string[], request = isTradeRequest(offer)): string {
+  const from = names[offer.from] ?? 'De aanbieder';
+  return request
+    ? `${from} wil je bod niet. De vraag staat nog: doe een ander bod of zeg nee.`
+    : `${from} wil je tegenbod niet. Het voorstel staat nog: accepteer het, weiger, of doe een ander tegenbod.`;
+}
+
 /** Een speler voor wie dit scherm op een ruilaanbod mag reageren. */
 export interface Responder {
   player: PlayerId;
@@ -302,6 +310,9 @@ export function TradeOfferBox({
                   </button>
                 )}
               </div>
+              {r === 'pending' && responder && offer.declined?.[player] && (
+                <p className="trade-declined">{declinedNote(offer, names, request)}</p>
+              )}
               {r === 'pending' && responder && request && (
                 <RequestReply
                   offer={offer}
@@ -346,15 +357,25 @@ export function TradeOfferBox({
                     </span>
                   )}
                   {myTurn && (
-                    <button
-                      type="button"
-                      className="confirm"
-                      disabled={!canConfirm}
-                      title={canConfirm ? undefined : 'Je hebt de gevraagde kaarten niet'}
-                      onClick={() => dispatch(me, { type: 'confirmTrade', offerId: offer.id, partner: player })}
-                    >
-                      {request ? `Ruil met ${names[player]}` : `Akkoord: ruil met ${names[player]}`}
-                    </button>
+                    <div className="counter-actions">
+                      <button
+                        type="button"
+                        className="confirm"
+                        disabled={!canConfirm}
+                        title={canConfirm ? undefined : 'Je hebt de gevraagde kaarten niet'}
+                        onClick={() => dispatch(me, { type: 'confirmTrade', offerId: offer.id, partner: player })}
+                      >
+                        {request ? `Ruil met ${names[player]}` : `Akkoord: ruil met ${names[player]}`}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Nee tegen het ${request ? 'bod' : 'tegenbod'} van ${names[player]}`}
+                        title={`Je ${request ? 'vraag' : 'voorstel'} blijft staan; ${names[player]} kan er alsnog op ingaan.`}
+                        onClick={() => dispatch(me, { type: 'declineCounter', offerId: offer.id, partner: player })}
+                      >
+                        Nee
+                      </button>
+                    </div>
                   )}
                   {myTurn && !canConfirm && view.me && <Missing who="Je" missing={missingCards(view.me.hand, counter.receive)} />}
                 </div>
