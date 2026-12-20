@@ -97,6 +97,7 @@ export function legalActions(s: GameState, p: PlayerId): Action[] {
           if ((r === 'accepted' || counter) && hasResources(me.hand, give) && hasResources(s.players[partner]!.hand, receive)) {
             actions.push({ type: 'confirmTrade', offerId: offer.id, partner });
           }
+          if (r === 'countered') actions.push({ type: 'declineCounter', offerId: offer.id, partner });
         });
         actions.push({ type: 'cancelTrade' });
       }

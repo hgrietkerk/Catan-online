@@ -4575,6 +4575,25 @@ button.withdraw {
   margin-top: 0.3rem;
 }
 
+/* Bij een tegenbod: akkoord of nee naast elkaar (nee: je eigen voorstel blijft staan). */
+.counter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 0.3rem;
+}
+
+.counter-offer .counter-actions button {
+  margin-top: 0;
+}
+
+/* Je tegenbod is afgewezen: het voorstel staat nog. */
+.trade-declined {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--text-mid);
+}
+
 .counter-editor {
   display: flex;
   flex-direction: column;

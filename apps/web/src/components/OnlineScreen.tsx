@@ -733,6 +733,7 @@ function OnlineGame({ snapshot, room, client, call, push, sms, onLeave, onPause,
         online
         connected={connected}
         bots={bots}
+        botLevel={room.settings.botLevel}
         autopilot={autopilot}
         timer={snapshot.timer}
         turnSeconds={room.settings.turnSeconds}

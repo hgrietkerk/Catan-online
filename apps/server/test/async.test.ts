@@ -384,6 +384,11 @@ describe('seintjes (pushmeldingen)', () => {
     for (const p of [a, b]) room().game!.players[p]!.hand.grain += 1;
     act(me, { type: 'offerTrade', give: { ore: 1 }, receive: { grain: 1 } });
     for (const p of [a, b]) expect(latest(p)).toBe(`${name(me)} doet je een ruilvoorstel. Je hebt nog 24 uur.`);
+    // Een tegenbod dat de aanbieder afwijst: wie het deed, hoort dat het voorstel nog staat.
+    room().game!.players[a]!.hand.wool += 1;
+    act(a, { type: 'counterTrade', offerId: room().game!.tradeOffer!.id, give: { wool: 1 }, receive: { ore: 1 } });
+    act(me, { type: 'declineCounter', offerId: room().game!.tradeOffer!.id, partner: a });
+    expect(latest(a)).toBe(`${name(me)} wil je tegenbod niet; het voorstel staat nog. Je hebt nog 24 uur.`);
     act(a, { type: 'respondTrade', offerId: room().game!.tradeOffer!.id, accept: true });
     expect(latest(me)).toMatch(new RegExp(`^Je ruilvoorstel: ${name(a)} wil ruilen\\. Ruil je met ${name(a)}\\? Nog 1 antwoord open\\.`));
     act(me, { type: 'cancelTrade' });
