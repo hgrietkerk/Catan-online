@@ -10,7 +10,7 @@
  * - Ridders: meteen spelen, liefst vóór het gooien: de rover weg van je eigen
  *   tegels, naar de koploper, en op weg naar de grootste riddermacht.
  * - Rover: nooit bij jezelf, wel bij wie voorstaat en veel opbrengt; stelen van
- *   wie het dichtst bij winnen is en de meeste kaarten heeft.
+ *   wie bijna wint of de meeste punten heeft (bij gelijke stand willekeurig).
  * - Langste route: zodra die binnen bereik is, wegen kiezen die de route verlengen
  *   (stratenbouw helpt daarbij).
  * - Steden wegen zwaarder dan bij de moeilijke bot; uitvinding en monopolie
@@ -69,6 +69,7 @@ import {
   robberHurtsMe,
   robberTargets,
   scarcity,
+  stealFrom,
   totalCards,
   touchesOwnRoad,
   vertexValue,
@@ -123,11 +124,11 @@ export function chooseUltraAction(s: GameState, p: PlayerId, random: Random): Ac
     case 'moveRobber':
       return best(robberTargets(s, p, of('moveRobber'), 'ultra'), (a) => robberValue(s, a.hex, p), random);
     case 'steal': {
-      // Van wie bijna wint, als die er staat; anders van wie voorstaat en kaarten heeft.
+      // Van wie bijna wint, als die er staat; anders van wie de meeste punten heeft (gelijk: willekeurig).
       const threats = nearWinners(s, p, 'ultra');
       const steals = of('steal');
       const fromThreat = steals.filter((a) => a.victim === threats.find((q) => steals.some((x) => x.victim === q)));
-      return best(fromThreat.length > 0 ? fromThreat : steals, (a) => publicPoints(s, a.victim) * 2 + totalCards(s, a.victim), random);
+      return stealFrom(s, fromThreat.length > 0 ? fromThreat : steals, random);
     }
     case 'main':
       if (of('playKnight').length && wantsKnight(s, p)) return { type: 'playKnight' };

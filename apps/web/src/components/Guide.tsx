@@ -184,7 +184,8 @@ function Rules({ context }: { context: GuideContext }) {
       <h3>Opbouw</h3>
       <p>
         Om de beurt zet iedereen een dorp met een weg eraan; daarna gaat het in omgekeerde volgorde nog een keer. Je tweede dorp
-        levert meteen een kaart op van elk land eromheen.
+        levert meteen een kaart op van elk land eromheen. Online wordt de volgorde bij de start geloot; die staat bovenaan in
+        het logboek. Wie als laatste kiest, zet zijn twee dorpen direct na elkaar.
       </p>
 
       <h3>Je beurt</h3>
@@ -262,7 +263,9 @@ function Rules({ context }: { context: GuideContext }) {
         </li>
         <li>
           Bots zetten de rover bij wie voorstaat, en wie bijna wint krijgt hem altijd als dat kan; ze spelen daar ook een ridder
-          voor. Bots weten niet wie een mens is, en van jouw kaarten zien ze alleen hoeveel het er zijn, net als iedereen.
+          voor. Ze stelen van wie de meeste punten heeft; staan de spelers aan die tegel gelijk, dan kiezen ze willekeurig. Bots
+          weten niet wie een mens is, en van jouw kaarten zien ze alleen hoeveel het er zijn, net als iedereen. Na afloop zie je
+          bij de uitslag hoeveel ontwikkelingskaarten iedereen kocht en hoeveel daarvan punten waren.
         </li>
       </ul>
 

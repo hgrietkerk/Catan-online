@@ -56,6 +56,8 @@ describe('uitleg', () => {
     expect(rules).toContain('dan staat er bij hun antwoord Nee: je staat bijna te winnen');
     expect(rules).toContain('Krijg je een tegenbod, dan kies je Akkoord of Nee. Bij Nee blijft je eigen voorstel staan');
     expect(rules).toContain('wie bijna wint krijgt hem altijd als dat kan');
+    expect(rules).toContain('Ze stelen van wie de meeste punten heeft; staan de spelers aan die tegel gelijk, dan kiezen ze willekeurig.');
+    expect(rules).toContain('Online wordt de volgorde bij de start geloot; die staat bovenaan in het logboek.');
     expect(rules).toContain('Bots weten niet wie een mens is, en van jouw kaarten zien ze alleen hoeveel het er zijn');
   });
 

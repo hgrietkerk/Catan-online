@@ -78,7 +78,7 @@ export function chooseBotAction(s: GameState, p: PlayerId, random: Random, level
     case 'moveRobber':
       return best(robberTargets(s, p, of('moveRobber'), level), (a) => robberValue(s, a.hex, p, level), random);
     case 'steal':
-      return best(of('steal'), (a) => publicPoints(s, a.victim) * 10 + totalCards(s, a.victim), random);
+      return stealFrom(s, of('steal'), random);
     case 'main':
       return level === 'hard' ? hardMainPhase(s, p, legal, random) : mainPhase(s, p, legal, random);
     default:
@@ -617,6 +617,14 @@ export function nearWinnerFree(s: GameState, p: PlayerId, level: BotLevel): bool
   const threats = nearWinners(s, p, level);
   if (threats.length === 0 || threats.some((q) => hexHits(s, s.robber, q))) return false;
   return s.board.hexes.some((_, hex) => hex !== s.robber && hexHits(s, hex, threats[0]!));
+}
+
+/**
+ * Van wie stelen: van wie de meeste open punten heeft (dus ook van wie bijna wint). Staan ze gelijk, dan
+ * willekeurig, niet van wie de meeste kaarten heeft: dat trof steeds wie spaart (vaak een mens).
+ */
+export function stealFrom<T extends { victim: PlayerId }>(s: GameState, steals: T[], random: Random): T | null {
+  return best(steals, (a) => publicPoints(s, a.victim), random);
 }
 
 export function robberHurtsMe(s: GameState, p: PlayerId): boolean {

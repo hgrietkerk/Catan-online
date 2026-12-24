@@ -726,7 +726,7 @@ function OnlineGame({ snapshot, room, client, call, push, sms, onLeave, onPause,
         advice={snapshot.advice}
         names={names}
         events={snapshot.events}
-        intro={`Spel gestart met ${names.join(', ')}.`}
+        intro={startIntro(names)}
         dispatch={dispatch}
         review={view.phase === 'gameOver' && room.you !== null ? { state: snapshot.review, request: () => client.requestReview() } : undefined}
         responders={responders}
@@ -884,4 +884,12 @@ export function Rematch({ room, client, onLeave }: { room: RoomInfo; client: Onl
       )}
     </div>
   );
+}
+
+/**
+ * Eerste regel van het logboek: de beurtvolgorde, die de server bij de start loot. Zo ziet iedereen wie
+ * begint (en dat het geloot is); in de opbouwronde gaat het daarna terug, de laatste zet er twee achter elkaar.
+ */
+export function startIntro(names: string[]): string {
+  return `Spel gestart. Volgorde (geloot): ${names.join(', ')}. ${names[0] ?? 'De eerste'} begint.`;
 }
