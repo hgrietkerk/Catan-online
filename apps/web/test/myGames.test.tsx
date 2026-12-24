@@ -48,6 +48,8 @@ describe('mijn spellen ophalen: beginscherm', () => {
     // Meedoen gaat via de gedeelde link: daar zit de code al in.
     expect(html).not.toContain('Kamercode');
     expect(html).not.toContain('doe mee met een code');
+    // Onderaan een link naar beheer (het inlogvak met de beheersleutel).
+    expect(html).toContain('<a href="/?beheer">Beheer</a></nav>');
   });
 
   it('per spel: of je aan zet bent, hoe ver het is en met wie', () => {
