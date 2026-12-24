@@ -4,6 +4,7 @@ import { PLAYER_COLORS } from '../game/labels';
 import { TRAINING_NOTE } from '../game/settings';
 import type { HotseatGame, HouseRules as HouseRulesOptions } from '../game/useHotseatGame';
 import type { Intent } from '../online/client';
+import { ADMIN_PARAM } from '../online/admin';
 import { activityTime, activityTitle, LIVE_PROBLEMS, liveSummary, useLiveGames, type LiveAccess, type LiveProblem } from '../online/liveGames';
 import { gameSummary, refreshSeats } from '../online/myRooms';
 import { useRanking } from '../online/ranking';
@@ -141,6 +142,8 @@ export function StartScreen(props: Props) {
           {hotseat ? 'Online spelen' : 'Aan één scherm spelen'}
         </button>
         <GuideButton>Zo werkt Eiland</GuideButton>
+        {/* Voor wie de beheersleutel heeft: opent het inlogvak (zonder sleutel is er verder niets te zien). */}
+        <a href={`/?${ADMIN_PARAM}`}>Beheer</a>
       </nav>
     </Pregame>
   );
