@@ -91,6 +91,38 @@ describe('bots en wie bijna wint', () => {
   });
 });
 
+describe('stelen', () => {
+  /** Rover op de 6 van het gebergte, met Bram (1) en Cem (2) eraan; Cem heeft veel meer kaarten. */
+  function stealChoice(bramPoints: number) {
+    const s = midGame();
+    s.phase = 'steal';
+    s.robber = 4;
+    s.vertices[hexVertex(4, 0)] = { owner: 1, kind: bramPoints >= 2 ? 'city' : 'settlement' };
+    s.vertices[hexVertex(4, 3)] = { owner: 2, kind: 'settlement' };
+    give(s, 1, { wood: 1 });
+    give(s, 2, { wood: 3, brick: 3, ore: 3 });
+    return s;
+  }
+
+  it('van wie de meeste punten heeft, ook als een ander meer kaarten heeft', () => {
+    const s = stealChoice(2);
+    for (const level of SHARP) {
+      for (let seed = 1; seed <= 20; seed++) {
+        expect(chooseBotAction(s, 0, createRandom(seed), level), level).toMatchObject({ type: 'steal', victim: 1 });
+      }
+    }
+  });
+
+  it('bij gelijke punten willekeurig, niet steeds van wie de meeste kaarten heeft', () => {
+    const s = stealChoice(1);
+    for (const level of SHARP) {
+      const victims = new Set<number>();
+      for (let seed = 1; seed <= 40; seed++) victims.add((chooseBotAction(s, 0, createRandom(seed), level) as { victim: number }).victim);
+      expect([...victims].sort(), level).toEqual([1, 2]);
+    }
+  });
+});
+
 describe('ruimhartiger ruilen', () => {
   /** Bram (1) spaart voor een stad (2 erts en 1 graan, mist 1 erts) en heeft 2 baksteen over. Anna biedt wol voor baksteen. */
   function woolForBrick() {

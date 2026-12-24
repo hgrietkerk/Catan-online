@@ -38,7 +38,7 @@ legalActions(state, state.currentPlayer); // alle legale acties met eindige para
 | `viewFor(state, player \| null)` | Gefilterde status: geen handen of kaarten van anderen, geen kaartenstapel, geen RNG. `null` = toeschouwer. |
 | `eventsFor(events, player \| null)` | Filtert privé-info uit events (gestolen kaart, gekochte ontwikkelingskaart). |
 | `STANDARD_GRAPH` | Bordgraaf: 19 tegels, 54 hoekpunten, 72 randen, met buren en posities voor de UI. |
-| `chooseBotAction(state, player, random, level)` | Heuristische bot met vier niveaus (`BotLevel`): **easy** maakt bewust foutjes en is mild bij ruilen, **normal** is de standaardbot, **hard** kiest het dichtstbijzijnde doel (rekening houdend met bankruil), houdt zijn hand onder de limiet, jaagt op de koploper en doet zelf één 1-op-1-ruilvoorstel per beurt (wacht op reacties: `null`), **ultra** speelt om te winnen (zie hieronder). Gemeten over 600 spellen tegen drie normale bots: easy wint ±1%, normal 25% (eerlijk), hard ±51%. Algemeen: bouwt op goede plekken, spaart voor steden, handelt met de bank, zet de rover bij de leider, reageert verstandig op ruilaanbiedingen. Wie bijna wint (`nearWinCutoffFor`: normal vanaf 2 punten voor het doel, hard en ultra vanaf 3; easy let er niet op) krijgt de rover altijd als dat kan (`robberTargets`), wordt bestolen, en de bot speelt er een ridder voor als de rover nog niet bij hem staat (`nearWinnerFree`). Bots weten niet wie een mens is. Gebruikt alleen informatie die een speler ook heeft. Vier bots spelen een spel in ±80 beurten en verslaan willekeurige spelers in vrijwel elk spel. |
+| `chooseBotAction(state, player, random, level)` | Heuristische bot met vier niveaus (`BotLevel`): **easy** maakt bewust foutjes en is mild bij ruilen, **normal** is de standaardbot, **hard** kiest het dichtstbijzijnde doel (rekening houdend met bankruil), houdt zijn hand onder de limiet, jaagt op de koploper en doet zelf één 1-op-1-ruilvoorstel per beurt (wacht op reacties: `null`), **ultra** speelt om te winnen (zie hieronder). Gemeten over 600 spellen tegen drie normale bots: easy wint ±1%, normal 25% (eerlijk), hard ±50%. Algemeen: bouwt op goede plekken, spaart voor steden, handelt met de bank, zet de rover bij de leider, reageert verstandig op ruilaanbiedingen. Stelen doen ze van wie de meeste open punten heeft, bij gelijke stand willekeurig (`stealFrom`; niet van wie de meeste kaarten heeft, dat trof steeds wie spaart). Wie bijna wint (`nearWinCutoffFor`: normal vanaf 2 punten voor het doel, hard en ultra vanaf 3; easy let er niet op) krijgt de rover altijd als dat kan (`robberTargets`), wordt bestolen, en de bot speelt er een ridder voor als de rover nog niet bij hem staat (`nearWinnerFree`). Bots weten niet wie een mens is. Gebruikt alleen informatie die een speler ook heeft. Vier bots spelen een spel in ±80 beurten en verslaan willekeurige spelers in vrijwel elk spel. |
 | `adviseAction(state, player, names?)` | Trainingsmodus: wat de ultra-bot nu zou doen (`action`, precies de zet van `chooseBotAction(…, 'ultra')`) met uitleg in gewone taal: `title`, `reasons` en `plan` (waarvoor je spaart). `null` als de speler niets hoeft te doen. Zie hieronder. |
 | `reviewGame(initial, log, names?)` | Terugblik na afloop: speelt het spel na uit de beginstand en alle zetten (`LoggedAction[]`) en zegt per speler wat **pech** was en wat aan **eigen keuzes** lag, in kaarten. `null` als het logboek niet klopt. Zie hieronder. |
 | `chooseRandomAction`, `simulateGame` | Random-bot en simulator (`bots`-optie per speler) voor tests. |
@@ -74,11 +74,11 @@ Gemeten over spellen die niet gebruikt zijn bij het afstellen (vier spelers, pla
 | Tegenstanders (3×) | Ultra wint | Ter vergelijking |
 |---|---|---|
 | makkelijk | 98% | |
-| normaal | 61% | moeilijk: 51% |
-| moeilijk | 33% | eerlijk: 25% |
+| normaal | 62% | moeilijk: 50% |
+| moeilijk | 30% | eerlijk: 25% |
 | ultra | 24% | eerlijk: 25% (controle) |
 
-Met dobbelstenen wint niemand altijd; tegen drie moeilijke bots wint ultra ruim een derde van de spellen.
+Met dobbelstenen wint niemand altijd; tegen drie moeilijke bots wint ultra bijna een derde van de spellen.
 
 ### Advies (trainingsmodus)
 

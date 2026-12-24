@@ -306,9 +306,14 @@ export function adviseAction(s: GameState, p: PlayerId, names: readonly string[]
       const pts = publicPoints(s, victim);
       const count = totalCards(s, victim);
       const leads = pts > lowestPoints(s) && s.players.every((pl) => pl.id === p || publicPoints(s, pl.id) <= pts);
+      const tied = legalActions(s, p).some((a) => a.type === 'steal' && a.victim !== victim && publicPoints(s, a.victim) === pts);
       return advice(`Steel van ${name(victim)}.`, [
         `${name(victim)} heeft ${pts} ${pts === 1 ? 'punt' : 'punten'} en ${count} ${count === 1 ? 'kaart' : 'kaarten'}.`,
-        leads ? 'Wie het dichtst bij winnen is, rem je zo het meest af.' : 'Bij veel kaarten pak je eerder iets nuttigs.',
+        leads
+          ? 'Wie het dichtst bij winnen is, rem je zo het meest af.'
+          : tied
+            ? 'Ze staan gelijk: dan maakt het weinig uit van wie je steelt.'
+            : 'Van wie hier staat, heeft die de meeste punten.',
       ]);
     }
 

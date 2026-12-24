@@ -3733,6 +3733,41 @@ button.withdraw {
   font: 400 22px/1 var(--serif);
 }
 
+/* Na afloop: hoeveel ontwikkelingskaarten iedereen kocht en hoeveel daarvan punten waren. */
+.winner-devcards h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+
+.winner-devcards ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+  font-size: 14px;
+}
+
+.winner-devcards li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.winner-devcards-name {
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.winner-devcards-count {
+  margin-left: auto;
+  color: var(--text-mid);
+  white-space: nowrap;
+}
+
 .award-grid {
   list-style: none;
   margin: 0;

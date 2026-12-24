@@ -21,12 +21,43 @@ interface Props {
   onChat?: () => void;
 }
 
-/** Na afloop: wie er won, de eindstand als balkjes en de prijzen. */
+/** Per speler: hoeveel ontwikkelingskaarten gekocht (gespeeld of nog in de hand) en hoeveel daarvan punten waren. */
+export interface DevCardTally {
+  player: PlayerId;
+  bought: number;
+  points: number;
+}
+
+/**
+ * Ontwikkelingskaarten na afloop, in de volgorde van `order`. Bij het einde zijn de punten op tafel bekend
+ * (`finalPoints`): wat daarvan niet open lag, waren puntkaarten. Spelers zonder kaarten vallen weg.
+ */
+export function devCardTally(view: PlayerView, order: PlayerId[] = view.players.map((p) => p.id)): DevCardTally[] {
+  return order.flatMap((id) => {
+    const p = view.players[id];
+    if (!p) return [];
+    const bought = p.devCardCount + p.playedDevCards.length;
+    const points = p.finalPoints === null ? 0 : Math.max(0, p.finalPoints - p.publicPoints);
+    return bought > 0 ? [{ player: id, bought, points }] : [];
+  });
+}
+
+/** "9 gekocht, 3 punten" / "1 gekocht, geen punt". */
+export function tallyText(t: DevCardTally): string {
+  const points = t.points === 0 ? 'geen punt' : `${t.points} ${t.points === 1 ? 'punt' : 'punten'}`;
+  return `${t.bought} gekocht, ${points}`;
+}
+
+/** Na afloop: wie er won, de eindstand als balkjes, de ontwikkelingskaarten en de prijzen. */
 export function WinnerDialog({ view, names, me, stats, awards, actions, onViewBoard, onReview, onChat }: Props) {
   const winner = view.winner ?? view.currentPlayer;
   const points = (p: (typeof view.players)[number]) => p.finalPoints ?? p.publicPoints;
   const ranked = [...view.players].sort((a, b) => points(b) - points(a));
   const max = Math.max(1, ...ranked.map(points));
+  const tally = devCardTally(
+    view,
+    ranked.map((p) => p.id),
+  );
   const ref = useRef<HTMLDivElement>(null);
   // Focus zonder te scrollen: anders schuift een venster dat hoger is dan het scherm meteen een stukje op.
   useEffect(() => ref.current?.focus({ preventScroll: true }), []);
@@ -77,6 +108,21 @@ export function WinnerDialog({ view, names, me, stats, awards, actions, onViewBo
             </li>
           ))}
         </ol>
+
+        {tally.length > 0 && (
+          <div className="winner-devcards">
+            <h3>Ontwikkelingskaarten</h3>
+            <ul>
+              {tally.map((t) => (
+                <li key={t.player}>
+                  <span className="player-dot" style={{ background: PLAYER_COLORS[t.player] }} aria-hidden />
+                  <span className="winner-devcards-name">{names[t.player]}</span>
+                  <span className="winner-devcards-count">{tallyText(t)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {awards.length > 0 && (
           <ul className="award-grid" aria-label="Prijzen">
